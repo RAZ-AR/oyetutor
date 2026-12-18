@@ -12,9 +12,11 @@ export const POST = handle(async (req) => {
   if (body.confirmed !== true) throw new HttpError(400, 'Нужно подтвердить, что вы родитель или опекун');
   const childName = body.childName?.trim().slice(0, 40);
   const year = Number(body.childBirthYear);
-  const age = new Date().getFullYear() - year; // по году рождения: в этом году исполняется
+  const now = new Date().getFullYear(); // возраст по году рождения: сколько исполняется в этом году
   if (!childName) throw new HttpError(400, 'Укажите имя ребёнка');
-  if (!(age >= 10 && age <= 17)) throw new HttpError(400, 'Приложение для детей 10–17 лет');
+  if (!year) throw new HttpError(400, 'Укажите год рождения ребёнка (в самом верху формы)');
+  if (!(now - year >= 10 && now - year <= 17))
+    throw new HttpError(400, `Приложение для детей 10–17 лет: год рождения от ${now - 17} до ${now - 10}`);
 
   await sql`select grant_consent(${s.uid}, ${randomBytes(6).toString('base64url')}, ${CONSENT_VERSION},
     ${childName}, ${year}, ${JSON.stringify(normalizeDecisions(body.decisions))}::jsonb)`;
