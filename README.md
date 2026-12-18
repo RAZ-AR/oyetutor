@@ -28,6 +28,6 @@ npm run build:web            # статика в dist/ (её отдаёт Vercel
 Уже сделано: база Neon `oyetutor` (Франкфурт, схема применена), проект Vercel `oyetutor` с `DATABASE_URL`, `SESSION_SECRET`, `EXPO_PUBLIC_BOT_USERNAME`.
 
 Остаётся руками:
-1. **Vercel → oyetutor → Settings → Environment Variables:** `TELEGRAM_BOT_TOKEN` и `TELEGRAM_CLIENT_SECRET` (тип Sensitive), затем Redeploy.
-2. **@BotFather → @Oye_Tutor_bot → Bot Settings → Configure Mini App:** URL `https://<домен Vercel>`.
-3. **@BotFather → @Oye_Tutor_bot → Login Widget:** Allowed URLs `https://<домен Vercel>` и `https://<домен Vercel>/auth/callback`; оттуда же Client Secret для шага 1.
+1. **Vercel → oyetutor → Settings → Environment Variables:** `TELEGRAM_BOT_TOKEN` и `TELEGRAM_CLIENT_SECRET` (тип Sensitive), затем Redeploy. Продакшен-адрес `oyetutor.vercel.app` начинает отдавать приложение после слияния в `main`.
+2. **@BotFather → @Oye_Tutor_bot → Bot Settings → Configure Mini App:** URL `https://oyetutor.vercel.app`.
+3. **@BotFather → @Oye_Tutor_bot → Login Widget:** Allowed URLs `https://oyetutor.vercel.app` и `https://oyetutor.vercel.app/auth/callback`; оттуда же Client Secret для шага 1.
