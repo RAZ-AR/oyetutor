@@ -1,7 +1,7 @@
 // Общее для API: env, сессия (JWT), база Neon, ответы.
 import { SignJWT, jwtVerify } from 'jose';
 import { neon } from '@neondatabase/serverless';
-import type { TgUser } from './telegram';
+import type { TgUser } from './telegram.js';
 
 export function env(name: string): string {
   const v = process.env[name];

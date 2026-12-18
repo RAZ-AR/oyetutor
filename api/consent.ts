@@ -1,8 +1,8 @@
 // POST { childName, childBirthYear, decisions, confirmed } — родитель даёт (или меняет) согласие.
 // Первое согласие создаёт семью и семейную ссылку. Каждое изменение — новая запись в журнале.
 import { randomBytes } from 'node:crypto';
-import { CONSENT_VERSION, normalizeDecisions } from '../src/consent';
-import { sql, handle, HttpError, json, loadMe, readSession } from './_lib/server';
+import { CONSENT_VERSION, normalizeDecisions } from '../src/consent.js';
+import { sql, handle, HttpError, json, loadMe, readSession } from './_lib/server.js';
 
 export const POST = handle(async (req) => {
   const s = await readSession(req);

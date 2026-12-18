@@ -32,5 +32,6 @@
     "test": "node --experimental-strip-types --test api/_lib/*.test.ts",
     "typecheck": "tsc --noEmit"
   },
-  "private": true
+  "private": true,
+  "type": "module"
 }

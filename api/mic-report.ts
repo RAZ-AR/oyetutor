@@ -1,6 +1,6 @@
 // POST — результат проверки микрофона со страницы /mic-test.html. initData необязателен.
-import { verifyInitData } from './_lib/telegram';
-import { sql, env, handle, HttpError, json, readSessionIfAny } from './_lib/server';
+import { verifyInitData } from './_lib/telegram.js';
+import { sql, env, handle, HttpError, json, readSessionIfAny } from './_lib/server.js';
 
 export const POST = handle(async (req) => {
   const body = (await req.json()) as { initData?: string; platform?: string; version?: string; result?: unknown };

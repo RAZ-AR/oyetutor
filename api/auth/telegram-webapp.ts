@@ -1,7 +1,7 @@
 // POST { initData } — вход из Telegram Mini App.
 // start_param вида join_<код> — ребёнок открыл семейную ссылку.
-import { verifyInitData } from '../_lib/telegram';
-import { env, handle, HttpError, joinFamily, json, loadMe, signSession, upsertTelegramUser } from '../_lib/server';
+import { verifyInitData } from '../_lib/telegram.js';
+import { env, handle, HttpError, joinFamily, json, loadMe, signSession, upsertTelegramUser } from '../_lib/server.js';
 
 export const POST = handle(async (req) => {
   const { initData } = (await req.json()) as { initData?: string };

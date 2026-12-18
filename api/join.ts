@@ -1,6 +1,6 @@
 // POST { code, name? } — ребёнок без Telegram входит по семейной ссылке (PWA/веб).
 // Повторный вход с того же браузера переиспользует аккаунт, а не создаёт новый.
-import { handle, HttpError, joinFamily, json, loadMe, readSessionIfAny, signSession } from './_lib/server';
+import { handle, HttpError, joinFamily, json, loadMe, readSessionIfAny, signSession } from './_lib/server.js';
 
 export const POST = handle(async (req) => {
   const { code, name } = (await req.json()) as { code?: string; name?: string };

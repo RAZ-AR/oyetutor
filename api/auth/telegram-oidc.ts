@@ -1,6 +1,6 @@
 // POST { code, codeVerifier, redirectUri } — вход в PWA через «Log In With Telegram» (OIDC + PKCE).
-import { exchangeOidcCode } from '../_lib/telegram';
-import { env, handle, HttpError, json, loadMe, signSession, telegramClientId, upsertTelegramUser } from '../_lib/server';
+import { exchangeOidcCode } from '../_lib/telegram.js';
+import { env, handle, HttpError, json, loadMe, signSession, telegramClientId, upsertTelegramUser } from '../_lib/server.js';
 
 export const POST = handle(async (req) => {
   const { code, codeVerifier, redirectUri } = (await req.json()) as Record<string, string | undefined>;

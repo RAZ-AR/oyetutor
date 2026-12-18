@@ -1,6 +1,6 @@
 // GET ?redirect_uri&state&code_challenge — начало входа в PWA. Client ID подставляет сервер,
 // чтобы его не нужно было вшивать в веб-билд.
-import { env, handle, HttpError, telegramClientId } from '../_lib/server';
+import { env, handle, HttpError, telegramClientId } from '../_lib/server.js';
 
 export const GET = handle(async (req) => {
   const url = new URL(req.url);
