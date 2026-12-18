@@ -30,4 +30,5 @@ npm run build:web            # статика в dist/ (её отдаёт Vercel
 Остаётся руками:
 1. **Vercel → oyetutor → Settings → Environment Variables:** `TELEGRAM_BOT_TOKEN` и `TELEGRAM_CLIENT_SECRET` (тип Sensitive), затем Redeploy. Продакшен-адрес `oyetutor.vercel.app` начинает отдавать приложение после слияния в `main`.
 2. **@BotFather → @Oye_Tutor_bot → Bot Settings → Configure Mini App:** URL `https://oyetutor.vercel.app`.
-3. **@BotFather → @Oye_Tutor_bot → Login Widget:** Allowed URLs `https://oyetutor.vercel.app` и `https://oyetutor.vercel.app/auth/callback`; оттуда же Client Secret для шага 1.
+3. **Мини-приложение @BotFather (t.me/botfather?startapp) → @Oye_Tutor_bot → Login Widget:** Allowed URLs `https://oyetutor.vercel.app` и `https://oyetutor.vercel.app/auth/callback`; оттуда же Client Secret для шага 1.
+4. После деплоя один раз открыть `https://oyetutor.vercel.app/api/telegram-webhook?setup=1`: регистрирует вебхук (бот отвечает на /start кнопкой приложения) и кнопку меню «Открыть».
