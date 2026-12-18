@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<!-- Проверка риска №1: работает ли микрофон в Telegram Mini App. Отдельная страница без сборки,
+     чтобы её можно было открыть даже если основное приложение сломано. Результат уходит в /api/mic-report. -->
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Проверка микрофона</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <style>
+    body { font: 16px/1.4 system-ui, sans-serif; margin: 0; padding: 20px; max-width: 560px; color: var(--tg-theme-text-color, #1a202c); background: var(--tg-theme-bg-color, #fff); }
+    button { font: inherit; font-weight: 600; min-height: 48px; width: 100%; border: 0; border-radius: 12px; background: #2b6cb0; color: #fff; margin: 8px 0; }
+    button:disabled { opacity: .6; }
+    #meter { height: 14px; background: #e2e8f0; border-radius: 7px; overflow: hidden; }
+    #bar { height: 100%; width: 0; background: #38a169; transition: width .05s; }
+    pre { white-space: pre-wrap; font-size: 13px; background: rgba(0,0,0,.05); padding: 10px; border-radius: 8px; }
+    .ok { color: #2f855a; } .bad { color: #c53030; }
+  </style>
+</head>
+<body>
+  <h1>Проверка микрофона</h1>
+  <p>Нажмите кнопку и скажите что-нибудь 3 секунды. Потом мы проиграем запись.</p>
+  <button id="go">Проверить микрофон</button>
+  <div id="meter" aria-hidden="true"><div id="bar"></div></div>
+  <p id="verdict" role="status"></p>
+  <audio id="player" controls hidden></audio>
+  <pre id="log"></pre>
+<script>
+const tg = window.Telegram && Telegram.WebApp;
+if (tg && tg.initData) { tg.ready(); tg.expand(); }
+const $ = (id) => document.getElementById(id);
+const result = {
+  inTelegram: !!(tg && tg.initData),
+  platform: tg ? tg.platform : 'browser',
+  version: tg ? tg.version : '',
+  secureContext: window.isSecureContext,
+  hasMediaDevices: !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia),
+  hasMediaRecorder: typeof MediaRecorder !== 'undefined',
+  mimeSupported: typeof MediaRecorder === 'undefined' ? [] :
+    ['audio/webm;codecs=opus', 'audio/mp4', 'audio/ogg;codecs=opus', 'audio/wav'].filter((m) => MediaRecorder.isTypeSupported(m)),
+};
+const show = () => { $('log').textContent = JSON.stringify(result, null, 2); };
+show();
+
+async function permissionState() {
+  try { return (await navigator.permissions.query({ name: 'microphone' })).state; } catch { return 'unknown'; }
+}
+
+$('go').onclick = async () => {
+  $('go').disabled = true;
+  $('verdict').textContent = 'Разрешите доступ к микрофону, если появится запрос…';
+  result.permissionBefore = await permissionState();
+  const t0 = performance.now();
+  let stream;
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+    result.getUserMediaMs = Math.round(performance.now() - t0);
+  } catch (e) {
+    result.error = e.name + ': ' + e.message;
+    return finish(false);
+  }
+  result.track = stream.getAudioTracks()[0]?.getSettings?.() ?? {};
+
+  // Уровень сигнала: есть ли в потоке реальный звук, а не тишина.
+  const ctx = new (window.AudioContext || window.webkitAudioContext)();
+  const analyser = ctx.createAnalyser();
+  ctx.createMediaStreamSource(stream).connect(analyser);
+  const buf = new Uint8Array(analyser.fftSize);
+  let peak = 0, firstSoundMs = null;
+  const tick = () => {
+    analyser.getByteTimeDomainData(buf);
+    const level = Math.max(...buf.map((v) => Math.abs(v - 128))) / 128;
+    if (level > 0.05 && firstSoundMs === null) firstSoundMs = Math.round(performance.now() - t0);
+    peak = Math.max(peak, level);
+    $('bar').style.width = Math.round(level * 100) + '%';
+  };
+  const timer = setInterval(tick, 50);
+
+  const chunks = [];
+  let rec = null;
+  if (result.hasMediaRecorder) {
+    rec = new MediaRecorder(stream, result.mimeSupported[0] ? { mimeType: result.mimeSupported[0] } : undefined);
+    rec.ondataavailable = (e) => e.data.size && chunks.push(e.data);
+    rec.start();
+  }
+  $('verdict').textContent = 'Говорите…';
+  await new Promise((r) => setTimeout(r, 3000));
+  clearInterval(timer);
+  if (rec) await new Promise((r) => { rec.onstop = r; rec.stop(); });
+  stream.getTracks().forEach((t) => t.stop());
+  ctx.close();
+
+  result.peakLevel = Math.round(peak * 100) / 100;
+  result.firstSoundMs = firstSoundMs;
+  if (chunks.length) {
+    const blob = new Blob(chunks, { type: rec.mimeType });
+    result.recording = { mime: rec.mimeType, bytes: blob.size };
+    $('player').src = URL.createObjectURL(blob);
+    $('player').hidden = false;
+  }
+  result.permissionAfter = await permissionState();
+  finish(peak > 0.05);
+};
+
+function finish(ok) {
+  $('verdict').className = ok ? 'ok' : 'bad';
+  $('verdict').textContent = ok
+    ? '✅ Микрофон работает. Нажмите ▶ и проверьте, слышно ли вас.'
+    : '❌ ' + (result.error ? 'Нет доступа к микрофону: ' + result.error : 'Звук не обнаружен. Попробуйте говорить громче.');
+  $('go').disabled = false;
+  $('go').textContent = 'Проверить ещё раз';
+  show();
+  fetch('/api/mic-report', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ initData: tg ? tg.initData : '', platform: result.platform, version: result.version, result: { ok, ...result } }),
+  }).catch(() => {});
+}
+</script>
+</body>
+</html>
