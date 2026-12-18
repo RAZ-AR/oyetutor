@@ -1,9 +1,11 @@
 // POST { code, name? } — ребёнок без Telegram входит по семейной ссылке (PWA/веб).
-import { handle, HttpError, joinFamily, json, loadMe, signSession } from './_lib/server';
+// Повторный вход с того же браузера переиспользует аккаунт, а не создаёт новый.
+import { handle, HttpError, joinFamily, json, loadMe, readSessionIfAny, signSession } from './_lib/server';
 
 export const POST = handle(async (req) => {
   const { code, name } = (await req.json()) as { code?: string; name?: string };
   if (!code) throw new HttpError(400, 'Нет кода');
-  const uid = await joinFamily(code, null, name?.slice(0, 40));
+  const s = await readSessionIfAny(req);
+  const uid = await joinFamily(code, s ? { id: s.uid } : null, name?.slice(0, 40));
   return json({ token: await signSession({ uid, role: 'child' }), ...(await loadMe(uid)) });
 });

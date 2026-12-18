@@ -8,25 +8,17 @@ export const POST = handle(async (req) => {
   const s = await readSession(req);
   if (s.role !== 'parent') throw new HttpError(403, 'Согласие даёт только родитель');
   const body = (await req.json()) as { childName?: string; childBirthYear?: number; decisions?: unknown; confirmed?: boolean };
+  // shortcut: родительство подтверждается галочкой (самоутверждение). Нужна проверка взрослого — решение за продуктом/юристом.
   if (body.confirmed !== true) throw new HttpError(400, 'Нужно подтвердить, что вы родитель или опекун');
   const childName = body.childName?.trim().slice(0, 40);
   const year = Number(body.childBirthYear);
-  const age = new Date().getFullYear() - year;
+  const age = new Date().getFullYear() - year; // по году рождения: в этом году исполняется
   if (!childName) throw new HttpError(400, 'Укажите имя ребёнка');
-  if (!(age >= 9 && age <= 18)) throw new HttpError(400, 'Приложение для детей 10–17 лет');
+  if (!(age >= 10 && age <= 17)) throw new HttpError(400, 'Приложение для детей 10–17 лет');
 
-  const client = db();
-  let { data: member } = await client.from('family_members').select('family_id').eq('user_id', s.uid).maybeSingle();
-  if (!member) {
-    const { data: fam, error } = await client
-      .from('families').insert({ created_by: s.uid, invite_code: randomBytes(6).toString('base64url') }).select('id').single();
-    if (error) throw error;
-    await client.from('family_members').insert({ family_id: fam.id, user_id: s.uid, role: 'parent' });
-    member = { family_id: fam.id };
-  }
-  const { error } = await client.from('parent_consents').insert({
-    family_id: member.family_id, parent_id: s.uid, consent_version: CONSENT_VERSION,
-    child_name: childName, child_birth_year: year, decisions: normalizeDecisions(body.decisions),
+  const { error } = await db().rpc('grant_consent', {
+    p_parent: s.uid, p_invite: randomBytes(6).toString('base64url'), p_version: CONSENT_VERSION,
+    p_child_name: childName, p_year: year, p_decisions: normalizeDecisions(body.decisions),
   });
   if (error) throw error;
   return json(await loadMe(s.uid));

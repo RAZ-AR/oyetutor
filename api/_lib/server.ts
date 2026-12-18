@@ -22,13 +22,24 @@ export const signSession = (s: Session) =>
 export async function readSession(req: Request): Promise<Session> {
   const token = req.headers.get('authorization')?.replace(/^Bearer /, '');
   if (!token) throw new HttpError(401, 'Нужен вход');
+  let uid: string;
   try {
-    const { payload } = await jwtVerify(token, key());
-    return { uid: payload.uid as string, role: payload.role as Session['role'] };
+    uid = (await jwtVerify(token, key())).payload.uid as string;
   } catch {
     throw new HttpError(401, 'Сессия истекла');
   }
+  // Роль берём из базы, а не из токена: после входа по семейной ссылке она меняется.
+  const { data, error } = await db().from('users').select('role').eq('id', uid).maybeSingle();
+  if (error) throw error;
+  if (!data) throw new HttpError(401, 'Аккаунт не найден');
+  return { uid, role: data.role as Session['role'] };
 }
+
+/** Сессия, если она есть и действительна; иначе null. */
+export const readSessionIfAny = (req: Request) => readSession(req).catch((e) => {
+  if (e instanceof HttpError && e.status === 401) return null;
+  throw e;
+});
 
 export class HttpError extends Error {
   constructor(public status: number, message: string) { super(message); }
@@ -54,6 +65,7 @@ export async function upsertTelegramUser(tg: TgUser, role: Session['role'] = 'pa
   if (found) return found as { id: string; role: Session['role'] };
   const { data, error } = await db()
     .from('users').insert({ telegram_id: tg.id, role, display_name: name }).select('id, role').single();
+  if (error?.code === '23505') return upsertTelegramUser(tg, role); // параллельный первый вход уже создал запись
   if (error) throw error;
   return data as { id: string; role: Session['role'] };
 }
@@ -61,50 +73,35 @@ export async function upsertTelegramUser(tg: TgUser, role: Session['role'] = 'pa
 /** Профиль для клиента: кто я, моя семья, действующее согласие, код приглашения (только родителю). */
 export async function loadMe(uid: string) {
   const client = db();
-  const { data: user } = await client.from('users').select('id, role, display_name').eq('id', uid).single();
-  const { data: member } = await client.from('family_members').select('family_id').eq('user_id', uid).maybeSingle();
-  let family = null;
-  let consent = null;
-  if (member) {
-    const { data: f } = await client.from('families').select('id, invite_code').eq('id', member.family_id).single();
-    const { data: c } = await client
-      .from('parent_consents').select('child_name, decisions, consent_version, granted_at')
-      .eq('family_id', member.family_id).is('revoked_at', null)
-      .order('granted_at', { ascending: false }).limit(1).maybeSingle();
-    family = user?.role === 'parent' ? f : { id: f?.id };
-    consent = c;
-  }
-  return { user, family, consent };
+  const must = <T>(r: { data: T; error: unknown }) => { if (r.error) throw r.error; return r.data; };
+  const user = must(await client.from('users').select('id, role, display_name').eq('id', uid).single());
+  const member = must(await client.from('family_members').select('family_id').eq('user_id', uid).maybeSingle());
+  if (!member) return { user, family: null, consent: null };
+  const f = must(await client.from('families').select('id, invite_code').eq('id', member.family_id).single());
+  const consent = must(await client
+    .from('parent_consents').select('child_name, child_birth_year, decisions, consent_version, granted_at')
+    .eq('family_id', member.family_id).is('revoked_at', null)
+    .order('granted_at', { ascending: false }).limit(1).maybeSingle());
+  return { user, family: user!.role === 'parent' ? f : { id: f!.id }, consent };
 }
 
-const MAX_CHILDREN = 5;
+// shortcut: один ребёнок на семью — ссылка одноразовая, согласие относится к этому ребёнку. Братьям и сёстрам нужен отдельный слот с собственным согласием.
+const MAX_CHILDREN = 1;
 
-/** Ребёнок входит в семью по коду из семейной ссылки. uid = null — ребёнок без Telegram (PWA). */
+const JOIN_ERRORS: Record<string, HttpError> = {
+  invite_not_found: new HttpError(404, 'Ссылка недействительна'),
+  other_family: new HttpError(409, 'Этот аккаунт уже в другой семье'),
+  family_full: new HttpError(403, 'По этой ссылке уже вошёл ребёнок. Попросите у родителя новую'),
+};
+
+/**
+ * Ребёнок входит в семью по коду из семейной ссылки (атомарно, функция join_family в БД).
+ * existing = null — ребёнок без Telegram (PWA): аккаунт создаётся там же. Возвращает id пользователя.
+ */
 export async function joinFamily(code: string, existing: { id: string } | null, displayName?: string) {
-  const client = db();
-  const { data: fam } = await client.from('families').select('id').eq('invite_code', code).maybeSingle();
-  if (!fam) throw new HttpError(404, 'Ссылка недействительна');
-  let uid = existing?.id;
-  if (uid) {
-    const { data: m } = await client.from('family_members').select('family_id').eq('user_id', uid).maybeSingle();
-    if (m) {
-      if (m.family_id !== fam.id) throw new HttpError(409, 'Этот аккаунт уже в другой семье');
-      return uid; // уже в этой семье
-    }
-  }
-  const { count } = await client
-    .from('family_members').select('*', { count: 'exact', head: true }).eq('family_id', fam.id).eq('role', 'child');
-  // shortcut: ссылку может открыть любой, у кого она есть; лимит детей — защита от размножения. Позже: одноразовые коды или подтверждение родителем.
-  if ((count ?? 0) >= MAX_CHILDREN) throw new HttpError(409, 'В семье уже максимум детей');
-
-  if (uid) {
-    await client.from('users').update({ role: 'child' }).eq('id', uid);
-  } else {
-    const { data, error } = await client.from('users').insert({ role: 'child', display_name: displayName ?? null }).select('id').single();
-    if (error) throw error;
-    uid = data.id as string;
-  }
-  const { error } = await client.from('family_members').insert({ family_id: fam.id, user_id: uid, role: 'child' });
-  if (error) throw error;
-  return uid;
+  const { data, error } = await db().rpc('join_family', {
+    p_code: code, p_user: existing?.id ?? null, p_name: displayName ?? null, p_max: MAX_CHILDREN,
+  });
+  if (error) throw JOIN_ERRORS[error.message] ?? error;
+  return data as string;
 }

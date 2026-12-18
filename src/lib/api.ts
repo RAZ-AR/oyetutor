@@ -17,7 +17,7 @@ declare global {
 export type Me = {
   user: { id: string; role: 'parent' | 'child'; display_name: string | null } | null;
   family: { id: string; invite_code?: string } | null;
-  consent: { child_name: string; decisions: Record<DecisionKey, boolean>; consent_version: string; granted_at: string } | null;
+  consent: { child_name: string; child_birth_year: number; decisions: Record<DecisionKey, boolean>; consent_version: string; granted_at: string } | null;
 };
 
 const TOKEN_KEY = 'oye.token';

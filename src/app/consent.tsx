@@ -19,6 +19,7 @@ export default function Consent() {
       if (me?.user?.role !== 'parent') return router.replace('/');
       if (me.consent) {
         setChildName(me.consent.child_name);
+        setYear(String(me.consent.child_birth_year));
         setDecisions(normalizeDecisions(me.consent.decisions));
       }
       setReady(true);

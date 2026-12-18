@@ -31,6 +31,7 @@ function Login({ error }: { error: string }) {
       <H1>¡Oye Tutor!</H1>
       <P>Ты объясняешь тему, а твой ИИ-друг учится и путается. Помоги разобраться!</P>
       <ErrorText>{error}</ErrorText>
+      {tgWebApp() && error ? <Button title="Попробовать снова" onPress={() => location.reload()} /> : null}
       {!tgWebApp() && (
         <Button title="Войти через Telegram" busy={busy} onPress={() => { setBusy(true); startTelegramLogin().catch(() => setBusy(false)); }} />
       )}

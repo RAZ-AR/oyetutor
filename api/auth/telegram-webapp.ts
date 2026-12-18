@@ -16,7 +16,7 @@ export const POST = handle(async (req) => {
   const code = tg.startParam?.startsWith('join_') ? tg.startParam.slice(5) : undefined;
   if (code) {
     // Взрослый, уже состоящий в другой семье, просто входит; остальные ошибки ссылки показываем.
-    try { await joinFamily(code, user); } catch (e) { if (!(e instanceof HttpError && e.status === 409)) throw e; }
+    try { await joinFamily(code, user); } catch (e) { if (!(e instanceof HttpError && e.status === 409)) throw e; } // 409 = только «уже в другой семье»
   }
   const me = await loadMe(user.id);
   const token = await signSession({ uid: user.id, role: me.user!.role });
