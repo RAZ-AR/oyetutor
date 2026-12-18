@@ -1,6 +1,6 @@
 -- ¡Oye Tutor! — первая схема: пользователи, семья, согласие родителя, отчёты проверки микрофона.
--- Доступ к таблицам только с сервера (Vercel API, service_role). RLS включён без политик:
--- клиентский ключ Supabase не видит ничего. shortcut: RLS-политики под прямой доступ клиента — когда он понадобится.
+-- База Neon. Клиенты к базе не подключаются: все запросы идут через Vercel API с DATABASE_URL,
+-- права проверяет сервер (api/_lib/server.ts).
 
 create extension if not exists pgcrypto;
 
@@ -53,12 +53,6 @@ create table mic_reports (
   result      jsonb not null
 );
 
-alter table users           enable row level security;
-alter table families        enable row level security;
-alter table family_members  enable row level security;
-alter table parent_consents enable row level security;
-alter table mic_reports     enable row level security;
-
 -- Ребёнок входит в семью по коду. Атомарно: блокировка семьи, проверка лимита, членство и роль одной транзакцией.
 -- p_user = null — ребёнок без Telegram: аккаунт создаётся здесь же. Возвращает id пользователя.
 create function join_family(p_code text, p_user uuid, p_name text, p_max int) returns uuid
@@ -101,9 +95,3 @@ begin
   insert into parent_consents (family_id, parent_id, consent_version, child_name, child_birth_year, decisions)
   values (fam, p_parent, p_version, p_child_name, p_year, p_decisions);
 end $$;
-
--- Функции вызывает только сервер (service_role), не клиентский ключ.
-revoke execute on function join_family(text, uuid, text, int) from public, anon, authenticated;
-revoke execute on function grant_consent(uuid, text, text, text, int, jsonb) from public, anon, authenticated;
-grant execute on function join_family(text, uuid, text, int) to service_role;
-grant execute on function grant_consent(uuid, text, text, text, int, jsonb) to service_role;

@@ -76,16 +76,8 @@ export async function startTelegramLogin() {
   const state = b64url(crypto.getRandomValues(new Uint8Array(16)));
   const challenge = b64url(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier)));
   sessionStorage.setItem(PKCE_KEY, JSON.stringify({ verifier, state }));
-  const q = new URLSearchParams({
-    client_id: process.env.EXPO_PUBLIC_TELEGRAM_CLIENT_ID ?? '',
-    redirect_uri: redirectUri(),
-    response_type: 'code',
-    scope: 'openid profile',
-    state,
-    code_challenge: challenge,
-    code_challenge_method: 'S256',
-  });
-  location.assign(`https://oauth.telegram.org/auth?${q}`);
+  const q = new URLSearchParams({ redirect_uri: redirectUri(), state, code_challenge: challenge });
+  location.assign(`/api/auth/telegram-start?${q}`);
 }
 
 /** PWA: вернулись с oauth.telegram.org с ?code&state. */

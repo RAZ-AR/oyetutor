@@ -1,6 +1,6 @@
-// Общее для API: env, сессия (JWT), Supabase с service_role, ответы.
+// Общее для API: env, сессия (JWT), база Neon, ответы.
 import { SignJWT, jwtVerify } from 'jose';
-import { createClient } from '@supabase/supabase-js';
+import { neon } from '@neondatabase/serverless';
 import type { TgUser } from './telegram';
 
 export function env(name: string): string {
@@ -9,8 +9,12 @@ export function env(name: string): string {
   return v;
 }
 
-export const db = () =>
-  createClient(env('SUPABASE_URL'), env('SUPABASE_SERVICE_ROLE_KEY'), { auth: { persistSession: false } });
+/** Client ID для Log In With Telegram — это id бота, то есть часть токена до двоеточия. */
+export const telegramClientId = () => process.env.TELEGRAM_CLIENT_ID || env('TELEGRAM_BOT_TOKEN').split(':')[0];
+
+/** SQL-запрос к Neon по HTTP: sql`select ... where id = ${id}` (параметры экранируются драйвером). */
+export const sql = (strings: TemplateStringsArray, ...values: unknown[]) =>
+  neon(env('DATABASE_URL'))(strings, ...values) as Promise<Record<string, any>[]>;
 
 const key = () => new TextEncoder().encode(env('SESSION_SECRET'));
 
@@ -29,10 +33,9 @@ export async function readSession(req: Request): Promise<Session> {
     throw new HttpError(401, 'Сессия истекла');
   }
   // Роль берём из базы, а не из токена: после входа по семейной ссылке она меняется.
-  const { data, error } = await db().from('users').select('role').eq('id', uid).maybeSingle();
-  if (error) throw error;
-  if (!data) throw new HttpError(401, 'Аккаунт не найден');
-  return { uid, role: data.role as Session['role'] };
+  const [u] = await sql`select role from users where id = ${uid}`;
+  if (!u) throw new HttpError(401, 'Аккаунт не найден');
+  return { uid, role: u.role as Session['role'] };
 }
 
 /** Сессия, если она есть и действительна; иначе null. */
@@ -61,28 +64,24 @@ export const handle = (fn: (req: Request) => Promise<Response>) => async (req: R
 /** Находит или создаёт пользователя по Telegram id. Новый пользователь Telegram по умолчанию — родитель. */
 export async function upsertTelegramUser(tg: TgUser, role: Session['role'] = 'parent') {
   const name = [tg.first_name, tg.last_name].filter(Boolean).join(' ') || tg.username || null;
-  const { data: found } = await db().from('users').select('id, role').eq('telegram_id', tg.id).maybeSingle();
-  if (found) return found as { id: string; role: Session['role'] };
-  const { data, error } = await db()
-    .from('users').insert({ telegram_id: tg.id, role, display_name: name }).select('id, role').single();
-  if (error?.code === '23505') return upsertTelegramUser(tg, role); // параллельный первый вход уже создал запись
-  if (error) throw error;
-  return data as { id: string; role: Session['role'] };
+  // on conflict ... do update — чтобы получить существующую запись и при параллельном первом входе.
+  const [u] = await sql`
+    insert into users (telegram_id, role, display_name) values (${tg.id}, ${role}, ${name})
+    on conflict (telegram_id) do update set telegram_id = excluded.telegram_id
+    returning id, role`;
+  return u as { id: string; role: Session['role'] };
 }
 
 /** Профиль для клиента: кто я, моя семья, действующее согласие, код приглашения (только родителю). */
 export async function loadMe(uid: string) {
-  const client = db();
-  const must = <T>(r: { data: T; error: unknown }) => { if (r.error) throw r.error; return r.data; };
-  const user = must(await client.from('users').select('id, role, display_name').eq('id', uid).single());
-  const member = must(await client.from('family_members').select('family_id').eq('user_id', uid).maybeSingle());
-  if (!member) return { user, family: null, consent: null };
-  const f = must(await client.from('families').select('id, invite_code').eq('id', member.family_id).single());
-  const consent = must(await client
-    .from('parent_consents').select('child_name, child_birth_year, decisions, consent_version, granted_at')
-    .eq('family_id', member.family_id).is('revoked_at', null)
-    .order('granted_at', { ascending: false }).limit(1).maybeSingle());
-  return { user, family: user!.role === 'parent' ? f : { id: f!.id }, consent };
+  const [user] = await sql`select id, role, display_name from users where id = ${uid}`;
+  const [f] = await sql`
+    select f.id, f.invite_code from family_members m join families f on f.id = m.family_id where m.user_id = ${uid}`;
+  if (!f) return { user: user ?? null, family: null, consent: null };
+  const [consent] = await sql`
+    select child_name, child_birth_year, decisions, consent_version, granted_at from parent_consents
+    where family_id = ${f.id} and revoked_at is null order by granted_at desc limit 1`;
+  return { user, family: user.role === 'parent' ? f : { id: f.id }, consent: consent ?? null };
 }
 
 // shortcut: один ребёнок на семью — ссылка одноразовая, согласие относится к этому ребёнку. Братьям и сёстрам нужен отдельный слот с собственным согласием.
@@ -99,9 +98,10 @@ const JOIN_ERRORS: Record<string, HttpError> = {
  * existing = null — ребёнок без Telegram (PWA): аккаунт создаётся там же. Возвращает id пользователя.
  */
 export async function joinFamily(code: string, existing: { id: string } | null, displayName?: string) {
-  const { data, error } = await db().rpc('join_family', {
-    p_code: code, p_user: existing?.id ?? null, p_name: displayName ?? null, p_max: MAX_CHILDREN,
-  });
-  if (error) throw JOIN_ERRORS[error.message] ?? error;
-  return data as string;
+  try {
+    const [r] = await sql`select join_family(${code}, ${existing?.id ?? null}, ${displayName ?? null}, ${MAX_CHILDREN}) as id`;
+    return r.id as string;
+  } catch (e) {
+    throw JOIN_ERRORS[(e as Error).message] ?? e;
+  }
 }
