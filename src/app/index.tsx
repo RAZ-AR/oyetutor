@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { DECISIONS } from '../consent';
-import { inviteLinks, logout, restore, startTelegramLogin, tgWebApp, type Me } from '../lib/api';
+import { inviteLinks, logout, micTestUrl, restore, startTelegramLogin, tgWebApp, type Me } from '../lib/api';
 import { Button, C, ErrorText, H1, Loading, P, Screen } from '../ui';
 
 export default function Home() {
@@ -74,7 +74,7 @@ function ChildHome({ me }: { me: Me }) {
     <Screen>
       <H1>Привет{me.user?.display_name ? `, ${me.user.display_name}` : ''}!</H1>
       <P>Скоро здесь появятся Эвиа, Оми и Аэли: выбери, кого будешь учить.</P>
-      <Button title="Проверить микрофон" secondary onPress={() => location.assign('/mic-test.html')} />
+      <Button title="Проверить микрофон" secondary onPress={() => location.assign(micTestUrl())} />
     </Screen>
   );
 }

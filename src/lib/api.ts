@@ -46,6 +46,15 @@ function keep(r: Me & { token: string }): Me {
   return { user: r.user, family: r.family, consent: r.consent };
 }
 
+/** Адрес проверки микрофона. В Mini App явно передаём параметры запуска: при переходе на другую страницу
+ *  telegram-web-app.js их не находит (на iPhone страница видела inTelegram: false), а без initData отчёт не примут. */
+export function micTestUrl() {
+  const tg = tgWebApp();
+  if (!tg) return '/mic-test';
+  const p = new URLSearchParams({ tgWebAppData: tg.initData, tgWebAppVersion: tg.version, tgWebAppPlatform: tg.platform });
+  return `/mic-test#${p}`;
+}
+
 export const logout = () => localStorage.removeItem(TOKEN_KEY);
 
 /** Восстановить сессию: в Mini App всегда заново по initData, в PWA — по сохранённому токену. */
