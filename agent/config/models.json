@@ -1,0 +1,79 @@
+{
+  "note": "Какой вендор отвечает за роль. Порядок routes = основной, затем запасные. allow_minors: true только для вендора без обучения на данных и с подписанным DPA (спека v2). Пока DPA не подтверждены, везде false, и разговоры несовершеннолетних движок не запускает.",
+  "roles": {
+    "character": {
+      "timeout_ms": 4000,
+      "routes": [
+        {
+          "provider": "anthropic",
+          "model": "claude-sonnet-5-5",
+          "allow_minors": false,
+          "params": {
+            "thinking": {
+              "type": "between_tools"
+            },
+            "output_config": {
+              "effort": "low"
+            }
+          }
+        }
+      ]
+    },
+    "judge": {
+      "timeout_ms": 2000,
+      "routes": [
+        {
+          "provider": "anthropic",
+          "model": "claude-haiku-5-5",
+          "allow_minors": false,
+          "params": {
+            "thinking": {
+              "type": "disabled"
+            },
+            "output_config": {
+              "effort": "low"
+            }
+          }
+        }
+      ]
+    },
+    "leak_check": {
+      "timeout_ms": 1500,
+      "routes": [
+        {
+          "provider": "anthropic",
+          "model": "claude-haiku-5-5",
+          "allow_minors": false,
+          "params": {
+            "thinking": {
+              "type": "disabled"
+            },
+            "output_config": {
+              "effort": "low"
+            }
+          }
+        }
+      ]
+    },
+    "analyst": {
+      "timeout_ms": 60000,
+      "routes": [
+        {
+          "provider": "anthropic",
+          "model": "claude-opus-5-5",
+          "allow_minors": false,
+          "params": {
+            "output_config": {
+              "effort": "high"
+            }
+          }
+        }
+      ]
+    }
+  },
+  "voice": {
+    "stt": "deepgram/nova-3:ru",
+    "tts": "cartesia/sonic-3",
+    "allow_minors": false
+  }
+}

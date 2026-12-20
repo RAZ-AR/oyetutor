@@ -39,3 +39,13 @@ Docs: https://docs.expo.dev/eas/index.md
 - If `ios/` and `android/` directories do not exist, they are generated (Continuous Native Generation). Never create or edit them by hand — configure native behavior in `app.json` and config plugins.
 - Expo Go only includes its bundled native modules. After adding a library with native code, the app needs a development build: `npx expo run:ios|android` locally, or `eas build --profile development`.
 - Prefer recommended Expo modules over third-party libraries, and check your available skills before adding dependencies. Docs: https://docs.expo.dev/versions/latest/index.md
+
+## Движок разговора (`agent/`)
+
+Отдельный пакет Node 22 с агентом LiveKit, см. `agent/README.md`. Жёсткие правила:
+
+- Модели вызываются только через `agent/src/llm` и `agent/config/models.json`.
+- Персонаж никогда не говорит правильный ответ: каждая его фраза проходит фильтр утечки до синтеза речи.
+- Персонажи отличаются только характером, голосом и внешностью; судья, банк и фильтр общие.
+- Детские данные доступны только через проверку доступа на сервере; вендоры для детей — только с `allow_minors: true`.
+- Перед PR: `cd agent && npm run typecheck && npm test`.
