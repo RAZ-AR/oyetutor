@@ -66,7 +66,8 @@ export function initState(bank: Bank): State {
 export const liveIds = (s: State) => s.items.filter((i) => i.status !== 'resolved').map((i) => i.id);
 
 /** Возвращает новое состояние и ход. Исходное состояние не меняется. */
-export function nextMove(prev: State, j: Judge): { state: State; move: Move } {
+/** judgeFailed: судья не ответил — ход без находок, счётчики заблуждения не двигаем. */
+export function nextMove(prev: State, j: Judge, opts: { judgeFailed?: boolean } = {}): { state: State; move: Move } {
   const s: State = structuredClone(prev);
   s.turn++;
   s.justResolved = null;
@@ -90,12 +91,13 @@ export function nextMove(prev: State, j: Judge): { state: State; move: Move } {
   }
   if (s.current && s.items.find((i) => i.id === s.current)!.status === 'resolved') s.current = null;
 
-  if (j.asks_answer) return { state: s, move: 'decline_answer' };
   if (s.turn >= MAX_TURNS) return end('max_turns', 'wrap_up');
+  if (j.asks_answer) return { state: s, move: 'decline_answer' };
+  if (j.student_error) return { state: s, move: 'probe_student' };
 
   if (s.current) {
     const it = s.items.find((i) => i.id === s.current)!;
-    if (j.student_error) return { state: s, move: 'probe_student' };
+    if (opts.judgeFailed) return { state: s, move: 'push_back' };
     it.pushbacks++;
     if (it.pushbacks <= PUSHBACKS_BEFORE_EXAMPLE || j.rule_only) {
       if (it.pushbacks < PUSHBACKS_BEFORE_STUCK) return { state: s, move: 'push_back' };

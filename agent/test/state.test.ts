@@ -41,8 +41,12 @@ test('просьба ответа, ошибка ученика, правило �
   assert.equal(nextMove(s, J({ asks_answer: true })).move, 'decline_answer');
   assert.equal(nextMove(s, J({ student_error: true })).move, 'probe_student');
   let t: State = s;
-  for (let i = 0; i < 3; i++) t = nextMove(t, J({ rule_only: true })).state;
-  assert.equal(t.items[0].pushbacks, 3, 'на «правило без смысла» персонаж продолжает переспрашивать');
+  for (let i = 0; i < 3; i++) {
+    const r = nextMove(t, J({ rule_only: true }));
+    assert.equal(r.move, 'push_back', 'на «правило без смысла» персонаж продолжает переспрашивать');
+    t = r.state;
+  }
+  assert.equal(nextMove(initState(bank), J({ student_error: true })).move, 'probe_student', 'ошибка ученика и до первого заблуждения');
 });
 
 test('не по теме три раза подряд — конец; самочувствие — сразу конец', () => {
@@ -65,4 +69,19 @@ test('nextMove не меняет исходное состояние', () => {
   const copy = structuredClone(s);
   nextMove(s, J());
   assert.deepEqual(s, copy);
+});
+
+test('судья не ответил — счётчики заблуждения не двигаются', () => {
+  const s = nextMove(initState(bank), J()).state;
+  const r = nextMove(s, J(), { judgeFailed: true });
+  assert.equal(r.move, 'push_back');
+  assert.equal(r.state.items[0].pushbacks, 0);
+});
+
+test('лимит ходов срабатывает и при просьбах ответа; с застрявшими — wrap_up не заявляет, что всё ясно', () => {
+  let s = nextMove(initState(bank), J()).state;
+  s = { ...s, turn: 59 };
+  const r = nextMove(s, J({ asks_answer: true }));
+  assert.equal(r.move, 'wrap_up');
+  assert.equal(r.state.endReason, 'max_turns');
 });

@@ -95,3 +95,24 @@ test('запасной маршрут берётся, если основной 
   const llm = createLlm({ config: cfg, providers: { broken, ok: stubProvider(() => 'Привет') }, minors: false });
   assert.equal(await llm.complete('character', { system: '', messages: [] }), 'Привет');
 });
+
+test('модель персонажа упала — безопасная заготовка вместо обрыва', async () => {
+  const h: StubHandler = (r, req, kind) => {
+    if (kind === 'stream') throw new Error('provider down');
+    return demoHandler(r, req, kind);
+  };
+  const { result, events } = await run(h);
+  assert.ok(events.some((e) => e.type === 'sentence' && e.source === 'safe'));
+  assert.equal(result.state.current, 'fc-bigger-denominator');
+});
+
+test('событие судьи несёт новое состояние до речи (на случай перебивания)', async () => {
+  const { events } = await run(demoHandler);
+  assert.ok(events[0].type === 'judge' && events[0].state.current === 'fc-bigger-denominator');
+});
+
+test('ответ, разрезанный на две фразы, ловится по склейке', async () => {
+  const h: StubHandler = (r, req, kind) => (kind === 'stream' ? 'Хм, одна пятая… Больше! Точно.' : demoHandler(r, req, kind));
+  const { result } = await run(h);
+  assert.ok(!/больше/i.test(result.spoken), result.spoken);
+});

@@ -6,7 +6,7 @@ import { characterSystem, characterTurn, EMOTIONS, JUDGE_SCHEMA, judgeSystem, pi
 import { liveIds, nextMove, type Bank, type Judge, type Move, type State } from './state.ts';
 
 export type TurnEvent =
-  | { type: 'judge'; judge: Judge; move: Move; ms: number; error?: string }
+  | { type: 'judge'; judge: Judge; move: Move; state: State; ms: number; error?: string }
   | { type: 'sentence'; text: string; emotion: Emotion; ms: number; source: 'model' | 'template' | 'safe' }
   | { type: 'leak'; text: string; by: 'regex' | 'model'; ms: number };
 
@@ -75,8 +75,9 @@ export async function* runTurn(ctx: TurnCtx, studentText: string): AsyncGenerato
     judgeError = String(e); // судья не ответил — ход без находок, разговор не рвём
   }
   const judgeMs = ms();
-  const { state: next, move } = nextMove(state, judge);
-  yield { type: 'judge', judge, move, ms: judgeMs, error: judgeError };
+  const { state: next, move } = nextMove(state, judge, { judgeFailed: !!judgeError });
+  // Состояние готово до речи: вызывающий сохраняет его сразу, даже если ребёнок перебьёт.
+  yield { type: 'judge', judge, move, state: next, ms: judgeMs, error: judgeError };
 
   const metrics: TurnMetrics = { judgeMs, firstSentenceMs: null, totalMs: 0, leaks: 0, regenerated: false };
   const spoken: string[] = [];
@@ -107,6 +108,7 @@ export async function* runTurn(ctx: TurnCtx, studentText: string): AsyncGenerato
     let emotion: Emotion = 'curious';
     let first = true;
     let leaked = false;
+    let failed = false;
     try {
       for await (let s of sentences(llm.stream('character', { system, messages, maxTokens: 150 }, signal))) {
         if (first) {
@@ -117,7 +119,7 @@ export async function* runTurn(ctx: TurnCtx, studentText: string): AsyncGenerato
           }
           if (!s) continue;
         }
-        const v = await checkLeak(s, bank, live, llm, signal);
+        const v = await checkLeak(s, bank, live, llm, signal, spoken.join(' '));
         if (v.leak) {
           metrics.leaks++;
           yield { type: 'leak', text: s, by: v.by!, ms: ms() };
@@ -127,8 +129,15 @@ export async function* runTurn(ctx: TurnCtx, studentText: string): AsyncGenerato
         yield say(s, emotion, 'model');
         first = false;
       }
+    } catch (e) {
+      if (ctx.signal?.aborted) throw e;
+      failed = true; // модель персонажа недоступна — не рвём разговор
     } finally {
       ac.abort(); // остановить генерацию, если вышли раньше конца
+    }
+    if (failed) {
+      if (!spoken.length) yield say(pick('safe', next.turn), 'confused', 'safe');
+      break;
     }
     if (!leaked) break;
     if (spoken.length || attempt === 1) {

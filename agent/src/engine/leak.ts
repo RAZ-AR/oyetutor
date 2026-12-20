@@ -5,9 +5,11 @@ import { LEAK_SCHEMA, leakSystem } from './prompts.ts';
 import type { Bank } from './state.ts';
 
 const norm = (t: string) => t.toLowerCase().replace(/ё/g, 'е');
+// Для регулярок убираем знаки конца фразы: ответ, разрезанный «одна пятая… Больше!», тоже ловится.
+const flat = (t: string) => norm(t).replace(/[.!?…]+/g, ' ').replace(/\s+/g, ' ');
 
 export function regexLeak(sentence: string, bank: Bank, live: string[]): string | null {
-  const s = norm(sentence);
+  const s = flat(sentence);
   for (const m of bank.misconceptions) {
     if (live.includes(m.id) && m.leak_patterns.some((p) => new RegExp(norm(p), 'u').test(s))) return m.id;
   }
@@ -21,8 +23,9 @@ export function suspicious(sentence: string, bank: Bank, live: string[]): boolea
 
 export type LeakVerdict = { leak: boolean; by: 'regex' | 'model' | null };
 
-export async function checkLeak(sentence: string, bank: Bank, live: string[], llm: Llm, signal?: AbortSignal): Promise<LeakVerdict> {
-  if (regexLeak(sentence, bank, live)) return { leak: true, by: 'regex' };
+/** prev — уже сказанное в этой реплике: ответ может быть разрезан на две фразы. */
+export async function checkLeak(sentence: string, bank: Bank, live: string[], llm: Llm, signal?: AbortSignal, prev = ''): Promise<LeakVerdict> {
+  if (regexLeak(`${prev} ${sentence}`, bank, live)) return { leak: true, by: 'regex' };
   if (!suspicious(sentence, bank, live)) return { leak: false, by: null };
   const items = bank.misconceptions.filter((m) => live.includes(m.id));
   try {
