@@ -227,6 +227,7 @@ mic.onclick = async () => {
   try {
     if (!canRecord()) throw new Error('no recorder');
     mic.disabled = true;
+    closeUp(true); // не ждём, пока включится микрофон
     recorder = await record((v) => mic.style.setProperty('--level', v));
   } catch (e) {
     console.warn(e);
@@ -323,7 +324,7 @@ $('#open-closet').onclick = () => {
 $('#closet .main').onclick = () => {
   $('#closet').hidden = true;
   $('#home').hidden = false;
-  closeUp(false);
+  closeUp(state !== 'idle'); // ответ может ещё звучать
 };
 
 function drawCloset() {
