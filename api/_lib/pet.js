@@ -2,6 +2,8 @@
 import { env, HttpError } from './server.js';
 
 async function run(model, input) {
+  // Иначе fetch напишет в журнал весь заголовок вместе с ключом.
+  if (!/^[\w-]+$/.test(env('CLOUDFLARE_AI_TOKEN'))) throw new Error('CLOUDFLARE_AI_TOKEN: вставлен не только ключ');
   const res = await fetch(`https://api.cloudflare.com/client/v4/accounts/${env('CLOUDFLARE_ACCOUNT_ID')}/ai/run/${model}`, {
     method: 'POST', signal: AbortSignal.timeout(25000),
     headers: { authorization: `Bearer ${env('CLOUDFLARE_AI_TOKEN')}`, 'content-type': 'application/json' },

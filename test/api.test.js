@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { createHmac } from 'node:crypto';
 import test from 'node:test';
 import { checkLook } from '../api/_lib/look.js';
-import { parseReply, prompt } from '../api/_lib/pet.js';
+import { hear, parseReply, prompt } from '../api/_lib/pet.js';
 import { verifyInitData } from '../api/_lib/telegram.js';
 import { cleanHistory, hasContacts } from '../api/talk.js';
 import { wavBase64 } from '../public/audio.js';
@@ -64,4 +64,9 @@ test('WAV: заголовок и длина', () => {
   assert.equal(wav.length, 44 + 320);
   assert.equal(wav.toString('latin1', 0, 4) + wav.toString('latin1', 8, 12), 'RIFFWAVE');
   assert.equal(wav.readUInt32LE(24), 16000);
+});
+
+test('неверно вставленный ключ не попадает в текст ошибки', async () => {
+  process.env.CLOUDFLARE_AI_TOKEN = 'curl "https://x" -H "Bearer secret123"';
+  await assert.rejects(hear(Buffer.alloc(1)), (e) => /CLOUDFLARE_AI_TOKEN/.test(e.message) && !e.message.includes('secret123'));
 });
