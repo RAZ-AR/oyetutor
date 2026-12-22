@@ -4,6 +4,7 @@ import { canRecord, play, record, stopPlaying, unlock } from './audio.js';
 const $ = (s, root = document) => root.querySelector(s);
 const TABS = { coat: 'Цвет', head: 'На голову', neck: 'На шею', face: 'На мордочку', stickers: 'Стикеры' };
 const MAX_RECORD_MS = 60000;
+const SKY = '#25caf7', PAGE = '#e3e3e3'; // те же, что в app.css
 
 let token, me, pets, tg;
 let history = []; // последние реплики, живут только до закрытия приложения
@@ -30,7 +31,10 @@ async function api(path, opts = {}) {
 const screens = ['loading', 'error', 'login', 'consent', 'choose', 'home'];
 function show(id) {
   for (const s of screens) $('#' + s).hidden = s !== id;
-  $('#pet').hidden = id !== 'choose' && id !== 'home';
+  const sky = id === 'choose' || id === 'home';
+  $('#pet').hidden = !sky;
+  $('[name=theme-color]').content = sky ? SKY : PAGE;
+  if (tg?.isVersionAtLeast('6.9')) tg.setHeaderColor(sky ? SKY : PAGE);
 }
 
 function fail(message) {
@@ -48,12 +52,18 @@ function next() {
 /** Питомец один на всё приложение, создаётся при первом показе. */
 function stage(opts, panel) {
   if (!pets) {
-    pets = createPets($('#pet'), { ...opts, onError: () => fail('Этому телефону не хватает 3D-графики. Попробуйте обновить браузер или Telegram.') });
+    pets = createPets($('#pet'), { ...opts, background: SKY, onError: () => fail('Этому телефону не хватает 3D-графики. Попробуйте обновить браузер или Telegram.') });
   }
   pets.setPet(opts.pet);
   pets.setOutfit(opts.outfit);
   pets.setRoam(opts.roam);
-  pets.setInsets({ bottom: panel.offsetHeight });
+  inset(panel);
+}
+
+/** Сколько снизу занято кнопками: там питомец не ходит, а небо тает в серый. */
+function inset(panel) {
+  pets.setInsets({ bottom: panel.offsetHeight + 32 });
+  $('#pet').style.setProperty('--panel', panel.offsetHeight + 'px');
 }
 
 // ---------- вход ----------
@@ -76,7 +86,6 @@ async function loadTelegram() {
   tg = window.Telegram.WebApp;
   tg.ready();
   tg.expand();
-  if (tg.isVersionAtLeast('6.1')) tg.setHeaderColor('#a9c8cd');
   if (tg.isVersionAtLeast('7.7')) tg.disableVerticalSwipes();
 }
 
@@ -186,7 +195,7 @@ function openHome() {
 
 function toggleTyping(on) {
   typeForm.hidden = !on;
-  pets.setInsets({ bottom: $('.controls').offsetHeight });
+  inset($('.controls'));
   if (on) $('input', typeForm).focus();
 }
 $('#keyboard').onclick = () => toggleTyping(typeForm.hidden);
@@ -290,12 +299,12 @@ $('#open-closet').onclick = () => {
   $('#closet').hidden = false;
   drawCloset();
   pets.setRoam(false);
-  pets.setInsets({ bottom: $('#closet').offsetHeight });
+  inset($('#closet'));
 };
 $('#closet .main').onclick = () => {
   $('#closet').hidden = true;
   $('#home').hidden = false;
-  pets.setInsets({ bottom: $('.controls').offsetHeight });
+  inset($('.controls'));
   pets.setRoam(true);
 };
 

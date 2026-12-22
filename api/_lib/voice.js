@@ -2,7 +2,7 @@
 import sherpa from 'sherpa-onnx-node';
 import { wavBase64 } from '../../public/audio.js';
 
-const DIR = process.cwd() + '/voice/';
+const DIR = new URL('../../voice/', import.meta.url).pathname;
 let tts;
 
 export function speak(text) {
