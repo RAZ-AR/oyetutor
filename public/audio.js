@@ -1,0 +1,86 @@
+// Запись голоса в WAV 16 кГц и проигрывание ответа с громкостью для рта питомца.
+let ctx;
+/** Вызывать из нажатия: иначе iOS не даст звук. */
+export function unlock() {
+  ctx ??= new AudioContext();
+  if (ctx.state !== 'running') ctx.resume();
+}
+
+function meter(node, onLevel) {
+  const an = new AnalyserNode(ctx, { fftSize: 512 }), buf = new Float32Array(512);
+  node.connect(an);
+  let id;
+  const tick = () => {
+    an.getFloatTimeDomainData(buf);
+    onLevel(Math.min(1, Math.sqrt(buf.reduce((s, x) => s + x * x, 0) / buf.length) * 5));
+    id = requestAnimationFrame(tick);
+  };
+  tick();
+  return () => cancelAnimationFrame(id);
+}
+
+export const canRecord = () => !!(navigator.mediaDevices?.getUserMedia && window.MediaRecorder);
+
+/** Начинает запись. stop() → base64 WAV или null, если запись пустая. */
+export async function record(onLevel) {
+  const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+  const micOff = () => stream.getTracks().forEach((t) => t.stop());
+  let rec, stopMeter;
+  const chunks = [];
+  try {
+    rec = new MediaRecorder(stream);
+    rec.ondataavailable = (e) => chunks.push(e.data);
+    rec.start();
+    stopMeter = meter(ctx.createMediaStreamSource(stream), onLevel);
+  } catch (e) {
+    micOff();
+    throw e;
+  }
+  return {
+    async stop() {
+      await new Promise((r) => { rec.onstop = r; rec.state === 'inactive' ? r() : rec.stop(); });
+      stopMeter();
+      micOff();
+      const raw = await new Blob(chunks, { type: rec.mimeType }).arrayBuffer();
+      if (!raw.byteLength) return null;
+      const audio = await ctx.decodeAudioData(raw);
+      if (audio.duration < 0.4) return null;
+      const off = new OfflineAudioContext(1, Math.ceil(audio.duration * 16000), 16000);
+      const src = new AudioBufferSourceNode(off, { buffer: audio });
+      src.connect(off.destination);
+      src.start();
+      return wavBase64((await off.startRendering()).getChannelData(0));
+    },
+  };
+}
+
+export function wavBase64(pcm, rate = 16000) {
+  const v = new DataView(new ArrayBuffer(44 + pcm.length * 2));
+  const str = (o, s) => [...s].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
+  str(0, 'RIFF'); v.setUint32(4, 36 + pcm.length * 2, true); str(8, 'WAVEfmt ');
+  v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+  v.setUint32(24, rate, true); v.setUint32(28, rate * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
+  str(36, 'data'); v.setUint32(40, pcm.length * 2, true);
+  pcm.forEach((x, i) => v.setInt16(44 + i * 2, Math.max(-1, Math.min(1, x)) * 32767, true));
+  const bytes = new Uint8Array(v.buffer);
+  let s = '';
+  for (let i = 0; i < bytes.length; i += 32768) s += String.fromCharCode(...bytes.subarray(i, i + 32768));
+  return btoa(s);
+}
+
+let playing, stops = 0;
+export function stopPlaying() { stops++; playing?.stop(); }
+
+/** Проигрывает ответ, промис завершается в конце или после stopPlaying(). */
+export async function play(arrayBuffer, onLevel) {
+  const before = stops, buffer = await ctx.decodeAudioData(arrayBuffer);
+  if (stops !== before) return; // остановили, пока звук раскодировался
+  const src = new AudioBufferSourceNode(ctx, { buffer });
+  src.connect(ctx.destination);
+  const stopMeter = meter(src, onLevel);
+  playing = src;
+  src.start();
+  await new Promise((r) => { src.onended = r; });
+  playing = null;
+  stopMeter();
+}

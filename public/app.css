@@ -1,0 +1,95 @@
+:root{--ink:#0b2630;--soft:#3f545c;--page:#e3e3e3;--sky:#25caf7;--green:#a0dc2c;--orange:#f2a75f;--pink:#f58aec;--blue:#90a4ee;--panel:120px;
+--glass:#ffffff61;--edge:inset 0 0 0 1px #ffffffb3,inset 0 1px 10px #ffffff80,0 2px 10px #0b263014;
+--top:max(16px,env(safe-area-inset-top),calc(var(--tg-safe-area-inset-top,0px) + var(--tg-content-safe-area-inset-top,0px)));--bottom:max(20px,env(safe-area-inset-bottom),var(--tg-safe-area-inset-bottom,0px))}
+*{box-sizing:border-box;margin:0}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{overflow:hidden;background:var(--page);color:var(--ink);font:400 18px/1.35 -apple-system,system-ui,Roboto,"Helvetica Neue",sans-serif;-webkit-tap-highlight-color:transparent}
+/* Небо под питомцем тает в серый там, где начинаются кнопки. */
+#pet{position:fixed;inset:0;width:100%;height:100%;touch-action:none;--fade:calc(100% - var(--panel));-webkit-mask:linear-gradient(#000 calc(var(--fade) - 34px),transparent calc(var(--fade) + 40px));mask:linear-gradient(#000 calc(var(--fade) - 34px),transparent calc(var(--fade) + 40px))}
+main{position:fixed;inset:0;max-width:560px;margin:auto}
+#home,#choose{pointer-events:none}
+#home>*,#choose .panel{pointer-events:auto}
+h1{font-weight:400;font-size:36px;line-height:1.05;letter-spacing:-.03em;text-wrap:balance}
+h2{font-weight:400;font-size:30px;line-height:1.1;letter-spacing:-.03em}
+button,input{font:inherit;color:inherit}
+button{border:0;cursor:pointer;touch-action:manipulation}
+:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.main,.round,.plain,.ages span,.field input,#type input,#mic,.tabs button{background:var(--glass);box-shadow:var(--edge)}
+.main{display:block;width:100%;min-height:60px;padding:0 22px;border-radius:30px;background:#ffffffd9;font-weight:500;font-size:20px}
+.main:disabled{opacity:.55}
+.round{flex:none;width:56px;height:56px;border-radius:50%;display:grid;place-items:center}
+.round.dark{background:#ffffffd9}
+.center{display:grid;place-content:center;gap:24px;padding:24px;text-align:center;font-size:22px}
+.sheet{overflow-y:auto;padding:calc(var(--top) + 40px) 24px var(--bottom)}
+.sheet,.sheet form{display:flex;flex-direction:column;gap:24px}
+.sheet form{flex:1}
+.sheet .bottom{margin-top:auto;display:grid;gap:14px}
+.small{font-size:16px;color:var(--soft)}
+#login{text-align:center;font-size:20px;background:radial-gradient(circle at 50% 24%,var(--green) 0 14%,transparent 46%),radial-gradient(circle at 88% 53%,var(--orange),transparent 27%),radial-gradient(circle at 24% 63%,var(--pink),transparent 27%),radial-gradient(circle at 74% 80%,var(--blue),transparent 25%)}
+#login h1{margin-top:7vh}
+#consent{background:radial-gradient(circle at 12% 4%,var(--sky) 0 8%,transparent 48%),radial-gradient(circle at 96% 76%,var(--pink),transparent 32%)}
+fieldset{border:0;padding:0}
+legend{padding:0 0 12px}
+.ages{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.ages input{position:absolute;opacity:0}
+.ages span{display:grid;place-items:center;min-height:60px;border-radius:30px;font-size:20px}
+.ages :checked+span{background:var(--ink);color:#fff}
+.ages :focus-visible+span{outline:3px solid var(--ink);outline-offset:3px}
+.check{display:flex;gap:14px;align-items:flex-start}
+.check input{flex:none;width:28px;height:28px;accent-color:var(--ink)}
+summary{min-height:44px;display:flex;align-items:center;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:5px;cursor:pointer}
+details p+p{margin-top:10px}
+.form-error{color:#8f1d2c}
+.bubble{font-size:28px;line-height:1.15;letter-spacing:-.02em;text-align:center;text-wrap:balance}
+#choose .bubble{position:absolute;top:calc(var(--top) + 24px);left:24px;right:24px;font-size:36px}
+.panel{position:absolute;left:0;right:0;bottom:0;padding:24px 24px var(--bottom);display:grid;gap:18px}
+.pets{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.pets button{min-height:72px;border-radius:36px;background:var(--glass);display:grid;place-items:center}
+.pets i{width:44px;height:44px;border-radius:50%;filter:blur(3px) saturate(1.6)}
+[aria-checked=true],.items [aria-pressed=true]{background:#ffffff8c!important;box-shadow:var(--edge),inset 0 0 0 2px var(--ink)}
+.field{display:grid;gap:8px}
+.field input,#type input{width:100%;min-height:56px;padding:0 22px;border:1px solid #5d747d;border-radius:28px;background:#ffffffa6;font-size:20px;user-select:text}
+::placeholder{color:var(--soft);opacity:1}
+#home{display:flex;flex-direction:column}
+#home header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:var(--top) 20px 0}
+#home header h1{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:20px;line-height:1.3;letter-spacing:0}
+.talk{padding:18px 24px 0;display:grid;gap:14px;pointer-events:none!important}
+.learned{justify-self:center;border-radius:40px;padding:12px 28px;font-size:16px;text-align:center;background:radial-gradient(closest-side,var(--pink),#f58aec00)}
+.controls{margin-top:auto;padding:0 20px var(--bottom);display:grid;gap:12px}
+#heard{justify-self:center;max-width:100%;background:#ffffffa6;border-radius:18px;padding:6px 14px;font-size:16px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.row,#type{display:flex;gap:12px;align-items:center}
+#mic{position:relative;flex:1;min-height:72px;border-radius:36px;background:#ffffffbf;font-size:21px;font-weight:500;display:flex;align-items:center;justify-content:center;gap:12px}
+/* Цветное пятно под кнопкой: розовое зовёт, зелёное дышит вместе с голосом. */
+#mic::before{content:"";position:absolute;z-index:-1;inset:-14px;border-radius:50px;background:var(--pink);filter:blur(20px);transition:background .3s}
+#mic.on::before{background:var(--green);transform:scale(calc(1 + var(--level,0)*.22),calc(1 + var(--level,0)*1.1))}
+#mic:disabled{cursor:default}
+#mic:disabled::before{background:var(--blue);animation:think 1.6s ease-in-out infinite alternate}
+@keyframes think{from{opacity:.35}}
+@media (prefers-reduced-motion:reduce){#mic::before{animation:none!important;transform:none!important}}
+.row .round{width:72px;height:72px}
+#closet{position:fixed;max-width:560px;margin:auto;gap:16px}
+.tabs,.items{display:flex;gap:10px;overflow-x:auto;padding:4px 24px;margin:-4px -24px;scrollbar-width:none}
+.tabs button{flex:none;min-height:44px;padding:0 18px;border-radius:22px}
+.tabs [aria-pressed=false]{color:var(--soft)}
+.tabs [aria-pressed=true]{background:#ffffffe6;font-weight:500}
+.items button{flex:none;width:92px;min-height:108px;padding:10px 6px;border-radius:32px;background:none;display:grid;justify-items:center;align-content:center;gap:8px;font-size:14px;line-height:1.15}
+.items i{width:44px;height:44px;border-radius:50%;display:grid;place-items:center}
+.items i[style]{filter:blur(4px)}
+.items i svg{width:44px;height:44px;stroke:none}
+.items button:disabled{cursor:default}
+.items button:disabled i{opacity:.35}
+dialog{position:fixed;inset:auto 0 0;width:100%;max-width:560px;height:88%;max-height:88%;margin:0 auto;border:0;border-radius:44px 44px 0 0;background:var(--page);color:inherit;padding:24px 24px var(--bottom);overflow-y:auto}
+dialog::backdrop{background:#25caf799}
+dialog header{display:flex;justify-content:space-between;align-items:center;gap:12px}
+/* Мысли — пятна цвета без краёв, по очереди слева и справа. */
+dialog ul{list-style:none;padding:0;margin:20px 0 28px;display:grid}
+dialog li{--c:var(--green);width:78%;min-height:148px;margin-bottom:-14px;padding:34px 40px;display:grid;place-items:center;text-align:center;font-size:20px;line-height:1.15;letter-spacing:-.01em;overflow-wrap:anywhere;background:radial-gradient(closest-side,var(--c) 0 38%,transparent)}
+dialog li:nth-child(even){justify-self:end}
+dialog li:nth-child(4n+2){--c:var(--orange)}
+dialog li:nth-child(4n+3){--c:var(--pink)}
+dialog li:nth-child(4n+4){--c:var(--blue)}
+dialog details p{font-size:16px;color:var(--soft)}
+.plain{min-height:48px;padding:0 18px;margin:12px 8px 0 0;border-radius:24px}
+.danger{background:#8f1d2c;color:#fff;box-shadow:none}

@@ -1,0 +1,65 @@
+// POST { audio: base64 WAV } или { text } + history → { heard, text, mood, learned, facts, voice }
+// Голос и переписку не сохраняем: историю последних реплик держит сам телефон.
+import { body, currentUser, factsOf, handle, HttpError, sign, sql } from './_lib/server.js';
+import { answer, hear } from './_lib/pet.js';
+
+const PER_USER = 150;
+const PER_DAY = 2000; // потолок расходов на всю альфу
+
+/** Последние реплики чата от клиента: только нужные поля, ограниченной длины, начиная с реплики ребёнка. */
+export function cleanHistory(raw) {
+  const turns = (Array.isArray(raw) ? raw : []).slice(-8)
+    .filter((t) => (t?.role === 'user' || t?.role === 'assistant') && typeof t.content === 'string' && t.content)
+    .map((t) => ({ role: t.role, content: t.content.slice(0, 1000) }));
+  while (turns[0]?.role === 'assistant') turns.shift();
+  return turns;
+}
+
+/** Страховка к правилу в подсказке: почта, телефон и ссылки в тетрадь не попадают. Имена и адреса держит только подсказка. */
+export const hasContacts = (s) => /@|https?:|www\.|(?:\d[\s().+-]*){10}/i.test(s);
+
+export const POST = handle(async (req) => {
+  const user = await currentUser(req);
+  if (!user.consent_at || !user.pet) throw new HttpError(403, 'Сначала нужно согласие взрослого');
+  const b = await body(req);
+  if (b.audio && !user.mic) throw new HttpError(403, 'Взрослый не разрешил микрофон');
+
+  const [{ total }] = await sql`select coalesce(sum(used), 0)::int as total from users where day = current_date`;
+  const [allowed] = total < PER_DAY ? await sql`
+    update users set used = case when day = current_date then used + 1 else 1 end, day = current_date
+    where id = ${user.id} and (day is distinct from current_date or used < ${PER_USER}) returning id` : [];
+  if (!allowed) throw new HttpError(429, 'На сегодня хватит, пора отдохнуть. Приходи завтра!');
+
+  try {
+    return Response.json(await talk(user, b));
+  } catch (e) {
+    // Сбой не съедает дневной лимит ребёнка.
+    await sql`update users set used = greatest(used - 1, 0) where id = ${user.id} and day = current_date`;
+    throw e;
+  }
+});
+
+async function talk(user, b) {
+  const text = (b.audio ? await hear(Buffer.from(String(b.audio), 'base64')) : String(b.text ?? '').trim()).slice(0, 2000);
+  if (!text) return { heard: '' };
+
+  const facts = await factsOf(user);
+  const out = await answer({ user, facts: facts.slice(0, 80), history: cleanHistory(b.history), text });
+  let learned = out.learned.trim().slice(0, 300);
+  if (hasContacts(learned)) learned = '';
+  // Одним запросом: исправленная мысль не пропадёт без замены из-за сбоя, а повтор не откроет награду.
+  const [saved] = learned || out.forget.length ? await sql`
+    with gone as (delete from facts where user_id = ${user.id} and id = any(${out.forget}::bigint[]))
+    insert into facts (user_id, text) select ${user.id}::uuid, ${learned}::text
+    where ${learned}::text <> '' and not exists (
+      select 1 from facts where user_id = ${user.id} and lower(text) = lower(${learned}::text) and id <> all(${out.forget}::bigint[]))
+    returning id` : [];
+
+  const say = out.text.slice(0, 400), ticket = crypto.randomUUID();
+  await sql`update users set voice = ${ticket} where id = ${user.id}`;
+  return {
+    heard: text, text: say, mood: out.mood, learned: saved ? learned : '',
+    facts: saved || out.forget.length ? await factsOf(user) : facts,
+    voice: await sign({ say, ticket }, 'voice', '5m'),
+  };
+}

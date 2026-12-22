@@ -1,30 +1,28 @@
 # ¡Oye Tutor!
 
-Один веб-билд Expo (`src/app`) работает и как **Telegram Mini App**, и как **PWA**. API — функции Vercel (`api/`), данные — Supabase (`supabase/migrations`).
+Ребёнок объясняет пушистому питомцу то, что узнал. Питомец думает, отвечает голосом и записывает мысль в тетрадь.
+Одно приложение работает как Telegram Mini App и как PWA со входом через Telegram.
 
-## Вход
-- **Mini App:** клиент отправляет `Telegram.WebApp.initData` в `POST /api/auth/telegram-webapp`, сервер проверяет подпись HMAC токеном бота и выдаёт сессию (JWT, 30 дней).
-- **PWA / браузер:** «Log In With Telegram» (OpenID Connect + PKCE): `oauth.telegram.org/auth` → `/auth/callback` → `POST /api/auth/telegram-oidc`, сервер проверяет `id_token` по JWKS Telegram.
-- **Ребёнок без Telegram:** семейная ссылка `/join?code=…` от родителя. В Telegram — `t.me/<бот>?startapp=join_<код>`.
+- `public/` — приложение без сборки. `pets.js` рисует питомцев (WebGL2) и хранит каталог нарядов и наград.
+- `api/` — функции Vercel: вход, профиль, разговор, озвучка, вебхук бота.
+- `db/schema.sql` — таблицы Neon Postgres. В новой базе выполнить один раз до запуска; в базе проекта уже выполнен.
 
-## Родитель и согласие
-Первый вход через Telegram — родитель. Он заполняет `/consent`: имя и год рождения ребёнка, переключатели «по каким вопросам решаю я» (`src/consent.ts`) и подтверждение. Каждое изменение — новая строка в `parent_consents` (журнал). После согласия появляется семейная ссылка.
+## Что хранится
 
-## Проверка микрофона
-`/mic-test.html` — отдельная страница без сборки: `getUserMedia`, уровень сигнала, запись 3 с и проигрывание. Результат каждого запуска пишется в таблицу `mic_reports`.
+Номер в Telegram, возрастная группа, разрешение на микрофон, питомец, его имя и наряд, записи тетради.
+Голос и переписка не сохраняются. Слух и ответы — Cloudflare Workers AI: не хранит данные и не учится на них. Голос питомца считается на нашем сервере (Piper).
+Бесплатно 10 000 нейронов в сутки, это примерно 400 реплик на всех. Карта не нужна: после лимита питомец просит прийти завтра.
+Голос Irina из RHVoice: лицензия набора данных неизвестна, до платного выпуска голос заменить.
 
-## Запуск
-```bash
-npm install
-cp .env.example .env.local   # заполнить
-npm run web                  # dev-сервер (только фронт)
-npm test                     # тесты проверки initData
-npm run typecheck
-npm run build:web            # статика в dist/ (её отдаёт Vercel)
-```
-Для API локально: `vercel dev`.
+## Переменные в Vercel
 
-## Настройка (один раз)
-1. **@BotFather:** создать бота → Bot Settings → Configure Mini App → URL `https://<домен>`. Там же **Login Widget**: Allowed URLs `https://<домен>` и `https://<домен>/auth/callback`, взять Client ID и Client Secret.
-2. **Supabase:** новый проект, применить `supabase/migrations/0001_init.sql`.
-3. **Vercel:** импортировать репозиторий, заполнить переменные из `.env.example`.
+`DATABASE_URL`, `SESSION_SECRET`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CLIENT_SECRET`, `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_AI_TOKEN` (токен Workers AI).
+
+## После первого выпуска
+
+1. Открыть `https://oyetutor.vercel.app/api/telegram-webhook?setup=1`: бот получит кнопку приложения.
+2. В BotFather → Login Widget должны быть разрешены `https://oyetutor.vercel.app` и `https://oyetutor.vercel.app/auth/callback`.
+
+## Проверка
+
+`npm install && npm run build && npm test`

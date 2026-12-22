@@ -1,0 +1,17 @@
+{
+  "name": "oyetutor",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "sh scripts/voice.sh",
+    "test": "node --test test/*.test.js"
+  },
+  "dependencies": {
+    "@neondatabase/serverless": "^1.2.2",
+    "jose": "^6.3.1",
+    "sherpa-onnx-node": "1.13.8"
+  }
+}
