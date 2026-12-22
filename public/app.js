@@ -62,9 +62,23 @@ function stage(opts, panel) {
 
 /** Сколько снизу занято кнопками: там питомец не ходит, а небо тает в серый. */
 function inset(panel) {
-  pets.setInsets({ bottom: panel.offsetHeight + 32 });
+  pets.setInsets({ top: near ? $('.talk').getBoundingClientRect().bottom : 0, bottom: panel.offsetHeight + 32 });
   $('#pet').style.setProperty('--panel', panel.offsetHeight + 'px');
 }
+
+/** Крупный план, как в видеозвонке: видны голова и часть туловища. */
+let near = false, leave;
+function closeUp(on) {
+  clearTimeout(leave);
+  near = on;
+  pets.setClose(on);
+  pets.setRoam(!on);
+  inset($('.controls'));
+}
+// Длинный ответ сверху или снизу не должен закрывать лицо.
+const watch = new ResizeObserver(() => near && inset($('.controls')));
+watch.observe($('.talk'));
+watch.observe($('.controls'));
 
 // ---------- вход ----------
 const b64url = (bytes) => btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=/g, '');
@@ -177,7 +191,11 @@ function setState(s, mood) {
   $('button', typeForm).disabled = s === 'think' || s === 'listen';
   $('#keyboard').hidden = !me.mic;
   pets.setMood(mood ?? { idle: 'calm', listen: 'listen', think: 'think', talk: 'talk' }[s]);
-  pets.setRoam(s === 'idle');
+  if (s !== 'idle') closeUp(true);
+  else if (near) { // разговор обычно продолжается, поэтому питомец отходит не сразу
+    clearTimeout(leave);
+    leave = setTimeout(closeUp, 12000, false);
+  }
 }
 
 const plural = (n, one, few, many) => (n % 10 === 1 && n % 100 !== 11 ? one : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? few : many);
@@ -298,14 +316,14 @@ $('#open-closet').onclick = () => {
   $('#home').hidden = true;
   $('#closet').hidden = false;
   drawCloset();
+  closeUp(false);
   pets.setRoam(false);
   inset($('#closet'));
 };
 $('#closet .main').onclick = () => {
   $('#closet').hidden = true;
   $('#home').hidden = false;
-  inset($('.controls'));
-  pets.setRoam(true);
+  closeUp(false);
 };
 
 function drawCloset() {
