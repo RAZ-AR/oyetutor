@@ -154,8 +154,8 @@ const medalD={o:[-.2,-.2,-.08],n:[41,51,17],h:.0102,
  sdf:p=>{const r=Math.hypot(p[0],p[1]),a=Math.atan2(p[0],p[1])/(2*Math.PI)*5,k=Math.abs(a-Math.round(a))*2,st=r-mix(.1,.045,k),rim=Math.max(Math.abs(r-.142)-.014,Math.abs(p[2])-.036);
   const disc=Math.min(Math.max(r-.145,Math.abs(p[2])-.022),rim,Math.max(st*.7,Math.abs(p[2]-.02)-.02)),q=[Math.abs(p[0]),p[1],p[2]*1.6];return Math.min(disc,cap(q,[.02,.15,-.02],[.14,.3,-.05],.035,.04))},
  col:p=>Math.hypot(p[0],p[1])>.158?[.9,.25,.3,.15]:GOLD};
-const glassesD=P=>{const x=P.eye.x,R=Math.max(P.eye.r*1.34,.185),t=.02,e=x+R,tor=(p)=>Math.hypot(Math.hypot(Math.abs(p[0])-x,p[1])-R,p[2])-t;
- return{o:[-e-.16,-R-.06,-.62],n:[Math.ceil((2*e+.32)/.021)+1,Math.ceil((2*R+.12)/.021)+1,34],h:.021,sdf:p=>{const q=[Math.abs(p[0]),p[1],p[2]];let d=Math.min(tor(p),cap(q,[e,.03,0],[e+.1,.05,-.55],.02,.02));if(x>R)d=Math.min(d,cap(q,[x-R,.03,0],[0,.05,.01],t,t));return d},col:()=>[.13,.15,.2,.7]}};
+const glassesD=P=>{const x=P.eye.x,R=Math.max(P.eye.r*1.15,.18),t=.02,e=x+R,tor=(p)=>Math.hypot(Math.hypot(Math.abs(p[0])-x,p[1])-R,p[2])-t;
+ return{o:[-e-.16,-R-.06,-.62],n:[Math.ceil((2*e+.32)/.021)+1,Math.ceil((2*R+.12)/.021)+1,34],h:.021,sdf:p=>{const q=[Math.abs(p[0]),p[1],p[2]];let d=Math.min(tor(p),cap(q,[e,.03,0],[e+.1,.05,-.55],.02,.02));if(x>R)d=Math.min(d,cap(q,[x-R+.005,.05,0],[0,.1,.015],t,t));return d},col:()=>[.13,.15,.2,.7]}};
 const WEAR={bow:bow('#e5484d',1),'bow-blue':bow('#3e7bfa',1),'bow-yellow':bow('#f5b400',1),bowtie:bow('#7a4fd0',0),flower:flowerD,crown:crownD,cap:capD,medal:medalD,glasses:glassesD};
 
 export function createPets(cv,opts={}){
@@ -365,7 +365,7 @@ function itemMesh(P,id){const key=id==='glasses'?id+P.i:id;if(itemCache[key])ret
 function march(P,from,dir){let p=from;for(let i=0;i<60;i++)p=add(p,dir,P.sdf(p)*.8);return p}
 // where a thing sits, in the pet's own rest pose; keep = [centre, radius] spots where fur lies flat under it
 function wearAt(P,id){const W=P.wear,c=P.hc,F=P.pad;
- if(id==='glasses'){const z=P.eyes[1][2]+P.eye.r*.98;return{m:T(0,P.eye.y-.005,z),hw:1,keep:[]}}
+ if(id==='glasses'){const z=P.eyes[1][2]+P.eye.r*.98;return{m:T(0,P.eye.y+.035,z),hw:1,keep:[]}}
  if(id==='crown'||id==='cap'){const t=march(P,[0,3.6,0],[0,-1,0]),s=W.hat;return{m:chain(T(0,t[1]-(id==='cap'?-.02:.03),0),RZ(-.1),RX(-.06),S(s,s,s)),hw:1,keep:[[[0,t[1],0],id==='cap'?.42:.36]]}}
  const neck=id==='medal'||id==='bowtie',p=neck?march(P,[0,W[id],2],[0,0,-1]):march(P,add(c,W.bowDir,2),W.bowDir.map(x=>-x)),n=P.grad(p),s=neck?W.neckS:W.bowS,face=neck?mul(RX(-Math.asin(clamp(n[1],-.9,.9))),I()):chain(RY(.25),RZ(-.42),RX(-.25));
  return{m:chain(T(...add(p,n,F)),face,S(s,s,s)),hw:ss(P.hw[0],P.hw[1],p[1]),keep:[[p,(id==='medal'?.17:.24)*s]]}}
@@ -387,7 +387,7 @@ function drawWear(p){const P=p.P;if(!P.items)return;
   for(const s of P.stick){gl.uniform2f(u.uK,s.k,Object.keys(STICKERS).length);gl.bindVertexArray(s.p.v);gl.drawElements(gl.TRIANGLES,s.p.n,gl.UNSIGNED_SHORT,0)}gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE)}}
 // ---------- drawing ----------
 let quality=1,thin=1,outfit=tidy(opts.outfit);
-const DPR=()=>Math.min(devicePixelRatio||1,2);
+const DPR=()=>clamp(devicePixelRatio||1,1.75,2);
 function camera(dt){
  const w=cv.clientWidth||1,h=cv.clientHeight||1,d=DPR(),pw=Math.round(w*d),ph=Math.round(h*d);if(cv.width!==pw||cv.height!==ph){cv.width=pw;cv.height=ph}
  const a=w/h,free=Math.max(.2,1-(inset.top+inset.bottom)/h),target=mode===3?Math.max(7.1,8.6*a,4.1*a/free):Math.max(4.6,7.4*a,4.1*a/free);cam.W=cam.set?mix(cam.W,target,1-Math.exp(-dt*3)):target;cam.set=1;W=cam.W;
