@@ -50,7 +50,7 @@ export async function currentUser(req) {
   return user;
 }
 
-export const factsOf = (user) => sql`select id::int, text from facts where user_id = ${user.id} order by id desc`;
+export const factsOf = (user) => sql`select id::int, text from facts where user_id = ${user.id} order by id desc limit 500`;
 
 export const profile = async (u) =>
   ({ consent: !!u.consent_at, age: u.age, mic: u.mic, pet: u.pet, name: u.pet_name, look: u.look, facts: await factsOf(u) });

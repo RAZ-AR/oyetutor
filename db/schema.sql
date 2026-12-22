@@ -10,6 +10,7 @@ create table if not exists users (
   look jsonb not null default '{}',
   day date,
   used int not null default 0,
+  voice uuid,
   created_at timestamptz not null default now()
 );
 create table if not exists facts (

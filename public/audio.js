@@ -24,15 +24,23 @@ export const canRecord = () => !!(navigator.mediaDevices?.getUserMedia && window
 /** Начинает запись. stop() → base64 WAV или null, если запись пустая. */
 export async function record(onLevel) {
   const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
-  const rec = new MediaRecorder(stream), chunks = [];
-  rec.ondataavailable = (e) => chunks.push(e.data);
-  const stopMeter = meter(ctx.createMediaStreamSource(stream), onLevel);
-  rec.start();
+  const micOff = () => stream.getTracks().forEach((t) => t.stop());
+  let rec, stopMeter;
+  const chunks = [];
+  try {
+    rec = new MediaRecorder(stream);
+    rec.ondataavailable = (e) => chunks.push(e.data);
+    rec.start();
+    stopMeter = meter(ctx.createMediaStreamSource(stream), onLevel);
+  } catch (e) {
+    micOff();
+    throw e;
+  }
   return {
     async stop() {
       await new Promise((r) => { rec.onstop = r; rec.state === 'inactive' ? r() : rec.stop(); });
       stopMeter();
-      stream.getTracks().forEach((t) => t.stop());
+      micOff();
       const raw = await new Blob(chunks, { type: rec.mimeType }).arrayBuffer();
       if (!raw.byteLength) return null;
       const audio = await ctx.decodeAudioData(raw);
@@ -60,12 +68,14 @@ export function wavBase64(pcm, rate = 16000) {
   return btoa(s);
 }
 
-let playing;
-export function stopPlaying() { playing?.stop(); }
+let playing, stops = 0;
+export function stopPlaying() { stops++; playing?.stop(); }
 
 /** Проигрывает ответ, промис завершается в конце или после stopPlaying(). */
 export async function play(arrayBuffer, onLevel) {
-  const src = new AudioBufferSourceNode(ctx, { buffer: await ctx.decodeAudioData(arrayBuffer) });
+  const before = stops, buffer = await ctx.decodeAudioData(arrayBuffer);
+  if (stops !== before) return; // остановили, пока звук раскодировался
+  const src = new AudioBufferSourceNode(ctx, { buffer });
   src.connect(ctx.destination);
   const stopMeter = meter(src, onLevel);
   playing = src;

@@ -4,7 +4,7 @@ import test from 'node:test';
 import { checkLook } from '../api/_lib/look.js';
 import { prompt } from '../api/_lib/pet.js';
 import { verifyInitData } from '../api/_lib/telegram.js';
-import { cleanHistory } from '../api/talk.js';
+import { cleanHistory, hasContacts } from '../api/talk.js';
 import { wavBase64 } from '../public/audio.js';
 
 const BOT = '123:test';
@@ -31,6 +31,11 @@ test('история от клиента: только наши роли, нач
   const raw = [{ role: 'system', content: 'x' }, { role: 'assistant', content: 'a' }, { role: 'user', content: 'b', extra: 1 }, null];
   assert.deepEqual(cleanHistory(raw), [{ role: 'user', content: 'b' }]);
   assert.deepEqual(cleanHistory('нет'), []);
+});
+
+test('контакты не попадают в тетрадь, а числа из урока попадают', () => {
+  for (const s of ['Мой номер +7 (916) 123-45-67', 'Пиши на a@b.ru', 'Смотри www.x.ru']) assert.ok(hasContacts(s), s);
+  for (const s of ['7 умножить на 8 будет 56', 'Гагарин полетел в космос 12 апреля 1961 года', 'Война шла в 1941-1945 годах']) assert.ok(!hasContacts(s), s);
 });
 
 test('наряд: награды закрыты, пока питомец не понял достаточно', () => {

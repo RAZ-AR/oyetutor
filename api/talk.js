@@ -15,6 +15,9 @@ export function cleanHistory(raw) {
   return turns;
 }
 
+/** Страховка к правилу в подсказке: почта, телефон и ссылки в тетрадь не попадают. Имена и адреса держит только подсказка. */
+export const hasContacts = (s) => /@|https?:|www\.|(?:\d[\s().+-]*){10}/i.test(s);
+
 export const POST = handle(async (req) => {
   const user = await currentUser(req);
   if (!user.consent_at || !user.pet) throw new HttpError(403, 'Сначала нужно согласие взрослого');
@@ -27,19 +30,36 @@ export const POST = handle(async (req) => {
     where id = ${user.id} and (day is distinct from current_date or used < ${PER_USER}) returning id` : [];
   if (!allowed) throw new HttpError(429, 'На сегодня хватит, пора отдохнуть. Приходи завтра!');
 
+  try {
+    return Response.json(await talk(user, b));
+  } catch (e) {
+    // Сбой не съедает дневной лимит ребёнка.
+    await sql`update users set used = greatest(used - 1, 0) where id = ${user.id} and day = current_date`;
+    throw e;
+  }
+});
+
+async function talk(user, b) {
   const text = (b.audio ? await hear(Buffer.from(String(b.audio), 'base64')) : String(b.text ?? '').trim()).slice(0, 2000);
-  if (!text) return Response.json({ heard: '' });
+  if (!text) return { heard: '' };
 
   const facts = await factsOf(user);
   const out = await answer({ user, facts: facts.slice(0, 80), history: cleanHistory(b.history), text });
-  if (out.forget.length) await sql`delete from facts where user_id = ${user.id} and id = any(${out.forget})`;
-  const learned = out.learned.trim().slice(0, 300);
-  if (learned) await sql`insert into facts (user_id, text) values (${user.id}, ${learned})`;
+  let learned = out.learned.trim().slice(0, 300);
+  if (hasContacts(learned)) learned = '';
+  // Одним запросом: исправленная мысль не пропадёт без замены из-за сбоя, а повтор не откроет награду.
+  const [saved] = learned || out.forget.length ? await sql`
+    with gone as (delete from facts where user_id = ${user.id} and id = any(${out.forget}::bigint[]))
+    insert into facts (user_id, text) select ${user.id}::uuid, ${learned}::text
+    where ${learned}::text <> '' and not exists (
+      select 1 from facts where user_id = ${user.id} and lower(text) = lower(${learned}::text) and id <> all(${out.forget}::bigint[]))
+    returning id` : [];
 
-  const say = out.text.slice(0, 400);
-  return Response.json({
-    heard: text, text: say, mood: out.mood, learned,
-    facts: learned || out.forget.length ? await factsOf(user) : facts,
-    voice: await sign({ say }, 'voice', '5m'),
-  });
-});
+  const say = out.text.slice(0, 400), ticket = crypto.randomUUID();
+  await sql`update users set voice = ${ticket} where id = ${user.id}`;
+  return {
+    heard: text, text: say, mood: out.mood, learned: saved ? learned : '',
+    facts: saved || out.forget.length ? await factsOf(user) : facts,
+    voice: await sign({ say, ticket }, 'voice', '5m'),
+  };
+}

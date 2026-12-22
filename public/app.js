@@ -135,7 +135,8 @@ onSubmit($('#choose form'), (f) => ({ pet: chosen, name: f.get('name') }), openH
 
 $('.pets').append(...CATALOG.pets.map(({ id, name, swatch }) => {
   const b = Object.assign(document.createElement('button'), { type: 'button', role: 'radio', ariaLabel: name });
-  b.innerHTML = `<i style="background:${swatch}"></i>`;
+  b.append(document.createElement('i'));
+  b.firstChild.style.background = swatch;
   b.onclick = () => pick(id);
   b.dataset.pet = id;
   return b;
@@ -327,7 +328,10 @@ function wear(id, worn) {
   drawCloset();
   const look = me.look;
   // По очереди, чтобы быстрые нажатия не сохранились в обратном порядке.
-  saving = saving.then(() => api('me', { method: 'PATCH', body: { look } })).catch((e) => console.warn('наряд не сохранился', e));
+  saving = saving.then(() => api('me', { method: 'PATCH', body: { look } })).catch((e) => {
+    console.warn(e);
+    bubble.textContent = 'Наряд не сохранился. Надень его ещё раз';
+  });
 }
 
 // ---------- тетрадь ----------
@@ -355,7 +359,9 @@ $('#delete').onclick = async (e) => {
   try {
     await api('me', { method: 'DELETE' });
     localStorage.clear();
-    location.replace('/');
+    // Перезагрузка в Telegram сразу создала бы запись заново, поэтому закрываемся.
+    if (tg) tg.close();
+    else location.replace('/');
   } catch (err) {
     e.target.textContent = err.message;
   }
