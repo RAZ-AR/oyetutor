@@ -1,0 +1,16 @@
+{
+  "name": "oyetutor",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.js"
+  },
+  "dependencies": {
+    "@neondatabase/serverless": "^1.2.2",
+    "ai": "^7.1.17",
+    "jose": "^6.3.1"
+  }
+}

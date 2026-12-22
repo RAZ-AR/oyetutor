@@ -1,0 +1,56 @@
+import { SignJWT, jwtVerify } from 'jose';
+import { neon } from '@neondatabase/serverless';
+
+export const APP_URL = 'https://oyetutor.vercel.app';
+
+export function env(name) {
+  const v = process.env[name];
+  if (!v) throw new Error(`Не задана переменная окружения ${name}`);
+  return v;
+}
+
+/** Client ID для Log In With Telegram — id бота, то есть часть токена до двоеточия. */
+export const clientId = () => env('TELEGRAM_BOT_TOKEN').split(':')[0];
+
+export const sql = (strings, ...values) => neon(env('DATABASE_URL'))(strings, ...values);
+
+export class HttpError extends Error {
+  constructor(status, message) { super(message); this.status = status; }
+}
+
+/** HttpError уходит клиенту как есть, остальное — 500 без подробностей. */
+export const handle = (fn) => async (req) => {
+  try {
+    return await fn(req);
+  } catch (e) {
+    if (e instanceof HttpError) return Response.json({ error: e.message }, { status: e.status });
+    console.error(e);
+    return Response.json({ error: 'Ой, куда-то делась моя мысль. Попробуем ещё раз?' }, { status: 500 });
+  }
+};
+
+export const body = (req) => req.json().then((b) => {
+  if (b === null || typeof b !== 'object') throw 0;
+  return b;
+}).catch(() => { throw new HttpError(400, 'Неверный запрос'); });
+
+const key = () => new TextEncoder().encode(env('SESSION_SECRET'));
+
+/** aud разделяет сессию и разовый билет на озвучку: одно нельзя подставить вместо другого. */
+export const sign = (payload, aud, ttl) =>
+  new SignJWT(payload).setProtectedHeader({ alg: 'HS256' }).setAudience(aud).setIssuedAt().setExpirationTime(ttl).sign(key());
+
+export const verify = (token, audience) =>
+  jwtVerify(token ?? '', key(), { audience }).then((r) => r.payload, () => { throw new HttpError(401, 'Нужно войти заново'); });
+
+export async function currentUser(req) {
+  const { uid } = await verify(req.headers.get('authorization')?.replace(/^Bearer /, ''), 'session');
+  const [user] = await sql`select * from users where id = ${uid}`;
+  if (!user) throw new HttpError(401, 'Нужно войти заново');
+  return user;
+}
+
+export const factsOf = (user) => sql`select id::int, text from facts where user_id = ${user.id} order by id desc`;
+
+export const profile = async (u) =>
+  ({ consent: !!u.consent_at, age: u.age, mic: u.mic, pet: u.pet, name: u.pet_name, look: u.look, facts: await factsOf(u) });

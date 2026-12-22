@@ -1,0 +1,13 @@
+{
+  "name": "¡Oye Tutor!",
+  "short_name": "Oye Tutor",
+  "lang": "ru",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#a9c8cd",
+  "theme_color": "#a9c8cd",
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}

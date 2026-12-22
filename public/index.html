@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>¡Oye Tutor!</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="description" content="Пушистый питомец, которого учит ребёнок">
+<meta name="theme-color" content="#a9c8cd">
+<link rel="manifest" href="/manifest.json">
+<link rel="icon" href="/icon-192.png">
+<link rel="apple-touch-icon" href="/icon-192.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="/app.css">
+<script type="module" src="/app.js"></script>
+</head>
+<body>
+<canvas id="pet" hidden></canvas>
+
+<main id="loading" class="center"><p>Питомец просыпается…</p></main>
+
+<main id="error" class="center" hidden><p></p><button class="main">Попробовать ещё раз</button></main>
+
+<main id="login" class="sheet" hidden>
+  <h1>Пушистый питомец, который хочет всему научиться</h1>
+  <p>Ребёнок объясняет, питомец думает, переспрашивает и запоминает.</p>
+  <div class="bottom">
+    <button class="main">Войти через Telegram</button>
+    <p class="small">Входит взрослый. Имя и телефон из Telegram мы не сохраняем.</p>
+  </div>
+</main>
+
+<main id="consent" class="sheet" hidden>
+  <form>
+    <h1>Сначала пара слов взрослому</h1>
+    <fieldset>
+      <legend>Сколько лет ребёнку?</legend>
+      <div class="ages">
+        <label><input type="radio" name="age" value="5-7" required><span>5–7</span></label>
+        <label><input type="radio" name="age" value="7-9"><span>7–9</span></label>
+        <label><input type="radio" name="age" value="9-11"><span>9–11</span></label>
+      </div>
+    </fieldset>
+    <label class="check"><input type="checkbox" name="mic"><span>Разрешаю микрофон, чтобы ребёнок мог говорить голосом. Без него можно писать</span></label>
+    <label class="check"><input type="checkbox" name="agree" required><span>Я родитель или опекун и разрешаю обработку данных ребёнка</span></label>
+    <details>
+      <summary>Что мы храним</summary>
+      <p>Храним номер вашего аккаунта Telegram, возраст ребёнка, имя и наряд питомца и мысли, которые питомец записал в тетрадь.</p>
+      <p>Голос и переписку не храним. Чтобы питомец ответил, они уходят сервисам искусственного интеллекта, которым запрещено хранить их и учиться на них.</p>
+      <p>Удалить всё можно в тетради питомца, в разделе «Для взрослого».</p>
+    </details>
+    <div class="bottom"><button class="main">Передать телефон ребёнку</button></div>
+  </form>
+</main>
+
+<main id="choose" hidden>
+  <form>
+    <h1 class="bubble">Кого будешь учить?</h1>
+    <div class="panel">
+      <div class="pets" role="radiogroup" aria-label="Питомец"></div>
+      <label class="field">Как его зовут?<input name="name" maxlength="20" required autocomplete="off" value="Пуф"></label>
+      <button class="main">Познакомиться</button>
+    </div>
+  </form>
+</main>
+
+<main id="home" hidden>
+  <header>
+    <button class="round" id="open-closet" aria-label="Нарядить питомца"><svg viewBox="0 0 24 24"><path d="M10 9 4 5.5v8L10 11M14 9l6-3.500v8L14 11M10.500 12.500 7 20M13.500 12.500 17 20"/><rect x="10" y="7.500" width="4" height="5" rx="1.500"/></svg></button>
+    <h1></h1>
+    <button class="round" id="open-notebook" aria-label="Тетрадь питомца"><svg viewBox="0 0 24 24"><path d="M4 5c3-1 6-1 8 1 2-2 5-2 8-1v14c-3-1-6-1-8 1-2-2-5-2-8-1zM12 6v14"/></svg></button>
+  </header>
+  <div class="talk" aria-live="polite">
+    <p class="bubble" id="bubble"></p>
+    <p class="learned" id="learned" hidden></p>
+  </div>
+  <div class="controls">
+    <p id="heard" hidden></p>
+    <form id="type" hidden>
+      <input name="text" maxlength="1000" autocomplete="off" aria-label="Напиши питомцу" placeholder="Напиши питомцу">
+      <button class="round dark" aria-label="Отправить"><svg viewBox="0 0 24 24"><path d="M12 20V5M5 12l7-7 7 7"/></svg></button>
+    </form>
+    <div class="row">
+      <button id="mic"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><span></span></button>
+      <button class="round" id="keyboard" aria-label="Написать текстом"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12" rx="3"/><path d="M7 10h.01M12 10h.01M17 10h.01M8 14h8"/></svg></button>
+    </div>
+  </div>
+</main>
+
+<section id="closet" class="panel" hidden aria-label="Наряды">
+  <div class="tabs" role="group" aria-label="Что меняем"></div>
+  <div class="items" role="group" aria-label="Вещи"></div>
+  <button class="main">Готово</button>
+</section>
+
+<dialog id="notebook" aria-labelledby="notebook-title">
+  <header><h2 id="notebook-title"></h2><button class="round" aria-label="Закрыть"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>
+  <ul></ul>
+  <details>
+    <summary>Для взрослого</summary>
+    <p>Возраст, разрешения и питомца можно поменять. Удаление стирает аккаунт, питомца и тетрадь без возможности вернуть.</p>
+    <button id="settings" class="plain">Поменять настройки</button>
+    <button id="delete" class="plain danger">Удалить всё</button>
+  </details>
+</dialog>
+</body>
+</html>
