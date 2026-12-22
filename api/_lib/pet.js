@@ -1,35 +1,34 @@
-// Голос и характер питомца. Все модели через Vercel AI Gateway, ключ не нужен: внутри Vercel вход по OIDC.
-import { generateSpeech, generateText, jsonSchema, Output, transcribe } from 'ai';
+// Слух и характер питомца. Модели в Cloudflare Workers AI: бесплатно 10 000 нейронов в сутки, данные не хранят и на них не учатся.
+import { env, HttpError } from './server.js';
 
-// Речь и слова ребёнка: только провайдеры, которые не хранят данные и не учатся на них.
-const gateway = { zeroDataRetention: true, disallowPromptTraining: true };
+async function run(model, input) {
+  const res = await fetch(`https://api.cloudflare.com/client/v4/accounts/${env('CLOUDFLARE_ACCOUNT_ID')}/ai/run/${model}`, {
+    method: 'POST', signal: AbortSignal.timeout(25000),
+    headers: { authorization: `Bearer ${env('CLOUDFLARE_AI_TOKEN')}`, 'content-type': 'application/json' },
+    body: JSON.stringify(input),
+  });
+  const data = await res.json().catch(() => ({}));
+  // 3036: бесплатные нейроны на сегодня кончились, обновятся в 00:00 UTC.
+  if (data.errors?.some((e) => e.code === 3036)) throw new HttpError(429, 'На сегодня хватит, пора отдохнуть. Приходи завтра!');
+  if (!res.ok || !data.result) throw new Error(`${model}: HTTP ${res.status} ${JSON.stringify(data.errors)}`);
+  return data.result;
+}
 
-export const hear = async (wav) =>
-  (await transcribe({
-    model: 'microsoft/mai-transcribe-2.5', audio: wav,
-    providerOptions: { gateway }, abortSignal: AbortSignal.timeout(20000),
-  })).text.trim();
-
-export const speak = async (text) =>
-  (await generateSpeech({
-    model: 'google/gemini-3.8-flash-tts', text, voice: 'Leda', outputFormat: 'wav',
-    instructions: 'Маленький пушистый зверёк: высокий, тёплый, любопытный детский голос, живо и чуть смешно, по-русски.',
-    providerOptions: { gateway }, abortSignal: AbortSignal.timeout(25000),
-  })).audio;
+export const hear = async (wav) => (await run('@cf/openai/whisper-large-v3-turbo', {
+  audio: wav.toString('base64'), language: 'ru', vad_filter: true, condition_on_previous_text: false,
+})).text?.trim() ?? '';
 
 export const MOODS = ['joy', 'gotit', 'confused', 'surprised', 'sad', 'shy', 'worried', 'calm'];
 
-const reply = Output.object({
-  schema: jsonSchema({
-    type: 'object', additionalProperties: false, required: ['text', 'mood', 'learned', 'forget'],
-    properties: {
-      text: { type: 'string', description: 'Реплика питомца вслух, 1–2 коротких предложения, без эмодзи и разметки' },
-      mood: { type: 'string', enum: MOODS },
-      learned: { type: 'string', description: 'Новая мысль, которую ребёнок объяснил сейчас, одним предложением его словами. Пустая строка, если новой мысли нет' },
-      forget: { type: 'array', items: { type: 'integer' }, description: 'Номера записей тетради, которые ребёнок сейчас поправил' },
-    },
-  }),
-});
+const SCHEMA = {
+  type: 'object', additionalProperties: false, required: ['text', 'mood', 'learned', 'forget'],
+  properties: {
+    text: { type: 'string', description: 'Реплика питомца вслух, 1–2 коротких предложения, без эмодзи и разметки' },
+    mood: { type: 'string', enum: MOODS },
+    learned: { type: 'string', description: 'Новая мысль, которую ребёнок объяснил сейчас, одним предложением его словами. Пустая строка, если новой мысли нет' },
+    forget: { type: 'array', items: { type: 'integer' }, description: 'Номера записей тетради, которые ребёнок сейчас поправил' },
+  },
+};
 
 const ASK = {
   '5-7': 'Ребёнку 5–7 лет: очень простые слова, фразы до 8 слов, вопросы вроде «А потом что?».',
@@ -61,12 +60,26 @@ export const prompt = ({ name, age, facts }) => `Ты ${name}, маленьки�
 Тетрадь питомца:
 ${facts.length ? facts.map((f) => `${f.id}. ${f.text}`).join('\n') : '(пусто)'}`;
 
+/** Модель обещает формат, но не гарантирует: берём JSON из ответа и проверяем каждое поле. */
+export function parseReply(content) {
+  const r = JSON.parse(content.slice(content.indexOf('{'), content.lastIndexOf('}') + 1));
+  if (typeof r.text !== 'string' || !r.text.trim()) throw new Error('ответ без текста');
+  return {
+    text: r.text.trim(),
+    mood: MOODS.includes(r.mood) ? r.mood : 'calm',
+    learned: typeof r.learned === 'string' ? r.learned : '',
+    forget: Array.isArray(r.forget) ? r.forget.filter(Number.isSafeInteger) : [],
+  };
+}
+
 export async function answer({ user, facts, history, text }) {
-  const { output } = await generateText({
-    model: 'anthropic/claude-haiku-5.5', reasoning: 'none', maxOutputTokens: 500, output: reply,
-    system: prompt({ name: user.pet_name, age: user.age, facts }),
-    messages: [...history, { role: 'user', content: text }],
-    providerOptions: { gateway }, abortSignal: AbortSignal.timeout(20000),
+  const { choices } = await run('@cf/google/gemma-4-26b-a4b-it', {
+    messages: [
+      { role: 'system', content: `${prompt({ name: user.pet_name, age: user.age, facts })}\n\nОтвечай только JSON по схеме: ${JSON.stringify(SCHEMA)}` },
+      ...history, { role: 'user', content: text },
+    ],
+    response_format: { type: 'json_schema', json_schema: { name: 'reply', schema: SCHEMA } },
+    chat_template_kwargs: { enable_thinking: false }, max_completion_tokens: 500, temperature: 0.7,
   });
-  return output;
+  return parseReply(choices[0].message.content);
 }

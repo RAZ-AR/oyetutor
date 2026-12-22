@@ -10,11 +10,13 @@
 ## Что хранится
 
 Номер в Telegram, возрастная группа, разрешение на микрофон, питомец, его имя и наряд, записи тетради.
-Голос и переписка не сохраняются. ИИ вызывается через Vercel AI Gateway с запретом хранить данные и учиться на них.
+Голос и переписка не сохраняются. Слух и ответы — Cloudflare Workers AI: не хранит данные и не учится на них. Голос питомца считается на нашем сервере (Piper).
+Бесплатно 10 000 нейронов в сутки, это примерно 400 реплик на всех. Карта не нужна: после лимита питомец просит прийти завтра.
+Голос Irina из RHVoice: лицензия набора данных неизвестна, до платного выпуска голос заменить.
 
 ## Переменные в Vercel
 
-`DATABASE_URL`, `SESSION_SECRET`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CLIENT_SECRET`. Ключ для ИИ не нужен.
+`DATABASE_URL`, `SESSION_SECRET`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CLIENT_SECRET`, `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_AI_TOKEN` (токен Workers AI).
 
 ## После первого выпуска
 
@@ -23,4 +25,4 @@
 
 ## Проверка
 
-`npm install && npm test`
+`npm install && npm run build && npm test`
