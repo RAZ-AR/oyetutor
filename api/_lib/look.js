@@ -1,7 +1,7 @@
 import { CATALOG } from '../../public/pets.js';
 
 export const PETS = CATALOG.pets.map((p) => p.id);
-const PARTS = ['coat', 'head', 'neck', 'face', 'stickers'];
+const PARTS = ['coat', 'scene', 'head', 'neck', 'face', 'stickers'];
 
 /** Проверяет наряд по каталогу. Вещь с reward доступна, когда питомец понял столько мыслей. null — наряд неверный. */
 export function checkLook(raw, learned) {

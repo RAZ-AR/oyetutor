@@ -14,6 +14,7 @@
 </head>
 <body>
 <canvas id="pet" hidden></canvas>
+<div id="coming" role="status" hidden><div class="paws" aria-hidden="true"></div><p>Топ-топ… питомец бежит к тебе</p></div>
 
 <main id="loading" class="center"><p>Питомец просыпается…</p></main>
 
@@ -51,6 +52,12 @@
   </form>
 </main>
 
+<main id="intro" class="sheet" hidden>
+  <div class="paws" aria-hidden="true"></div>
+  <h1 tabindex="-1"></h1>
+  <div class="answers"></div>
+</main>
+
 <main id="choose" hidden>
   <form>
     <h1 class="bubble">Кого будешь учить?</h1>
@@ -74,6 +81,7 @@
   </div>
   <div class="controls">
     <p id="heard" hidden></p>
+    <div id="topics" role="group" aria-label="О чём расскажешь?" hidden></div>
     <form id="type" hidden>
       <input name="text" maxlength="1000" autocomplete="off" aria-label="Напиши питомцу" placeholder="Напиши питомцу">
       <button class="round dark" aria-label="Отправить"><svg viewBox="0 0 24 24"><path d="M12 20V5M5 12l7-7 7 7"/></svg></button>

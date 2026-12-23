@@ -1,6 +1,7 @@
 // GET — профиль, PATCH — согласие, питомец, наряд, DELETE — удалить всё о ребёнке.
 import { body, currentUser, factsOf, handle, HttpError, profile, sql } from './_lib/server.js';
 import { checkLook, PETS } from './_lib/look.js';
+import { petId } from '../public/pets.js';
 
 const bad = () => new HttpError(400, 'Неверный запрос');
 
@@ -15,8 +16,9 @@ export const PATCH = handle(async (req) => {
   }
   if (b.pet) {
     const name = String(b.name ?? '').trim().slice(0, 20);
-    if (!PETS.includes(b.pet) || !name) throw bad();
-    await sql`update users set pet = ${b.pet}, pet_name = ${name} where id = ${user.id}`;
+    const pet = petId(b.pet);
+    if (!PETS.includes(pet) || !name) throw bad();
+    await sql`update users set pet = ${pet}, pet_name = ${name} where id = ${user.id}`;
   }
   if (b.look) {
     const look = checkLook(b.look, (await factsOf(user)).length);

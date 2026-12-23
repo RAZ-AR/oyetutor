@@ -1,4 +1,5 @@
-// Запись голоса в WAV 16 кГц и проигрывание ответа с громкостью для рта питомца.
+// Запись голоса в WAV 16 кГц и проигрывание ответа с метками для губ.
+import { buildSpeechCues } from './speech-cues.js';
 let ctx;
 /** Вызывать из нажатия: иначе iOS не даст звук. */
 export function unlock() {
@@ -6,13 +7,14 @@ export function unlock() {
   if (ctx.state !== 'running') ctx.resume();
 }
 
+const loudness = (an, buf) => { an.getFloatTimeDomainData(buf); return Math.sqrt(buf.reduce((s, x) => s + x * x, 0) / buf.length); };
+
 function meter(node, onLevel) {
-  const an = new AnalyserNode(ctx, { fftSize: 512 }), buf = new Float32Array(512);
+  const an = new AnalyserNode(ctx, { fftSize: 512 }), buf = new Float32Array(an.fftSize);
   node.connect(an);
   let id;
   const tick = () => {
-    an.getFloatTimeDomainData(buf);
-    onLevel(Math.min(1, Math.sqrt(buf.reduce((s, x) => s + x * x, 0) / buf.length) * 5));
+    onLevel(Math.min(1, loudness(an, buf) * 5));
     id = requestAnimationFrame(tick);
   };
   tick();
@@ -71,16 +73,22 @@ export function wavBase64(pcm, rate = 16000) {
 let playing, stops = 0;
 export function stopPlaying() { stops++; playing?.stop(); }
 
-/** Проигрывает ответ, промис завершается в конце или после stopPlaying(). */
-export async function play(arrayBuffer, onLevel) {
+/**
+ * Проигрывает ответ, промис завершается в конце или после stopPlaying().
+ * onStart получает всё для губ: { cues, duration, level(), time() }. Звук начинается чуть позже, чтобы питомец успел открыть рот.
+ */
+export async function play(arrayBuffer, text, onStart) {
   const before = stops, buffer = await ctx.decodeAudioData(arrayBuffer);
   if (stops !== before) return; // остановили, пока звук раскодировался
-  const src = new AudioBufferSourceNode(ctx, { buffer });
+  const src = new AudioBufferSourceNode(ctx, { buffer }), an = new AnalyserNode(ctx, { fftSize: 512 }), buf = new Float32Array(an.fftSize);
   src.connect(ctx.destination);
-  const stopMeter = meter(src, onLevel);
+  src.connect(an);
+  const ended = new Promise((resolve) => { src.onended = resolve; });
+  const start = ctx.currentTime + 0.3;
   playing = src;
-  src.start();
-  await new Promise((r) => { src.onended = r; });
-  playing = null;
-  stopMeter();
+  src.start(start);
+  onStart({ cues: buildSpeechCues(text, buffer), duration: buffer.duration, level: () => Math.min(1, loudness(an, buf) * 4), time: () => ctx.currentTime - start - (ctx.outputLatency || 0) });
+  await ended;
+  src.disconnect();
+  if (playing === src) playing = null;
 }
