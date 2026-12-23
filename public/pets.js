@@ -25,7 +25,7 @@ const cap=(p,a,b,ra,rb)=>{const pa=sub(p,a),ba=sub(b,a),h=clamp(dot(pa,ba)/dot(b
 const smin=(a,b,k)=>{const h=Math.max(k-Math.abs(a-b),0)/k;return Math.min(a,b)-h*h*k/4};
 // limbs: 2,3 arms · 4,5 legs · 6 tail · 7,8 ears.  0 trunk, 1 head
 const PET_DEFS=[
-{ name:'Розово-голубой', sw:'linear-gradient(#eeb9d6,#76aabb)', hairs:52000, w:.0078, hc:[0,2.1,0], pad:.1, wear:{bowDir:nrm([.56,.8,.32]),bowS:1.15,neckS:1,bowtie:1.72,medal:1.5,hat:1.02}, spots:[[-.4,1.24,.19,.2],[.42,1.05,.19,-.18],[-.06,.78,.17,.05]], cy:[1.5,1.95,0], c0:['#f2b3d5','#7cbacb'].map(hex), hw:[1.1,1.9], neck:[0,1.35,0], size:1,
+{ name:'Розово-голубой', sw:'linear-gradient(#eeb9d6,#76aabb)', hairs:52000, w:.0078, shot:[1.05,3.2,3.05], hc:[0,2.1,0], pad:.1, wear:{bowDir:nrm([.56,.8,.32]),bowS:1.15,neckS:1,bowtie:1.72,medal:1.5,hat:1.02}, spots:[[-.4,1.24,.19,.2],[.42,1.05,.19,-.18],[-.06,.78,.17,.05]], cy:[1.5,1.95,0], c0:['#f2b3d5','#7cbacb'].map(hex), hw:[1.1,1.9], neck:[0,1.35,0], size:1,
   rest:[nrm([-.09,-.42,.04]),nrm([.09,-.42,.04])], trunk:p=>smin(ell(p,[0,1.95,0],[.9,.86,.8]),ell(p,[0,1.2,0],[.95,.86,.84]),.6),
   limbs:[[2,[-.9,1.38,.1],[-1.38,1.24,.14],.1,.1],[3,[.9,1.38,.1],[1.38,1.24,.14],.1,.1],[4,[-.3,.5,0],[-.3,.08,.02],.1,.1],[5,[.3,.5,0],[.3,.08,.02],.1,.1]], k:.06, mc:-.028, neu:{u:.05,l:.02},
   eye:{x:.275,y:2.27,r:.212,out:.3,kind:0,pupil:.42,iris:[.07,.17,.2],white:[.95,.96,.97]}, mouth:{y:2.02,w:.1},
@@ -37,7 +37,7 @@ const PET_DEFS=[
     return[mix(mix(.24,.34,top),.11,face),mix(.82,.18,Math.max(top,ss(1.5,2.4,p[1])*.8)),mix(.42,.14,face),.13*(1-face)]},
   strayLen:1.8, root:.8, tint:[.84,.88,.97], pace:1.05, snap:1.05, waddle:.1, reach:[.02,.42,.9], drop:0, light:nrm([-.35,.8,.6]), key:.22, amb:.84, rim:.8, rimc:[1,.95,1],
   bg:['#9dbdc2','#b2cfd3','#a6c8cd','#a5bcc2','#83a1a6'], shc:'#4f8290' },
-{ name:'Розовый с ушками', sw:'#dc858c', armMax:.9, hairs:66000, w:.0082, hc:[0,2.25,0], pad:.08, wear:{bowDir:nrm([.42,.85,.42]),bowS:1.1,neckS:1.05,bowtie:1.74,medal:1.5,hat:.88}, spots:[[-.42,1.36,.2,.18],[.42,1.14,.2,-.2],[-.12,.88,.18,.08]], cy:[.2,2.4,1], c0:['#ee979f','#d86f79'].map(hex), hw:[1.2,2.1], neck:[0,1.4,0], size:1,
+{ name:'Розовый с ушками', sw:'#dc858c', armMax:.9, hairs:66000, w:.0082, shot:[1.1,3.3,3.15], hc:[0,2.25,0], pad:.08, wear:{bowDir:nrm([.42,.85,.42]),bowS:1.1,neckS:1.05,bowtie:1.74,medal:1.5,hat:.88}, spots:[[-.42,1.36,.2,.18],[.42,1.14,.2,-.2],[-.12,.88,.18,.08]], cy:[.2,2.4,1], c0:['#ee979f','#d86f79'].map(hex), hw:[1.2,2.1], neck:[0,1.4,0], size:1,
   rest:[nrm([-.3,-.92,.06]),nrm([.3,-.92,.06])], trunk:p=>smin(smin(smin(ell(p,[0,2.2,0],[.86,.66,.68]),cap(p,[-.4,2.38,0],[.4,2.38,0],.4,.4),.3),ell(p,[0,1.32,0],[.95,.98,.76]),.8),cap(p,[-.42,.78,0],[.42,.78,0],.36,.36),.3),
   limbs:[[2,[-.82,1.68,.04],[-1.62,1.3,.1],.17,.145],[3,[.82,1.68,.04],[1.62,1.3,.1],.17,.145],[4,[-.45,.66,0],[-.41,.16,.02],.29,.15],[5,[.45,.66,0],[.41,.16,.02],.29,.15],[7,[-.52,2.58,0],[-.67,3.03,0],.22,.115],[8,[.52,2.58,0],[.67,3.03,0],.22,.115]], k:.1,
   eye:{x:.45,y:2.17,r:.12,out:.4,kind:1,pupil:.62,iris:[.16,.22,.25],white:[.1,.13,.15]}, mouth:{y:2.1,w:.095},
@@ -45,7 +45,7 @@ const PET_DEFS=[
   fur:(p,n,l)=>l>=7?[.11,.15,.16,.02]:l>1&&l<4?[.14,.85,.12,.01]:[mix(.2,.12,ss(1.9,2.8,p[1])),mix(.9,.4,ss(2.3,2.8,p[1])),.15,.015],
   strayLen:1.4, root:.84, tint:[.74,.52,.57], pace:.9, snap:.86, waddle:.13, reach:[.42,.02,.9], drop:0, light:nrm([-.85,.55,.45]), key:.34, amb:.76, rim:.5, rimc:[1,.82,.82],
   bg:['#e6c2bd','#c98f8e','#dcb2ae','#e2bfbc','#d6b0ac'], shc:'#8f4a50' },
-{ name:'Мятный малыш', sw:'#c9e0da', hairs:90000, w:.0066, hc:[0,1.9,0], pad:.06, wear:{bowDir:nrm([.55,.78,.38]),bowS:1.05,neckS:.92,bowtie:1.06,medal:1.0,hat:1.05}, spots:[[-.42,2.26,.17,.25],[.44,2.2,.17,-.22],[.02,2.36,.15,0]], cy:[.3,1.8,1], c0:['#dbe8df','#bdd6d2'].map(hex), hw:[1.12,1.3], neck:[0,1.22,0], size:.92, sits:true,
+{ name:'Мятный малыш', sw:'#c9e0da', hairs:90000, w:.0066, shot:[.6,2.45,2.95], hc:[0,1.9,0], pad:.06, wear:{bowDir:nrm([.55,.78,.38]),bowS:1.05,neckS:.92,bowtie:1.06,medal:1.0,hat:1.05}, spots:[[-.42,2.26,.17,.25],[.44,2.2,.17,-.22],[.02,2.36,.15,0]], cy:[.3,1.8,1], c0:['#dbe8df','#bdd6d2'].map(hex), hw:[1.12,1.3], neck:[0,1.22,0], size:.92, sits:true,
   trunk:p=>{const q=[Math.abs(p[0]),p[1],p[2]];
     const head=smin(smin(smin(ell(p,[0,1.9,0],[.97,.85,.86]),ell(q,[.27,1.56,.36],[.42,.27,.36]),.4),ell(p,[0,1.575,.8],[.15,.09,.1]),.16),len(sub(p,[0,1.63,.895]))-.022,.05);
     return smin(head,smin(ell(p,[0,.82,-.02],[.88,.54,.6]),ell(p,[0,1.1,0],[.74,.44,.54]),.3),.12)},
@@ -291,7 +291,7 @@ function build(P){
   P.gl={base:vao([[0,4,48,0],[1,4,48,16],[2,4,48,32]],base,new Uint16Array(tri)),n:tri.length,hair:vao([0,1,2,3,4].map(i=>[i,4,80,i*16]),H,null,1)};P.hairBuf=gl.getVertexAttrib(0,gl.VERTEX_ATTRIB_ARRAY_BUFFER_BINDING);P.keepKey='[]';
 }
 // ---------- pets as living things ----------
-let W=4.6,cam={eye:[0,1.6,14],f:[1,1,0],W:4.6},mode=opts.pet==='all'?3:Math.max(0,['puff','ears','mint'].indexOf(opts.pet)),now=0;
+let W=4.6,cam={eye:[0,1.6,14],f:[1,1,0],W:4.6,t:0},mode=opts.pet==='all'?3:Math.max(0,['puff','ears','mint'].indexOf(opts.pet)),now=0;
 class Pet{
  constructor(P,i){const ev={};for(const k in NEU)ev[k]=0;Object.assign(this,{P,i,ev,x:0,z:0,yaw:0,tx:0,tz:0,walk:0,ph:0,v:0,wait:2.5+i,mood:'calm',moodT:0,act:null,actT:0,idle:2,e:{...NEU},blink:9,nextBlink:2+i,look:[0,0],gaze:[0,0],eye:[0,0],glance:2,dyn:[0,0,0],dv:[0,0,0],hop:0,sit:P.sits?1:0,pet:0,touch:[0,9,0,0],td:[0,0,0],B:[],px:0,pz:0,pyy:0,turn:0})}
  pick(){const z=mix(-3.2,.9,Math.random()),hw=W/2*(14-z)/14-1;this.tz=z;this.tx=mix(-hw,hw,Math.random());this.act=null}
@@ -305,7 +305,7 @@ class Pet{
   // walking
   let dx=this.tx-this.x,dz=this.tz-this.z,d=Math.hypot(dx,dz),go=0;
   if(this.pet>.2)this.wait=Math.max(this.wait,1.2);
-  if(!roam){this.tx=0;this.tz=.1;this.turn=0;d=Math.hypot(this.x,this.z-.1);dx=-this.x;dz=.1-this.z;go=d>.1?1:0;if(!go&&this.mood==='calm'&&!this.act&&(this.idle-=dt)<0){this.idle=2.5+Math.random()*4;this.doAct(ACTS[Math.floor(Math.random()*ACTS.length)])}}
+  if(!roam){this.tx=0;this.tz=near?1.6:.1;this.turn=0;dx=-this.x;dz=this.tz-this.z;d=Math.hypot(dx,dz);go=d>.1?1:0;if(!go&&this.mood==='calm'&&!this.act&&(this.idle-=dt)<0){this.idle=2.5+Math.random()*4;this.doAct(ACTS[Math.floor(Math.random()*ACTS.length)])}}
   else if(this.wait>0){this.wait-=dt;if(m.sp===0||calm)this.wait=Math.max(this.wait,1);else if(this.wait<=0)this.pick()}
   else if(d<.08){this.wait=2+Math.random()*3;this.turn=(Math.random()-.5)*.5;if(this.mood==='calm'&&Math.random()<.75)this.doAct(ACTS[Math.floor(Math.random()*ACTS.length)])}
   else go=1;
@@ -356,7 +356,7 @@ class Pet{
  // eyelid angles in radians above the eye's horizon
  lids(){const b=this.blink,k=calm&&b>9?0:b<.075?b/.075:b<.11?1:b<.27?1-ss(.11,.27,b):0,e=this.e;return[(70-mix(clamp(e.u,-.15,1),1,k)*92)*Math.PI/180,(-74+mix(clamp(e.l,0,1.5),.78,k)*66)*Math.PI/180]}
 }
-let pets=[],roam=opts.roam!==false,level=null,inset={top:0,bottom:0,...opts.insets};
+let pets=[],roam=opts.roam!==false,near=false,level=null,inset={top:0,bottom:0,...opts.insets};
 const seen=()=>mode===3?pets:[pets[mode]].filter(Boolean);
 // ---------- dressing ----------
 const itemCache={};let atlas=null;
@@ -390,8 +390,8 @@ let quality=1,thin=1,outfit=tidy(opts.outfit);
 const DPR=()=>clamp(devicePixelRatio||1,1.75,2);
 function camera(dt){
  const w=cv.clientWidth||1,h=cv.clientHeight||1,d=DPR(),pw=Math.round(w*d),ph=Math.round(h*d);if(cv.width!==pw||cv.height!==ph){cv.width=pw;cv.height=ph}
- const a=w/h,free=Math.max(.2,1-(inset.top+inset.bottom)/h),target=mode===3?Math.max(7.1,8.6*a,4.1*a/free):Math.max(4.6,7.4*a,4.1*a/free);cam.W=cam.set?mix(cam.W,target,1-Math.exp(-dt*3)):target;cam.set=1;W=cam.W;
- const H=W/a,D=14,fx=2*D/W,fy=2*D/H,ui=inset.bottom/h,sh=-1+2*ui+.1+3.2/H;cam.f=[fx,fy,sh];
+ const a=w/h,free=Math.max(.2,1-(inset.top+inset.bottom)/h),target=mode===3?Math.max(7.1,8.6*a,4.1*a/free):Math.max(4.6,7.4*a,4.1*a/free);const p=mode<3&&pets[mode],q=near&&p,k=p?14/(14-p.z):1,shot=p&&p.P.shot,full=q?Math.max(shot[2],(shot[1]-shot[0])*a/free)*k:target,ease=calm||!cam.set?1:1-Math.exp(-dt*3);cam.W=mix(cam.W,full,ease);cam.t=mix(cam.t,q?1:0,ease);cam.eye[0]=mix(cam.eye[0],q?(q.B?xf(q.B[1],q.P.hc)[0]:q.x):0,ease);cam.set=1;W=cam.W;
+ const H=W/a,D=14,fx=2*D/W,fy=2*D/H,ui=inset.bottom/h,sh=-1+2*ui+mix(.1+3.2/H,p?(3.2-2*shot[0])*k/H:0,cam.t);cam.f=[fx,fy,sh];
  const n=4,f=40;cam.VP=mul([fx,0,0,0,0,fy,0,0,0,-sh,-(f+n)/(f-n),-1,0,0,-2*f*n/(f-n),0],T(-cam.eye[0],-cam.eye[1],-cam.eye[2]))}
 const bgNow=[];let bgT=[];
 function coatOf(p){const P=p.P,C=COATS[outfit.coat];if(!C)return{a:[1,1,1],b:[1,1,1],tint:P.tint};let[A,B]=C.map(hex);if(P.cy[2]){B=mix3(A,B,.5)}if(P.soft){A=mix3(A,[1,1,1],.3);B=mix3(B,[1,1,1],.2)}
@@ -462,6 +462,7 @@ const api={
  setLevel(v){level=v==null?null:clamp(+v||0)},
  setOutfit(o){outfit=tidy(o);try{for(const p of seen())dress(p.P)}catch(e){fail(e)}},
  setRoam(on){roam=!!on;pets.forEach(p=>{if(p){p.wait=roam?.8:0;p.tx=p.x;p.tz=p.z}})},
+ setClose(on){near=!!on},
  setInsets(v){inset={...inset,...v}},
  pause(){paused=true;cancelAnimationFrame(raf);raf=0},
  resume(){paused=false;run()},
