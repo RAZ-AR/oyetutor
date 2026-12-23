@@ -188,12 +188,12 @@ function initGL(){G={
   f*=1.+.05*smoothstep(3.,.0,length(p*vec2(.5,1.)));
   for(int i=0;i<3;i++){vec4 b=uS[i];if(b.z<=0.)continue;vec2 r=(p-b.xy)/b.z;float h=1./(1.+b.w*2.5);
    float a=.62*h*exp(-dot(r*vec2(1.,1.5),r*vec2(1.,1.5))*1.5*h);vec2 k=r+uLd*.9;a+=.3*h*exp(-dot(k*vec2(.62,1.7),k*vec2(.62,1.7))*1.1);s=1.-(1.-s)*(1.-a);}
-  vec3 m=(uSM*vec4(p.x,.02,p.y,1.)).xyz*.5+.5;vec2 e=abs(m.xy-.5);if(max(e.x,e.y)<.5){float c=0.;for(int i=0;i<16;i++){float r=sqrt((float(i)+.5)/16.)*.085,k=float(i)*2.4;c+=1.-texture(uSmp,vec3(m.xy+vec2(cos(k),sin(k))*r,m.z));}s=1.-(1.-s)*(1.-c/16.*.5*exp(-length(p-uS[0].xy)*.38)*smoothstep(.5,.36,max(e.x,e.y)));}}
+  vec3 m=(uSM*vec4(p.x,.02,p.y,1.)).xyz*.5+.5;vec2 e=abs(m.xy-.5);if(max(e.x,e.y)<.5){float c=0.;for(int i=0;i<16;i++){float r=sqrt((float(i)+.5)/16.)*.085,k=float(i)*2.4;c+=1.-texture(uSmp,vec3(m.xy+vec2(cos(k),sin(k))*r,m.z));}s=1.-(1.-s)*(1.-c/16.*.5*exp(-length(p-uS[0].xy)*.38)*(1.-smoothstep(.36,.5,max(e.x,e.y))));}}
  vec3 c=mix(wall,f,fl);c=mix(c,uSh,clamp(s,0.,.9)*max(fl,.0));c+=(fract(sin(dot(gl_FragCoord.xy,vec2(12.98,78.23)))*43758.5)-.5)/200.;o=vec4(c,1.);}`),
  base:prog(COMMON+`layout(location=0)in vec4 a;layout(location=1)in vec4 b;layout(location=2)in vec4 c;out vec3 vc;
  void main(){mat4 m=bone(b.w,c.w);vec4 w=m*vec4(face(a.xyz),1.);vec3 n=normalize(mat3(m)*b.xyz),v=normalize(uEye-w.xyz);gS=shade(w.xyz,n,.5);vc=light(cheeks(coat(c.rgb,a.y,c.w,1.),a.xyz),n,v,a.w)*min(1.,uLit.w+.1)*(uFace<.5&&c.w>2.5?mix(.74,.2,uLash):1.);gl_Position=uVP*w;}`,
  `in vec3 vc;out vec4 o;void main(){o=vec4(vc,1.);}`),
- depth:prog(COMMON+`layout(location=0)in vec4 a;layout(location=1)in vec4 b;layout(location=2)in vec4 c;void main(){gl_Position=uSM*bone(b.w,c.w)*vec4(a.xyz,1.);}`,`void main(){}`),
+ depth:prog(COMMON+`layout(location=0)in vec4 a;layout(location=1)in vec4 b;layout(location=2)in vec4 c;void main(){gl_Position=uSM*bone(b.w,c.w)*vec4(face(a.xyz),1.);}`,`void main(){}`),
  hair:prog(COMMON+`layout(location=0)in vec4 a;layout(location=1)in vec4 b;layout(location=2)in vec4 d;layout(location=3)in vec4 c;layout(location=4)in vec4 e;
  uniform vec3 uDyn,uTD;uniform vec4 uTouch;uniform float uGloss,uW,uPx,uFl,uWind;out vec4 vc;
  void main(){float t=float(gl_VertexID>>1)/4.,sd=(gl_VertexID&1)==0?1.:-1.,stray=e.w<0.?1.:0.,ao=abs(e.w);
@@ -226,7 +226,7 @@ function initGL(){G={
  c=mix(i,c,smoothstep(1.-aa,1.+aa,a));
  float up=dot(q,uUp),lo=dot(q,uLo);c*=1.-.42*smoothstep(-.45,.02,up)-.16*smoothstep(-.25,.02,lo);c*=mix(.62,1.,smoothstep(0.,.55,ndv));
  float d1=length(p-vec2(-.36,.4)),d2=length(p-vec2(.38,-.42));c=mix(c,vec3(1.),.92*smoothstep(.27+aa,.27-aa,d1)+.4*smoothstep(.13+aa,.13-aa,d2));
- vec3 hv=normalize(normalize(vec3(-.4,.7,.8))+v);c+=pow(max(dot(n,hv),0.),uK<.5?40.:14.)*(uK<.5?.1:.22);{vec3 rf=reflect(-v,n);float sb=smoothstep(.15,.6,rf.y)*smoothstep(1.,.8,rf.y)*smoothstep(-.75,-.3,rf.x)*smoothstep(.55,.1,rf.x);c+=sb*(uK<.5?.1:.2);c+=.14*pow(1.-ndv,3.);}o=vec4(c,1.);}`),
+ vec3 hv=normalize(normalize(vec3(-.4,.7,.8))+v);c+=pow(max(dot(n,hv),0.),uK<.5?40.:14.)*(uK<.5?.1:.22);{vec3 rf=reflect(-v,n);float sb=smoothstep(.15,.6,rf.y)*(1.-smoothstep(.8,1.,rf.y))*smoothstep(-.75,-.3,rf.x)*(1.-smoothstep(.1,.55,rf.x));c+=sb*(uK<.5?.1:.2);c+=.14*pow(1.-ndv,3.);}o=vec4(c,1.);}`),
  item:prog(`layout(location=0)in vec3 a;layout(location=1)in vec3 b;layout(location=2)in vec4 c;uniform mat4 uVP,uM;out vec3 n,w;out vec4 k;void main(){vec4 p=uM*vec4(a,1.);w=p.xyz;n=mat3(uM)*b;k=c;gl_Position=uVP*p;}`,
  `in vec3 n,w;in vec4 k;out vec4 o;uniform vec3 uEye,uL;void main(){vec3 N=normalize(n),v=normalize(uEye-w),L=normalize(uL+vec3(0.,.15,.35));if(dot(N,v)<0.)N=-N;float d=dot(N,L)*.5+.5,m=smoothstep(.85,1.,k.a);
  vec3 r=reflect(-v,N);float s=pow(max(dot(N,normalize(L+v)),0.),mix(12.,60.,k.a));vec3 c=k.rgb*mix(k.rgb,vec3(1.),smoothstep(0.,.8,d))*mix(.72,1.08,d);
@@ -241,7 +241,7 @@ function initGL(){G={
  const sp=[],ix=[],N=28;for(let i=0;i<=N;i++)for(let j=0;j<=N;j++){const a=i/N*Math.PI,b=j/N*2*Math.PI;sp.push(Math.sin(a)*Math.cos(b),Math.cos(a),Math.sin(a)*Math.sin(b));if(i<N&&j<N){const k=i*(N+1)+j;ix.push(k,k+1,k+N+1,k+1,k+N+2,k+N+1)}}
  G.tex=gl.createTexture();gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,G.tex);gl.texStorage2D(gl.TEXTURE_2D,1,gl.DEPTH_COMPONENT16,512,512);
  for(const[k,v]of[[gl.TEXTURE_MIN_FILTER,gl.LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE],[gl.TEXTURE_COMPARE_MODE,gl.COMPARE_REF_TO_TEXTURE],[gl.TEXTURE_COMPARE_FUNC,gl.LEQUAL]])gl.texParameteri(gl.TEXTURE_2D,k,v);
- gl.activeTexture(gl.TEXTURE0);G.fb=gl.createFramebuffer();gl.bindFramebuffer(gl.FRAMEBUFFER,G.fb);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.TEXTURE_2D,G.tex,0);gl.bindFramebuffer(gl.FRAMEBUFFER,null);
+ gl.activeTexture(gl.TEXTURE0);G.fb=gl.createFramebuffer();gl.bindFramebuffer(gl.FRAMEBUFFER,G.fb);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.TEXTURE_2D,G.tex,0);gl.drawBuffers([gl.NONE]);gl.readBuffer(gl.NONE);gl.bindFramebuffer(gl.FRAMEBUFFER,null);
  G.sphere=vao([[0,3,12,0]],new Float32Array(sp),new Uint16Array(ix));G.sn=ix.length;G.none=gl.createVertexArray()}
 function mesher(sdf,o,h,n,e){
   const grad=p=>nrm([0,1,2].map(i=>{const a=[...p],b=[...p];a[i]+=e;b[i]-=e;return sdf(a)-sdf(b)}));
