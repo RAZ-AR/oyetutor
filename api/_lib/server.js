@@ -1,5 +1,6 @@
 import { SignJWT, jwtVerify } from 'jose';
 import { neon } from '@neondatabase/serverless';
+import { petId } from '../../public/pets.js';
 
 export const APP_URL = 'https://oyetutor.vercel.app';
 
@@ -53,4 +54,4 @@ export async function currentUser(req) {
 export const factsOf = (user) => sql`select id::int, text from facts where user_id = ${user.id} order by id desc limit 500`;
 
 export const profile = async (u) =>
-  ({ consent: !!u.consent_at, age: u.age, mic: u.mic, pet: u.pet, name: u.pet_name, look: u.look, facts: await factsOf(u) });
+  ({ consent: !!u.consent_at, age: u.age, mic: u.mic, pet: petId(u.pet), name: u.pet_name, look: u.look, facts: await factsOf(u) });

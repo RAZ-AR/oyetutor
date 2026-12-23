@@ -7,6 +7,16 @@ html,body{height:100%}
 body{overflow:hidden;background:var(--page);color:var(--ink);font:400 18px/1.35 -apple-system,system-ui,Roboto,"Helvetica Neue",sans-serif;-webkit-tap-highlight-color:transparent}
 /* Небо под питомцем тает в серый там, где начинаются кнопки. */
 #pet{position:fixed;inset:0;width:100%;height:100%;touch-action:none;--fade:calc(100% - var(--panel));-webkit-mask:linear-gradient(#000 calc(var(--fade) - 34px),transparent calc(var(--fade) + 40px));mask:linear-gradient(#000 calc(var(--fade) - 34px),transparent calc(var(--fade) + 40px))}
+#coming{position:fixed;z-index:1;inset:46% 24px auto;margin:auto;display:grid;gap:14px;justify-items:center;text-align:center;pointer-events:none}
+/* Следы лап: сколько закрашено, столько питомец уже пробежал. */
+.paws{display:flex;gap:10px}
+.paws svg{width:38px;height:38px;stroke:none;fill:#ffffff59;transform:translateY(-9px) rotate(78deg);transition:fill .25s,scale .25s cubic-bezier(.3,2.2,.5,1)}
+.paws svg:nth-child(even){transform:translateY(9px) rotate(102deg)}
+.paws .on{fill:#fff;scale:1.15}
+#pet[hidden]~#coming{display:none}
+/* На тёмном фоне светлеет только то, что лежит прямо на нём. */
+.dark :is(#home header,.talk,#choose .bubble,#coming){color:#fff}
+.dark .learned{color:var(--ink);background:var(--pink)}
 main{position:fixed;inset:0;max-width:560px;margin:auto}
 #home,#choose{pointer-events:none}
 #home>*,#choose .panel{pointer-events:auto}
@@ -30,6 +40,14 @@ svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:1.7;stroke
 #login{text-align:center;font-size:20px;background:radial-gradient(circle at 50% 24%,var(--green) 0 14%,transparent 46%),radial-gradient(circle at 88% 53%,var(--orange),transparent 27%),radial-gradient(circle at 24% 63%,var(--pink),transparent 27%),radial-gradient(circle at 74% 80%,var(--blue),transparent 25%)}
 #login h1{margin-top:7vh}
 #consent{background:radial-gradient(circle at 12% 4%,var(--sky) 0 8%,transparent 48%),radial-gradient(circle at 96% 76%,var(--pink),transparent 32%)}
+#intro{justify-content:center;align-items:center;gap:36px;text-align:center;background:radial-gradient(circle at 50% 18%,var(--sky) 0 12%,transparent 52%),radial-gradient(circle at 8% 78%,var(--pink),transparent 30%),radial-gradient(circle at 94% 88%,var(--green),transparent 30%)}
+#intro h1{font-size:32px;line-height:1.12;outline:0;min-height:4.5em;display:grid;align-content:center}
+.answers{width:100%;display:grid;gap:12px;min-height:148px;align-content:start}
+.answers.things{grid-template-columns:repeat(3,1fr)}
+.answers.things button{min-height:132px;padding:12px 6px;border-radius:36px;display:grid;justify-items:center;align-content:center;gap:10px;background:#ffffffa6;box-shadow:var(--edge);font-size:16px;line-height:1.15}
+.answers.things svg{width:64px;height:64px;stroke:none}
+#topics{display:flex;flex-wrap:wrap;justify-content:center;gap:10px}
+#topics button{min-height:48px;padding:0 20px;border-radius:24px;background:#ffffffd9;box-shadow:var(--edge)}
 fieldset{border:0;padding:0}
 legend{padding:0 0 12px}
 .ages{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
@@ -46,8 +64,8 @@ details p+p{margin-top:10px}
 #choose .bubble{position:absolute;top:calc(var(--top) + 24px);left:24px;right:24px;font-size:36px}
 .panel{position:absolute;left:0;right:0;bottom:0;padding:24px 24px var(--bottom);display:grid;gap:18px}
 .pets{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
-.pets button{min-height:72px;border-radius:36px;background:var(--glass);display:grid;place-items:center}
-.pets i{width:44px;height:44px;border-radius:50%;filter:blur(3px) saturate(1.6)}
+.pets button{padding:8px 4px 10px;border-radius:32px;background:var(--glass);display:grid;justify-items:center;gap:4px;font-size:16px}
+.pets img{width:64px;height:64px;border-radius:50%}
 [aria-checked=true],.items [aria-pressed=true]{background:#ffffff8c!important;box-shadow:var(--edge),inset 0 0 0 2px var(--ink)}
 .field{display:grid;gap:8px}
 .field input,#type input{width:100%;min-height:56px;padding:0 22px;border:1px solid #5d747d;border-radius:28px;background:#ffffffa6;font-size:20px;user-select:text}
@@ -76,7 +94,6 @@ details p+p{margin-top:10px}
 .tabs [aria-pressed=true]{background:#ffffffe6;font-weight:500}
 .items button{flex:none;width:92px;min-height:108px;padding:10px 6px;border-radius:32px;background:none;display:grid;justify-items:center;align-content:center;gap:8px;font-size:14px;line-height:1.15}
 .items i{width:44px;height:44px;border-radius:50%;display:grid;place-items:center}
-.items i[style]{filter:blur(4px)}
 .items i svg{width:44px;height:44px;stroke:none}
 .items button:disabled{cursor:default}
 .items button:disabled i{opacity:.35}

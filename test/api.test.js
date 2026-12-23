@@ -1,11 +1,31 @@
 import assert from 'node:assert/strict';
 import { createHmac } from 'node:crypto';
+import { existsSync } from 'node:fs';
 import test from 'node:test';
-import { checkLook } from '../api/_lib/look.js';
+import { checkLook, PETS } from '../api/_lib/look.js';
 import { hear, parseReply, prompt } from '../api/_lib/pet.js';
 import { verifyInitData } from '../api/_lib/telegram.js';
 import { cleanHistory, hasContacts } from '../api/talk.js';
 import { wavBase64 } from '../public/audio.js';
+import { INTRO } from '../public/intro.js';
+import { CATALOG, petId } from '../public/pets.js';
+
+test('Снежный ворчун заменяет прежнего питомца, но не цвет Мята', () => {
+  assert.deepEqual(PETS, ['puff', 'ears', 'frost']);
+  assert.equal(petId('mint'), 'frost');
+  assert.equal(petId(null), null);
+  assert.ok(!PETS.includes(petId('other')));
+  assert.deepEqual(checkLook({ coat: 'mint', scene: 'night' }, 0), { coat: 'mint', scene: 'night' });
+});
+
+test('каталог: прежние вещи на месте, у каждой есть модель для каждого питомца', () => {
+  const ids = (part) => CATALOG[part].map((o) => o.id);
+  for (const [part, old] of Object.entries({ coat: ['original', 'sky', 'lilac', 'lemon', 'mint', 'peach'], head: ['bow', 'bow-blue', 'bow-yellow', 'flower', 'crown', 'cap'], neck: ['bowtie', 'medal'], face: ['glasses'], stickers: ['star', 'heart', 'bolt', 'moon', 'flower', 'paw'] })) {
+    for (const id of old) assert.ok(ids(part).includes(id), `${part}/${id}`);
+    assert.equal(new Set(ids(part)).size, ids(part).length);
+  }
+  for (const hero of 'ABC') for (const part of ['head', 'neck', 'face']) for (const id of ids(part)) assert.ok(existsSync(new URL(`../public/pet/items/${hero}/${id}.bin.gz`, import.meta.url)), `${hero}/${id}`);
+});
 
 const BOT = '123:test';
 function initData(fields, token = BOT) {
@@ -44,6 +64,13 @@ test('наряд: награды закрыты, пока питомец не п
   assert.deepEqual(checkLook({ stickers: ['star', 'heart'] }, 0), { stickers: ['star', 'heart'] });
   for (const bad of [{ stickers: ['star', 'star', 'star', 'star'] }, { stickers: 'star' }, { head: 'nope' }, { moods: 'calm' }, { constructor: 'x' }]) {
     assert.equal(checkLook(bad, 99), null);
+  }
+});
+
+test('знакомство: у каждого вопроса и ответа есть запись, шляпы доступны сразу', () => {
+  for (const q of INTRO) for (const x of [q, ...q.answers]) {
+    assert.ok(existsSync(new URL(`../public/intro/${x.voice}.mp3`, import.meta.url)), x.voice);
+    if (x.wear?.length) assert.ok(checkLook({ head: x.wear }, 0), x.wear);
   }
 });
 
