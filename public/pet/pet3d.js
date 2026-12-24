@@ -323,7 +323,7 @@ export async function start(canvas, base, first = 'A', lost = () => {}, onProgre
     const dpr = Math.min(devicePixelRatio || 1, 2) * quality.scale; width = Math.round(canvas.clientWidth * dpr); height = Math.round(canvas.clientHeight * dpr); if (canvas.width !== width || canvas.height !== height) { canvas.width = width; canvas.height = height; }
     // [высота, ширина, центр] кадра: в полный рост и крупно; снизу и сверху кадр может быть занят кнопками, высокая шляпа отодвигает камеру
     const [far, near] = { A: [[1.27, .90, .455], [.80, .62, .60]], B: [[1.40, .90, .515], [.92, .62, .64]], C: [[1.30, .98, .46], [.86, .72, .57]] }[hero.head.look], frame = far.map((v, i) => mix(v, near[i], now.close));
-    const [over, under] = now.inset, free = Math.max(.35, 1 - (over + under) / Math.max(1, canvas.clientHeight)), a = width / height, room = Math.max(0, now.top + .07 - frame[2] - frame[0] / 2), aim = frame[2] + room / 2, H2 = Math.max((frame[0] + room) / free, frame[1] / a) / 2 / 4.6 * (quality.zoom || 1),
+    const [over, under] = now.inset, free = Math.max(.2, 1 - (over + under) / Math.max(1, canvas.clientHeight)), a = width / height, room = Math.max(0, now.top + .07 - frame[2] - frame[0] / 2), aim = frame[2] + room / 2, H2 = Math.max((frame[0] + room) / free, frame[1] / a) / 2 / 4.6 * (quality.zoom || 1),
       n = 1, f = 14, e = [Math.sin(cam.yaw) * 4.6, -Math.cos(cam.yaw) * 4.6, .72]; eyeP.splice(0, 3, ...e);
     pixel = 2 * 4.6 * H2 / height;
     const pr = new Float32Array([1 / (H2 * a), 0, 0, 0, 0, 1 / H2, 0, 0, 0, (over - under) / Math.max(1, canvas.clientHeight), -(f + n) / (f - n), -1, 0, 0, -2 * f * n / (f - n), 0]); VP = mul(pr, lookAt(e, [0, 0, quality.aim || aim])); IV = inv(VP);

@@ -94,6 +94,7 @@ summary{min-height:44px;display:flex;align-items:center;text-decoration:underlin
 details p+p{margin-top:10px}
 .form-error{color:#8f1d2c}
 .bubble{font-size:28px;line-height:1.15;letter-spacing:-.02em;text-align:center;text-wrap:balance}
+@media (max-height:680px){.talk .bubble{font-size:24px}} /* маленький экран: место нужнее питомцу */
 #choose .bubble{position:absolute;top:calc(var(--top) + 24px);left:24px;right:24px;font-size:36px}
 .panel{position:absolute;left:0;right:0;bottom:0;padding:24px 24px var(--bottom);display:grid;gap:18px}
 .pets{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
