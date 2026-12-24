@@ -1,7 +1,7 @@
 import { CATALOG, createPets, STICKERS } from './pets.js';
 import { INTRO } from './intro.js';
 import { LANGS, pickLang } from './lang.js';
-import { LESSONS, stageOf } from './lessons.js';
+import { CHECK_SAY, LESSONS, openCheck, pickLesson, stageOf } from './lessons.js';
 import { canRecord, play, record, stopPlaying, unlock } from './audio.js';
 
 const $ = (s, root = document) => root.querySelector(s);
@@ -34,6 +34,9 @@ async function api(path, opts = {}) {
   return data;
 }
 
+/** Где ребёнок остановился: только название экрана. Сбой никому не мешает. */
+const seen = (name, lesson) => api('event', { body: { name, lesson } }).catch(() => {});
+
 // ---------- язык ----------
 async function setLang(id) {
   T = (await import(`./lang/${id}.js`)).default;
@@ -60,7 +63,7 @@ for (const s of document.querySelectorAll('.lang select')) {
 const nameOf = (part, o) => T.names?.[part][o.id] ?? o.name;
 
 // ---------- экраны ----------
-const screens = ['loading', 'error', 'login', 'consent', 'intro', 'choose', 'story', 'home'];
+const screens = ['loading', 'error', 'login', 'consent', 'intro', 'choose', 'story', 'report', 'home'];
 function show(id) {
   for (const s of screens) $('#' + s).hidden = s !== id;
   const sky = id === 'choose' || id === 'home';
@@ -85,6 +88,8 @@ $('#error button').onclick = () => location.replace('/');
 function next() {
   if (!me.consent) return show('consent');
   if (!me.pet) return openIntro();
+  seen('open');
+  if (new URLSearchParams(location.search).has('report')) return openReport();
   openHome();
 }
 
@@ -206,7 +211,11 @@ function onSubmit(form, send, then) {
   };
 }
 
-onSubmit($('#consent form'), (f) => ({ consent: true, age: f.get('age'), mic: f.has('mic') }), () => (me.pet ? openChoose() : openIntro()));
+onSubmit($('#consent form'), (f) => {
+  // Без этого разрешения бот не может написать первым.
+  if (f.has('remind') && tg?.isVersionAtLeast('6.9')) tg.requestWriteAccess();
+  return { consent: true, age: f.get('age'), mic: f.has('mic'), remind: f.has('remind'), lang };
+}, () => (me.pet ? openChoose() : openIntro()));
 
 /** Дорожка следов. Закрашенных столько, сколько уже пройдено (0…1). */
 const PAWS = 6;
@@ -291,11 +300,13 @@ function openChoose() {
 const bubble = $('#bubble'), mic = $('#mic'), typeForm = $('#type');
 let state = 'idle', recorder, timer, retry;
 let teaching = false; // идёт урок: записи попадают в него
+let checking = null; // питомец путает, ребёнок поправляет: { stage, q — номер вопроса с нуля }
 
 function setState(s, mood) {
   state = s;
   if (s !== 'idle') $('#topics').hidden = true;
-  else if (teaching) chips([[T.lesson.peek, () => openStory(true)], [T.lesson.later, openHome]]);
+  else if (checking) chips([[checking.stage === 'before' ? T.check.unknown : T.check.forgot, () => send({ skip: true })]]);
+  else if (teaching) chips([[T.lesson.peek, () => { seen('peek', LESSON); openStory(gap()); }], [T.lesson.later, openHome]]);
   const say = s === 'think' || s === 'listen' ? s : retry ? 'retry' : me.mic ? 'idle' : 'type';
   $('span', mic).textContent = T.mic[say];
   mic.classList.toggle('on', s === 'listen');
@@ -344,6 +355,8 @@ function openHome() {
   show('home');
   stopPlaying();
   teaching = false;
+  checking = null;
+  LESSON = pickLesson(me.lessons);
   $('#home').classList.remove('exam');
   $('#learned').hidden = $('#heard').hidden = $('#question').hidden = true;
   $('#home h1').textContent = me.name;
@@ -375,6 +388,7 @@ mic.onclick = async () => {
     recorder = await record((v) => mic.style.setProperty('--level', v));
   } catch (e) {
     console.warn(e);
+    seen('nomic');
     setState('idle');
     bubble.textContent = T.noMic;
     return toggleTyping(true);
@@ -409,7 +423,7 @@ typeForm.onsubmit = (e) => {
 
 let turn = 0;
 async function send(message) {
-  const mine = ++turn;
+  const mine = ++turn, asked = checking;
   retry = null;
   $('#learned').hidden = true;
   if (message.text) showHeard(message.text);
@@ -417,12 +431,13 @@ async function send(message) {
   setState('think');
   let r;
   try {
-    r = await api('talk', { body: { ...message, history, lang, ...(teaching && { lesson: LESSON }) } });
+    r = await api('talk', { body: { ...message, lang, ...(asked ? { check: { lesson: LESSON, stage: asked.stage, question: asked.q, skip: message.skip } } : { history, ...(teaching && { lesson: LESSON }) }) } });
   } catch (e) {
     if (e.status !== 429) retry = message; // сказанное не теряется
     bubble.textContent = e.message;
     return setState('idle', 'confused');
   }
+  if (asked) return checked(r, asked, mine);
   if (!r.heard) {
     bubble.textContent = T.unclear;
     return setState('idle', 'confused');
@@ -447,6 +462,7 @@ async function send(message) {
   pets.hush();
   if (covered) teaching = false;
   setState('idle', prize || covered ? 'joy' : r.mood);
+  if (covered && !row().tried_at && openCheck(row(), LESSONS[LESSON], 'mix') >= 0) return askCheck('mix'); // питомец сразу пробует повторить и путает
   if (covered) chips([step() === 'exam' ? [T.lesson.toExam, openExam, true] : [T.lesson.home, openHome, true]]);
 }
 
@@ -473,38 +489,45 @@ function showHeard(text) {
 }
 
 // ---------- урок и экзамен ----------
-const LESSON = 'hedgehog'; // урок пока один
+let LESSON; // выбирается каждый раз, когда ребёнок возвращается домой
 let reading = false;
 const story = () => LESSONS[LESSON][lang], row = () => me.lessons[LESSON];
-const step = () => stageOf(row(), story().questions.length);
+const step = () => stageOf(row(), LESSONS[LESSON]);
 /** Первый вопрос без ответа, -1 — ответы есть на все. */
 const gap = () => story().questions.findIndex((_, i) => !row()?.notes[i + 1]);
 
+const known = () => Object.keys(row()?.notes ?? {}).length;
+
 function lessonGreeting() {
   const { ask, more, wait, exam, retake } = T.lesson, { title } = story();
-  return { learn: (row() ? more : ask)(title), wait, exam: row()?.tried_at ? retake : exam(title) }[step()];
+  return { learn: (known() ? more : ask)(title), wait, exam: row()?.tried_at ? retake : exam(title), d3: T.check.due(title), d14: T.check.due(title) }[step()];
 }
 
 function lessonChips() {
-  const explain = [T.lesson.go, teach], known = Object.keys(row()?.notes ?? {}).length;
+  const explain = [T.lesson.go, teach], recall = [[T.check.go, () => askCheck(step()), true]];
   return {
-    learn: [row() ? [...explain, true] : [T.lesson.read, () => openStory(), true]],
+    learn: [known() ? [...explain, true] : [T.lesson.read, startLesson, true]],
+    d3: recall, d14: recall,
     exam: [[T.lesson.toExam, openExam, true], ...(gap() < 0 ? [] : [explain])],
   }[step()] ?? [];
 }
 
-/** История. peek — подсмотреть одно место: абзац с ответом на первый непонятый вопрос. */
-function openStory(peek) {
+/** Перед уроком о настоящем знании питомец спрашивает, что ребёнок думает сейчас: потом видно, что изменилось. */
+const startLesson = () => (LESSONS[LESSON].before !== undefined && !row()?.checks.before ? askCheck('before') : openStory());
+
+/** История. peek — номер вопроса, на который надо подсмотреть ответ: его абзац выделен. */
+function openStory(peek = -1) {
+  if (peek < 0) seen('story', LESSON);
   stopPlaying();
   pets.hush();
-  const { title, story: text } = story(), here = peek ? LESSONS[LESSON].where[gap()] : -1;
+  const { title, story: text } = story(), here = LESSONS[LESSON].where[peek] ?? -1;
   $('#story h1').textContent = title;
   $('#story-text').replaceChildren(...text.map((t, i) => {
     const p = document.createElement('p');
     p.append(i === here ? Object.assign(document.createElement('mark'), { textContent: t }) : t);
     return p;
   }));
-  $('#story-done').textContent = peek ? T.lesson.back : T.lesson.know;
+  $('#story-done').textContent = peek >= 0 ? T.lesson.back : T.lesson.know;
   $('#listen').textContent = T.ui.listen;
   show('story');
   $('#story').scrollTop = 0;
@@ -524,10 +547,12 @@ $('#listen').onclick = async () => {
 $('#story-done').onclick = () => {
   unlock();
   reading = false;
-  teach();
+  if (checking) askCheck(checking.stage, checking.q);
+  else teach();
 };
 
 function teach() {
+  seen('teach', LESSON);
   openHome();
   teaching = true;
   setState('idle');
@@ -582,8 +607,105 @@ async function runExam(guess) {
   if (prize) note(T.prize(nameOf(prize.part, prize)));
   else if (right === guess) note(T.lesson.guessed);
   setState('idle', r.passed ? 'joy' : 'shy');
-  chips(r.passed ? [[T.lesson.home, openHome, true]] : [[T.lesson.explain, teach, true], [T.lesson.together, () => openStory(true)], [T.lesson.later, openHome]]);
+  chips(r.passed ? [[T.lesson.home, openHome, true]] : [[T.lesson.explain, teach, true], [T.lesson.together, () => openStory(gap())], [T.lesson.later, openHome]]);
 }
+
+// ---------- питомец путает, ребёнок поправляет ----------
+/** Задаёт вопрос проверки: до урока спрашивает, что ребёнок думает, потом сам вспоминает неверно. q — повторить этот вопрос. */
+async function askCheck(stage, q = stage === 'before' ? LESSONS[LESSON].before : openCheck(row(), LESSONS[LESSON], stage)) {
+  const id = LESSON;
+  openHome();
+  LESSON = id;
+  const mine = checking = { stage, q }, before = stage === 'before', { questions, mixed } = story(), wrong = `${mixed[q]} ${CHECK_SAY[lang].isIt}`;
+  bubble.textContent = before ? T.check.guess(questions[q]) : wrong;
+  setState('idle', before ? 'calm' : 'confused');
+  closeUp(true);
+  if (!me.mic) toggleTyping(true);
+  // Если ребёнок уже отвечает, питомец молчит.
+  if (before) return clip(`/lesson/${LESSON}/${lang}/q${q + 1}.mp3`, '', () => checking === mine && state === 'idle');
+  try {
+    const { voice } = await api('talk', { body: { lang, check: { lesson: LESSON, stage, question: q, ask: true } } });
+    const sound = await api('voice', { body: { voice }, raw: true });
+    if (checking !== mine || state !== 'idle') return;
+    await play(sound, wrong, (speech) => pets.say({ ...speech, mood: 'confused' }), lang);
+  } catch (e) { console.warn(e); } // текст на экране уже есть
+}
+
+/** Ответ на вопрос проверки: дальше следующий вопрос, история или домой. */
+async function checked(r, asked, mine) {
+  if (!r.text) { // ничего не разобрали
+    bubble.textContent = T.unclear;
+    return setState('idle', 'confused');
+  }
+  if (r.lessons) me.lessons = r.lessons;
+  const sound = await api('voice', { body: { voice: r.voice }, raw: true }).catch(() => null);
+  if (mine !== turn || state !== 'think') return;
+  if (r.heard) showHeard(r.heard);
+  bubble.textContent = r.text;
+  setState('talk', r.mood);
+  await speak(sound, r.text, r.mood);
+  if (mine !== turn || state !== 'talk') return;
+  pets.hush();
+  const { stage, q } = asked;
+  setState('idle', r.mood);
+  if (r.stop) return chips([[T.lesson.home, openHome, true]]);
+  if (stage === 'before') return chips([[T.check.toStory, () => { checking = null; openStory(); }, true]]);
+  if (!r.next) return chips([[T.lesson.together, () => openStory(q), true], [T.lesson.later, openHome]]);
+  if (openCheck(row(), LESSONS[LESSON], stage) >= 0) return askCheck(stage);
+  checking = null;
+  bubble.textContent = T.check.done;
+  setState('idle', 'joy');
+  if (stage === 'mix') note(T.lesson[step() === 'exam' ? 'coveredNow' : 'covered']);
+  chips([stage === 'mix' && step() === 'exam' ? [T.lesson.toExam, openExam, true] : [T.lesson.home, openHome, true]]);
+}
+
+// ---------- итог для взрослого ----------
+const el = (tag, text, className = '') => Object.assign(document.createElement(tag), { textContent: text, className });
+
+function openReport() {
+  seen('report');
+  const R = T.report, quote = (e) => (e?.text ? el('q', e.text) : R.noWords); // кавычки по языку ставит браузер
+  $('#report .ai').textContent = R.intro;
+  const cards = Object.entries(LESSONS).filter(([id]) => me.lessons[id]).map(([id, lesson]) => {
+    const { title, questions, talk } = lesson[lang], r = me.lessons[id], card = document.createElement('section');
+    card.append(el('h2', title));
+    const list = (name, rows) => {
+      const dl = document.createElement('dl');
+      for (const [q, words, mark, cls] of rows) {
+        const dd = el('dd', '');
+        dd.append(words);
+        dl.append(el('dt', q), dd, ...(mark ? [el('dd', mark, 'mark ' + cls)] : []));
+      }
+      card.append(el('h3', name), dl);
+    };
+    const { before, ...checks } = r.checks;
+    if (before) list(R.before, Object.entries(before).map(([n, e]) => [questions[n - 1], quote(e)]));
+    list(R.after, questions.map((q, i) => [q, r.notes[i + 1] ? quote(r.notes[i + 1]) : R.none]));
+    for (const [stage, days] of r.passed_at ? [['d3', 3], ['d14', 14]] : []) {
+      if (checks[stage]) {
+        list(R[stage], Object.entries(checks[stage]).map(([n, e]) => [questions[n - 1], quote(e), ...(!e.ok ? [R.no, ''] : e.hint ? [R.hint, 'hint'] : [R.self, 'self'])]));
+      } else {
+        const on = new Date(r.passed_at);
+        on.setDate(on.getDate() + days);
+        if (on > new Date()) card.append(el('h3', R[stage]), el('p', R.on(on.toLocaleDateString(lang, { day: 'numeric', month: 'long' }))));
+      }
+    }
+    if (!r.passed_at) card.append(el('p', R.exam));
+    card.append(el('h3', R.talk), el('p', talk));
+    return card;
+  });
+  $('#report-lessons').replaceChildren(...(cards.length ? cards : [el('p', R.empty)]));
+  show('report');
+  $('#report').scrollTop = 0;
+  $('#report h1').focus();
+}
+$('#open-report').onclick = () => {
+  if (state === 'listen' || state === 'think') return;
+  notebook.close();
+  stopPlaying();
+  openReport();
+};
+$('#report .main').onclick = openHome;
 
 // ---------- наряды ----------
 let tab = 'coat';
@@ -657,6 +779,7 @@ $('#settings').onclick = () => {
   const f = $('#consent form');
   f.age.value = me.age;
   f.mic.checked = me.mic;
+  f.remind.checked = me.remind;
   show('consent');
 };
 $('#delete').onclick = async (e) => {

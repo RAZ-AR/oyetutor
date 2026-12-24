@@ -43,6 +43,7 @@
       </div>
     </fieldset>
     <label class="check"><input type="checkbox" name="mic"><span data-t="micOk"></span></label>
+    <label class="check"><input type="checkbox" name="remind"><span data-t="remindOk"></span></label>
     <label class="check"><input type="checkbox" name="agree" required><span data-t="agree"></span></label>
     <p class="ai" data-t="ai"></p>
     <details>
@@ -77,6 +78,13 @@
   <button class="main" id="listen"></button>
   <div id="story-text"></div>
   <div class="bottom"><button class="main" id="story-done"></button></div>
+</main>
+
+<main id="report" class="sheet" hidden>
+  <h1 tabindex="-1" data-t="reportOpen"></h1>
+  <p class="ai"></p>
+  <div id="report-lessons"></div>
+  <div class="bottom"><button class="main" data-t="close"></button></div>
 </main>
 
 <main id="home" hidden>
@@ -116,6 +124,7 @@
   <details>
     <summary data-t="adult"></summary>
     <p data-t="adultText"></p>
+    <button id="open-report" class="plain" data-t="reportOpen"></button>
     <button id="settings" class="plain" data-t="settings"></button>
     <button id="delete" class="plain danger"></button>
   </details>

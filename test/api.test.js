@@ -6,12 +6,16 @@ import { decide, guard, INSTEAD } from '../api/_lib/check.js';
 import { checkLook, PETS } from '../api/_lib/look.js';
 import { hear, parseReply, prompt } from '../api/_lib/pet.js';
 import { verifyInitData } from '../api/_lib/telegram.js';
-import { cleanHistory, hasContacts } from '../api/talk.js';
+import { hasContacts } from '../api/_lib/server.js';
+import { cleanHistory } from '../api/talk.js';
 import { wavBase64 } from '../public/audio.js';
 import { grade, keepAsking, newNotes } from '../api/_lib/lesson.js';
+import { allowed, mark } from '../api/_lib/recall.js';
+import { NOTES } from '../api/_lib/telegram.js';
+import { due } from '../api/remind.js';
 import { INTRO } from '../public/intro.js';
 import { LANGS, pickLang } from '../public/lang.js';
-import { LESSONS, stageOf } from '../public/lessons.js';
+import { CHECK_SAY, LESSONS, openCheck, pickLesson, stageOf } from '../public/lessons.js';
 import { CATALOG, petId } from '../public/pets.js';
 
 test('Снежный ворчун заменяет прежнего питомца, но не цвет Мята', () => {
@@ -146,10 +150,12 @@ test('плохой ответ ребёнок не слышит, а без про
 });
 
 test('уроки: на каждом языке история, вопросы, записи и место ответа', () => {
-  for (const [id, { where, ...langs }] of Object.entries(LESSONS)) {
+  for (const [id, { where, before = 0, checks, ...langs }] of Object.entries(LESSONS)) {
+    assert.ok(where[before] !== undefined);
+    for (const stage of ['mix', 'd3', 'd14']) assert.ok(checks[stage].length && checks[stage].every((q) => where[q] !== undefined), `${id}/${stage}`);
     assert.deepEqual(Object.keys(langs).sort(), Object.keys(LANGS).sort());
-    for (const [lang, { title, story, questions, dunno }] of Object.entries(langs)) {
-      assert.ok(title && dunno && questions.length === where.length && where.every((i) => story[i]), `${id}/${lang}`);
+    for (const [lang, { title, story, questions, dunno, mixed, talk }] of Object.entries(langs)) {
+      assert.ok(title && dunno && talk && questions.length === where.length && mixed.length === where.length && where.every((i) => story[i]), `${id}/${lang}`);
       for (const file of ['story', ...questions.map((_, i) => `q${i + 1}`)]) assert.ok(existsSync(new URL(`../public/lesson/${id}/${lang}/${file}.mp3`, import.meta.url)), `${id}/${lang}/${file}`);
     }
   }
@@ -185,15 +191,15 @@ test('записи урока: повторы модели не считаютс
 });
 
 test('этапы урока: экзамен на следующий день, пересдача сразу после объяснения', () => {
-  const day = (d, h) => new Date(2026, 11, d, h), all = { 1: {}, 2: {} }, row = { notes: all, started_at: day(24, 9), tried_at: null, passed_at: null };
-  assert.equal(stageOf(undefined, 2), 'learn');
-  assert.equal(stageOf({ ...row, notes: { 1: {} } }, 2, day(24, 20)), 'learn');
-  assert.equal(stageOf(row, 2, day(24, 23)), 'wait');
-  assert.equal(stageOf(row, 2, day(25, 7)), 'exam');
-  assert.equal(stageOf({ ...row, notes: { 1: {} } }, 2, day(25, 7)), 'exam');
-  assert.equal(stageOf({ ...row, notes: { 1: {} }, tried_at: day(25, 8) }, 2, day(26, 8)), 'learn');
-  assert.equal(stageOf({ ...row, tried_at: day(24, 10) }, 2, day(24, 11)), 'exam');
-  assert.equal(stageOf({ ...row, passed_at: day(25, 8) }, 2, day(26, 8)), 'done');
+  const L = { where: [0, 0], checks: { mix: [0], d3: [0], d14: [1] } }, day = (d, h) => new Date(2026, 11, d, h), all = { 1: {}, 2: {} }, row = { notes: all, started_at: day(24, 9), tried_at: null, passed_at: null };
+  assert.equal(stageOf(undefined, L), 'learn');
+  assert.equal(stageOf({ ...row, notes: { 1: {} } }, L, day(24, 20)), 'learn');
+  assert.equal(stageOf(row, L, day(24, 23)), 'wait');
+  assert.equal(stageOf(row, L, day(25, 7)), 'exam');
+  assert.equal(stageOf({ ...row, notes: { 1: {} } }, L, day(25, 7)), 'exam');
+  assert.equal(stageOf({ ...row, notes: { 1: {} }, tried_at: day(25, 8) }, L, day(26, 8)), 'learn');
+  assert.equal(stageOf({ ...row, tried_at: day(24, 10) }, L, day(24, 11)), 'exam');
+  assert.equal(stageOf({ ...row, passed_at: day(25, 8) }, L, day(26, 8)), 'done');
 });
 
 test('экзамен: засчитан только заданный вопрос, без ответа проверки оценки нет', async (t) => {
@@ -205,4 +211,50 @@ test('экзамен: засчитан только заданный вопро�
   assert.deepEqual(await grade(LESSONS.hedgehog.ru, {}), []);
   content = '{"q1":{"right":true}}';
   await assert.rejects(grade(LESSONS.hedgehog.ru, notes), /проверка экзамена/);
+});
+
+test('память: проверки через 3 и 14 дней после экзамена, каждая один раз', () => {
+  const L = LESSONS.day, at = (d) => new Date(2026, 11, d, 9), row = { notes: {}, checks: {}, passed_at: new Date(2026, 11, 1, 20) };
+  const answered = (stage) => Object.fromEntries(L.checks[stage].map((q) => [q + 1, { ok: false }]));
+  assert.equal(stageOf(row, L, at(3)), 'done');
+  assert.equal(stageOf(row, L, at(4)), 'd3'); // по дням, а не по часам
+  assert.equal(stageOf({ ...row, checks: { d3: answered('d3') } }, L, at(5)), 'done');
+  assert.equal(stageOf(row, L, at(15)), 'd14');
+  assert.equal(stageOf({ ...row, checks: { d14: answered('d14') } }, L, at(20)), 'done');
+  assert.equal(openCheck({ checks: { d3: { [L.checks.d3[0] + 1]: {} } } }, L, 'd3'), L.checks.d3[1]);
+});
+
+test('какой урок предложить: экзамен важнее нового, новый не раньше экзамена', () => {
+  const now = new Date(2026, 11, 24, 12), full = { 1: {}, 2: {}, 3: {}, 4: {} }, row = (x) => ({ notes: full, checks: {}, started_at: now, tried_at: null, passed_at: null, ...x });
+  const [first, second] = Object.keys(LESSONS);
+  assert.equal(pickLesson({}, now), first);
+  assert.equal(pickLesson({ [first]: row() }, now), first);
+  assert.equal(pickLesson({ [first]: row({ passed_at: now }) }, now), second);
+  assert.equal(pickLesson({ [second]: row({ notes: { 1: {} } }) }, now), second);
+  assert.equal(pickLesson({ [first]: row({ passed_at: new Date(2026, 11, 20) }), [second]: row({ started_at: new Date(2026, 11, 23) }) }, now), second);
+  assert.equal(pickLesson({ [first]: row({ passed_at: new Date(2026, 11, 20) }) }, now), first);
+});
+
+test('ответ на проверку: сам, с подсказкой или никак, верное не портится', () => {
+  const now = new Date(0), at = now.toISOString();
+  assert.deepEqual(mark(undefined, true, 'Вертится', now), { entry: { text: 'Вертится', ok: true, at }, say: 'right', next: true });
+  const no = mark(undefined, false, '', now);
+  assert.deepEqual([no.say, no.next, no.entry.ok], ['wrong', false, false]);
+  assert.deepEqual(mark(no.entry, true, 'Вертится', now).entry, { text: 'Вертится', ok: true, hint: true, at });
+  assert.deepEqual([mark(no.entry, false, 'Стоит', now).say, mark(no.entry, false, 'Стоит', now).next], ['moveon', true]);
+  assert.equal(mark({ text: 'Вертится', ok: true }, false, 'Стоит', now).entry.text, 'Вертится');
+  assert.deepEqual([allowed(undefined, 'before'), allowed({ notes: { 1: {} } }, 'before'), allowed(undefined, 'mix'), allowed({ passed_at: null }, 'd14'), allowed({ passed_at: at }, 'd3')], [true, false, false, false, true]);
+  assert.deepEqual(Object.keys(CHECK_SAY).sort(), Object.keys(LANGS).sort());
+});
+
+test('напоминание: одно в день и об одном этапе один раз', () => {
+  const now = new Date(2026, 11, 24, 15), old = (d) => new Date(2026, 11, d), row = { lesson: 'day', notes: { 1: {} }, checks: {}, started_at: old(23), tried_at: null, passed_at: null, reminded: null };
+  assert.equal(due([row], now).stage, 'exam');
+  assert.equal(due([{ ...row, reminded: 'exam' }], now), undefined);
+  assert.equal(due([{ ...row, started_at: now }], now), undefined);
+  assert.equal(due([{ ...row, passed_at: old(20), reminded: 'exam' }], now).stage, 'd3');
+  assert.equal(due([{ ...row, passed_at: old(20), reminded: 'd3' }, { ...row, lesson: 'hedgehog', passed_at: old(5), reminded: 'd3' }], now).lesson, 'hedgehog');
+  assert.equal(due([{ ...row, lesson: 'удалённый' }], now), undefined);
+  assert.deepEqual(Object.keys(NOTES).sort(), Object.keys(LANGS).sort());
+  for (const t of Object.values(NOTES)) for (const kind of ['exam', 'd3', 'passed', 'd14', 'due14']) assert.match(t[kind]('ТЕМА'), /ТЕМА/);
 });

@@ -60,6 +60,17 @@ svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:1.7;stroke
 #story-text{display:grid;gap:16px;font-size:22px;line-height:1.4}
 #story-text mark{display:block;margin:0 -14px;padding:10px 14px;border-radius:26px;color:inherit;background:#ffffffa6}
 #listen{background:var(--glass)}
+#report{background:radial-gradient(circle at 92% 2%,var(--green) 0 8%,transparent 44%),radial-gradient(circle at 4% 52%,var(--sky),transparent 30%)}
+#report h1{outline:0}
+#report-lessons{display:grid;gap:44px}
+#report section{display:grid;gap:12px}
+#report h3{margin-top:12px;font-weight:500;font-size:18px}
+#report dl{display:grid;gap:4px}
+#report dt{font-size:16px;color:var(--soft)}
+#report dd{margin:0 0 12px;font-size:20px;line-height:1.25;overflow-wrap:anywhere}
+#report dd:has(+.mark){margin-bottom:4px}
+#report .mark{justify-self:start;padding:4px 14px;border-radius:16px;font-size:16px;background:#ffffffa6}
+#report .self{background:var(--green)}
 #topics{display:flex;flex-wrap:wrap;justify-content:center;gap:10px}
 #topics button{min-height:48px;padding:0 20px;border-radius:24px;background:#ffffffd9;box-shadow:var(--edge)}
 #topics .now{flex-basis:100%;min-height:60px;border-radius:30px;font-weight:500;font-size:20px}

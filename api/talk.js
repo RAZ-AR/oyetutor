@@ -1,10 +1,12 @@
 // POST { audio: base64 WAV } или { text } + history, lang → { heard, text, mood, learned, facts, voice }
 // + lesson: урок, тогда записи идут в урок, а не в тетрадь, и в ответе есть lessons. { exam: урок, lang } → экзамен, см. _lib/lesson.js
+// { check: { lesson, stage, question } } → ребёнок поправляет питомца, см. _lib/recall.js
 // Голос и переписку не сохраняем: историю последних реплик держит сам телефон.
-import { body, currentUser, factsOf, handle, HttpError, lessonsOf, sign, sql } from './_lib/server.js';
+import { body, currentUser, factsOf, handle, hasContacts, HttpError, lessonsOf, sql, voiced } from './_lib/server.js';
 import { guard } from './_lib/check.js';
 import { exam, keepAsking, newNotes, openLesson, saveNotes } from './_lib/lesson.js';
 import { answer, hear } from './_lib/pet.js';
+import { check } from './_lib/recall.js';
 import { pickLang } from '../public/lang.js';
 
 const PER_USER = 150;
@@ -18,9 +20,6 @@ export function cleanHistory(raw) {
   while (turns[0]?.role === 'assistant') turns.shift();
   return turns;
 }
-
-/** Страховка к правилу в подсказке: почта, телефон и ссылки в тетрадь не попадают. Имена и адреса держит только подсказка. */
-export const hasContacts = (s) => /@|https?:|www\.|(?:\d[\s().+-]*){10}/i.test(s);
 
 export const POST = handle(async (req) => {
   const user = await currentUser(req);
@@ -46,8 +45,10 @@ export const POST = handle(async (req) => {
 async function talk(user, b) {
   const lang = pickLang([b.lang ?? 'ru']); // приложение, открытое до обновления, язык не присылает
   if (b.exam) return exam(user, String(b.exam), lang);
+  if (b.check?.ask || b.check?.skip) return check(user, b.check, '', lang);
   const text = (b.audio ? await hear(Buffer.from(String(b.audio), 'base64'), lang) : String(b.text ?? '').trim()).slice(0, 2000);
   if (!text) return { heard: '' };
+  if (b.check) return check(user, b.check, text, lang);
 
   const facts = await factsOf(user), lesson = await openLesson(user, b.lesson, lang);
   const history = cleanHistory(b.history);
@@ -65,11 +66,10 @@ async function talk(user, b) {
       select 1 from facts where user_id = ${user.id} and lower(text) = lower(${learned}::text) and id <> all(${out.forget}::bigint[]))
     returning id` : [];
 
-  const say = (lesson ? keepAsking(lesson, notes, out.text) : out.text).slice(0, 400), ticket = crypto.randomUUID();
-  await sql`update users set voice = ${ticket} where id = ${user.id}`;
+  const say = (lesson ? keepAsking(lesson, notes, out.text) : out.text).slice(0, 400);
   return {
     heard: text, text: say, mood: out.mood, learned: saved ? learned : '',
     facts: saved || out.forget.length ? await factsOf(user) : facts, ...(lesson && { lessons: await lessonsOf(user) }),
-    voice: await sign({ say, ticket, lang }, 'voice', '5m'),
+    voice: await voiced(user, say, lang),
   };
 }

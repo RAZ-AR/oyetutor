@@ -1,14 +1,8 @@
 // Бот: на /start присылает кнопку приложения. GET ?setup=1 регистрирует вебхук и кнопку меню, повторять безопасно.
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { APP_URL, body, env, handle, HttpError } from './_lib/server.js';
+import { tg } from './_lib/telegram.js';
 import { pickLang } from '../public/lang.js';
-
-async function tg(method, payload) {
-  const r = await fetch(`https://api.telegram.org/bot${env('TELEGRAM_BOT_TOKEN')}/${method}`, {
-    method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload),
-  }).then((r) => r.json());
-  if (!r.ok) throw new Error(`${method}: ${r.description}`);
-}
 
 const secret = () => createHash('sha256').update('webhook:' + env('TELEGRAM_BOT_TOKEN')).digest('hex');
 const TEXTS = {

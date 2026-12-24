@@ -30,3 +30,18 @@ create table if not exists lessons (
   passed_at timestamptz,
   primary key (user_id, lesson)
 );
+-- checks: { before|mix|d3|d14: { "номер вопроса": { text, ok, hint: true, если вспомнилось только после подсказки, at } } }
+-- reminded: о каком этапе уже напомнили (exam, d3, d14), второй раз об одном не пишем.
+alter table lessons add column if not exists checks jsonb not null default '{}';
+alter table lessons add column if not exists reminded text;
+-- remind: взрослый разрешил напоминания и итоги в Telegram, lang — на каком языке писать.
+alter table users add column if not exists remind boolean not null default false;
+alter table users add column if not exists lang text;
+-- Где ребёнок остановился: только название экрана, без слов и голоса. Читает db/funnel.sql.
+create table if not exists events (
+  user_id uuid not null references users (id) on delete cascade,
+  name text not null,
+  lesson text,
+  created_at timestamptz not null default now()
+);
+create index if not exists events_user on events (user_id);
