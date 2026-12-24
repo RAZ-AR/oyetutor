@@ -34,12 +34,12 @@ export default {
   },
   check: {
     due: (t) => `Oh no, I’m all mixed up! “${t}”… Will you help me remember?`, go: 'Help the pet', forgot: 'I don’t remember', unknown: 'I don’t know', guess: (q) => `Before you learn the story: what do you think? ${q}`,
-    done: 'Hooray, now everything is in its place! Thank you!', toStory: 'Find out how it really is',
+    done: 'Hooray, now everything is in its place! Thank you!', toStory: 'Find out how it really is', sure: 'I know it for sure', guessed: 'I’m guessing', redo: 'That’s not it! I’ll say it again',
   },
   report: {
     title: 'What the child understood', intro: 'These are the child’s own words. Artificial intelligence judges whether they are right, and it can be wrong. This is not a school mark.', empty: 'The summary will appear here after the first lesson.',
     before: 'Before the lesson', after: 'In their own words', none: 'not explained yet', noWords: 'no answer', d3: '3 days after the exam', d14: '2 weeks after the exam', on: (d) => `We will check on ${d}`, exam: 'We will check what stays in memory 3 days and 2 weeks after the exam.',
-    self: 'remembered without a hint', hint: 'remembered after a hint', no: 'not remembered yet', talk: 'Ask at home',
+    self: 'without a hint', hint: 'after a hint', no: 'not yet', sure: 'sure of the answer', guess: 'a guess', fresh: 'A new situation, not from the story', talk: 'Ask at home',
   },
   tellAbout: (topic) => `I want to tell you about this: ${topic.toLowerCase()}`,
   topics: [['School today', 'School! What was the most interesting thing there today?'], ['Animals', 'Animals! Which one will you tell me about? What can it do?'], ['Space', 'Space? What is that?'], ['My game', 'A game! What are the rules?'], ['Cars', 'Cars! What makes them go?'], ['Weather', 'Weather! Where does rain come from?'], ['My book', 'A book! Who is the main character and what happened to them?']],

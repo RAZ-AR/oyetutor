@@ -45,7 +45,7 @@ export const POST = handle(async (req) => {
 async function talk(user, b) {
   const lang = pickLang([b.lang ?? 'ru']); // приложение, открытое до обновления, язык не присылает
   if (b.exam) return exam(user, String(b.exam), lang);
-  if (b.check?.ask || b.check?.skip) return check(user, b.check, '', lang);
+  if (b.check?.ask || b.check?.skip || b.check?.held) return check(user, b.check, '', lang);
   const text = (b.audio ? await hear(Buffer.from(String(b.audio), 'base64'), lang) : String(b.text ?? '').trim()).slice(0, 2000);
   if (!text) return { heard: '' };
   if (b.check) return check(user, b.check, text, lang);

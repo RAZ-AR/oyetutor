@@ -34,12 +34,12 @@ export default {
   },
   check: {
     due: (t) => `Oh là là, je mélange tout ! « ${t} »… Tu m’aides à me rappeler ?`, go: 'Aider le compagnon', forgot: 'Je ne sais plus', unknown: 'Je ne sais pas', guess: (q) => `Avant de découvrir l’histoire : à ton avis ? ${q}`,
-    done: 'Hourra, tout est de nouveau à sa place ! Merci !', toStory: 'Découvrir comment c’est en vrai',
+    done: 'Hourra, tout est de nouveau à sa place ! Merci !', toStory: 'Découvrir comment c’est en vrai', sure: 'Je le sais vraiment', guessed: 'Je devine', redo: 'Ce n’est pas ça ! Je répète',
   },
   report: {
     title: 'Ce que l’enfant a compris', intro: 'Ce sont les mots de l’enfant. Une intelligence artificielle juge s’ils sont justes et elle peut se tromper. Ce n’est pas une note scolaire.', empty: 'Le bilan apparaîtra ici après la première leçon.',
     before: 'Avant la leçon', after: 'Avec ses propres mots', none: 'pas encore expliqué', noWords: 'pas de réponse', d3: '3 jours après l’examen', d14: '2 semaines après l’examen', on: (d) => `Vérification le ${d}`, exam: 'Nous vérifierons ce qui reste en mémoire 3 jours et 2 semaines après l’examen.',
-    self: 'retrouvé sans aide', hint: 'retrouvé avec un indice', no: 'pas encore retrouvé', talk: 'À demander à la maison',
+    self: 'sans aide', hint: 'avec un indice', no: 'pas encore trouvé', sure: 'avec assurance', guess: 'au hasard', fresh: 'Une situation nouvelle, absente de l’histoire', talk: 'À demander à la maison',
   },
   tellAbout: (topic) => `Je vais te parler de ça : ${topic.toLowerCase()}`,
   topics: [['L’école aujourd’hui', 'L’école ! C’était quoi, le plus intéressant aujourd’hui ?'], ['Les animaux', 'Les animaux ! Tu me parles duquel ? Que sait-il faire ?'], ['L’espace', 'L’espace ? C’est quoi ?'], ['Mon jeu', 'Un jeu ! C’est quoi, les règles ?'], ['Les voitures', 'Les voitures ! Pourquoi elles roulent ?'], ['La météo', 'La météo ! D’où vient la pluie ?'], ['Mon livre', 'Un livre ! Qui est le personnage principal et que lui arrive-t-il ?']],
