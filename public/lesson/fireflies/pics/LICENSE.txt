@@ -1,0 +1,5 @@
+Illustrations by Samidha Gunjal from "Why Can't We Glow Like Fireflies?" by Nabanita Deshmukh, Pratham Books.
+Story: https://storyweaver.org.in/stories/3905-why-can-t-we-glow-like-fireflies
+Files: https://github.com/global-asp/pb-imagebank (large/0324: 07, 10, 13, 14, 11)
+License: CC BY 4.0, https://creativecommons.org/licenses/by/4.0/
+Changes: cropped to a square and recompressed. The lesson text is our own.

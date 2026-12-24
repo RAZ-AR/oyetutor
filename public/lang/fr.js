@@ -25,7 +25,7 @@ export default {
     2: 'Je pense que la nuit, le soleil se cache sous le lit. Que vas-tu faire ?', '2a': ['Expliquer la vérité', 'C’est génial ! Les bonnes explications, je les note dans mon cahier !'], '2b': ['Rire et expliquer', 'Hi hi ! Avec moi, on rigole bien. Corrige-moi souvent !'],
     3: 'Je suis presque à la porte ! Je mets quoi pour te rencontrer ?', '3a': ['Un chapeau', 'Abracadabra ! J’arrive !'], '3b': ['Une casquette', 'J’ajuste ma casquette, et j’arrive !'], '3c': ['Un nœud', 'Que c’est joli ! J’arrive !'],
   },
-  lesson: {
+  lesson: { pics: (by) => `Images: ${by}, recadrées.`,
     ask: (t) => `J’ai bientôt un examen : « ${t} ». Découvre cette histoire et apprends-la-moi !`, more: (t) => `L’examen approche et je ne sais pas encore tout : « ${t} ». Tu m’aides ?`, wait: 'Mon examen est demain, je révise ! De quoi d’autre vas-tu me parler ?', exam: (t) => `Mon examen, c’est aujourd’hui : « ${t} ». Oh, j’ai le trac !`, retake: 'J’en sais plus maintenant ! On repasse l’examen ?',
     read: 'Découvrir l’histoire', go: 'Expliquer la suite', toExam: 'Aller à l’examen', know: 'C’est bon, j’explique', back: 'Fermer et expliquer', stop: 'Arrêter', peek: 'Jeter un œil', later: 'Plus tard', home: 'Retour',
     start: 'Je t’écoute ! Comment tout a commencé ?', noted: (n, of) => `Réponses dans le cahier : ${n} sur ${of}`, covered: 'Tout est noté ! L’examen est demain', coveredNow: 'Tout est noté ! En route pour l’examen',

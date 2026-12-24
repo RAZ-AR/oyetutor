@@ -25,7 +25,7 @@ export default {
     2: 'Ich glaube, nachts versteckt sich die Sonne unter dem Bett. Was machst du jetzt?', '2a': ['Erklären, wie es wirklich ist', 'Wie toll! Gute Erklärungen schreibe ich in mein Heft!'], '2b': ['Lachen und erklären', 'Hihi! Mit mir wird es lustig. Verbessere mich ganz oft!'],
     3: 'Ich bin fast an der Tür! Was soll ich zum Kennenlernen anziehen?', '3a': ['Einen Hut', 'Abrakadabra! Ich komme!'], '3b': ['Eine Kappe', 'Ich rücke die Kappe zurecht und komme!'], '3c': ['Eine Schleife', 'Wie schön! Ich komme!'],
   },
-  lesson: {
+  lesson: { pics: (by) => `Bilder: ${by}, zugeschnitten.`,
     ask: (t) => `Ich habe bald eine Prüfung: „${t}“. Lerne die Geschichte kennen und bring sie mir bei!`, more: (t) => `Die Prüfung ist bald und ich weiß noch nicht alles: „${t}“. Hilfst du mir?`, wait: 'Morgen ist meine Prüfung, ich übe schon! Was erzählst du mir noch?', exam: (t) => `Heute ist meine Prüfung: „${t}“. Oh, bin ich aufgeregt!`, retake: 'Jetzt weiß ich mehr! Versuchen wir die Prüfung noch mal?',
     read: 'Geschichte kennenlernen', go: 'Weiter erklären', toExam: 'Zur Prüfung gehen', know: 'Fertig, ich erkläre es', back: 'Schließen und erklären', stop: 'Stopp', peek: 'Kurz nachsehen', later: 'Später', home: 'Nach Hause',
     start: 'Ich höre zu! Wie hat alles angefangen?', noted: (n, of) => `Antworten im Heft: ${n} von ${of}`, covered: 'Alles aufgeschrieben! Die Prüfung ist morgen', coveredNow: 'Alles aufgeschrieben! Auf zur Prüfung',

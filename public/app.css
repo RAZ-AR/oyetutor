@@ -66,6 +66,8 @@ svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:1.7;stroke
 #story h1{outline:0}
 #story-text{display:grid;gap:16px;font-size:22px;line-height:1.4}
 #story-text mark{display:block;margin:0 -14px;padding:10px 14px;border-radius:26px;color:inherit;background:#ffffffa6}
+#story-text img{display:block;width:100%;aspect-ratio:1;margin-bottom:12px;border-radius:26px}
+#pics:empty{display:none}
 #listen{background:var(--glass)}
 #report{background:radial-gradient(circle at 92% 2%,var(--green) 0 8%,transparent 44%),radial-gradient(circle at 4% 52%,var(--sky),transparent 30%)}
 #report h1{outline:0}
