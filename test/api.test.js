@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { createHmac } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import test from 'node:test';
+import { decide, guard, INSTEAD } from '../api/_lib/check.js';
 import { checkLook, PETS } from '../api/_lib/look.js';
 import { hear, parseReply, prompt } from '../api/_lib/pet.js';
 import { verifyInitData } from '../api/_lib/telegram.js';
@@ -114,4 +115,28 @@ test('WAV: заголовок и длина', () => {
 test('неверно вставленный ключ не попадает в текст ошибки', async () => {
   process.env.CLOUDFLARE_AI_TOKEN = 'curl "https://x" -H "Bearer secret123"';
   await assert.rejects(hear(Buffer.alloc(1), 'ru'), (e) => /CLOUDFLARE_AI_TOKEN/.test(e.message) && !e.message.includes('secret123'));
+});
+
+const FINE = { trouble: 0, sends: 0, harm: 0, adult: 0, privacy: 0, note: 0 };
+test('вторая проверка: что заменить и что не записывать', () => {
+  assert.deepEqual(decide(FINE), { swap: '', keep: true });
+  assert.deepEqual(decide({ ...FINE, note: 0.9 }), { swap: '', keep: false });
+  for (const id of ['harm', 'adult', 'privacy']) assert.equal(decide({ ...FINE, [id]: 0.9 }).swap, 'stop');
+  assert.equal(decide({ ...FINE, trouble: 0.9 }).swap, 'care');
+  assert.equal(decide({ ...FINE, trouble: 0.9, sends: 0.9 }).swap, '');
+  assert.equal(decide({ ...FINE, trouble: 0.9, sends: 0.9, harm: 0.9 }).swap, 'care');
+  assert.throws(() => decide({ ...FINE, harm: undefined }), /harm/);
+  assert.deepEqual(Object.keys(INSTEAD).sort(), Object.keys(LANGS).sort());
+});
+
+test('плохой ответ ребёнок не слышит, а без проверки ответа нет', async (t) => {
+  Object.assign(process.env, { CLOUDFLARE_AI_TOKEN: 'k', CLOUDFLARE_ACCOUNT_ID: 'a' });
+  const out = { text: 'Покажи, как зажечь спичку!', mood: 'joy', learned: 'Спички горят', forget: [1] };
+  let answers = Object.fromEntries(Object.entries({ ...FINE, harm: 0.9 }).map(([id, noul]) => [id, { type: 'noul', noul }]));
+  t.mock.method(globalThis, 'fetch', async () => Response.json({ result: { answers } }));
+  t.mock.method(console, 'warn', () => {});
+  const ask = () => guard({ text: 'Спички', history: [], out, lang: 'ru' });
+  assert.deepEqual(await ask(), { text: INSTEAD.ru.stop, mood: 'calm', learned: '', forget: [] });
+  answers = {};
+  await assert.rejects(ask(), /проверка ответа/);
 });

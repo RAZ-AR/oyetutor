@@ -1,7 +1,7 @@
 // Слух и характер питомца. Модели в Cloudflare Workers AI: бесплатно 10 000 нейронов в сутки, данные не хранят и на них не учатся.
 import { env, HttpError } from './server.js';
 
-async function run(model, input) {
+export async function run(model, input) {
   // Иначе fetch напишет в журнал весь заголовок вместе с ключом.
   if (!/^[\w-]+$/.test(env('CLOUDFLARE_AI_TOKEN'))) throw new Error('CLOUDFLARE_AI_TOKEN: вставлен не только ключ');
   const res = await fetch(`https://api.cloudflare.com/client/v4/accounts/${env('CLOUDFLARE_ACCOUNT_ID')}/ai/run/${model}`, {

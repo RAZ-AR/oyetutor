@@ -1,6 +1,7 @@
 // POST { audio: base64 WAV } или { text } + history, lang → { heard, text, mood, learned, facts, voice }
 // Голос и переписку не сохраняем: историю последних реплик держит сам телефон.
 import { body, currentUser, factsOf, handle, HttpError, sign, sql } from './_lib/server.js';
+import { guard } from './_lib/check.js';
 import { answer, hear } from './_lib/pet.js';
 import { pickLang } from '../public/lang.js';
 
@@ -46,7 +47,8 @@ async function talk(user, b) {
   if (!text) return { heard: '' };
 
   const facts = await factsOf(user);
-  const out = await answer({ user, facts: facts.slice(0, 80), history: cleanHistory(b.history), text, lang });
+  const history = cleanHistory(b.history);
+  const out = await guard({ text, history, lang, out: await answer({ user, facts: facts.slice(0, 80), history, text, lang }) });
   let learned = out.learned.trim().slice(0, 300);
   if (hasContacts(learned)) learned = '';
   // Одним запросом: исправленная мысль не пропадёт без замены из-за сбоя, а повтор не откроет награду.
