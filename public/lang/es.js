@@ -34,12 +34,12 @@ export default {
   },
   check: {
     due: (t) => `¡Ay, me estoy liando! «${t}»… ¿Me ayudas a recordar?`, go: 'Ayudar a la mascota', forgot: 'No me acuerdo', unknown: 'No lo sé', guess: (q) => `Antes de descubrir la historia: ¿qué crees tú? ${q}`,
-    done: '¡Viva, ya está todo en su sitio! ¡Gracias!', toStory: 'Descubrir cómo es de verdad',
+    done: '¡Viva, ya está todo en su sitio! ¡Gracias!', toStory: 'Descubrir cómo es de verdad', sure: 'Lo sé seguro', guessed: 'Lo adivino', redo: '¡No es eso! Lo repito',
   },
   report: {
     title: 'Lo que ha entendido', intro: 'Son sus propias palabras. Una inteligencia artificial valora si son correctas y puede equivocarse. No es una nota escolar.', empty: 'El resumen aparecerá aquí después de la primera lección.',
     before: 'Antes de la lección', after: 'Con sus propias palabras', none: 'aún sin explicar', noWords: 'sin respuesta', d3: '3 días después del examen', d14: '2 semanas después del examen', on: (d) => `Lo comprobaremos el ${d}`, exam: 'Comprobaremos lo que recuerda 3 días y 2 semanas después del examen.',
-    self: 'lo recordó sin ayuda', hint: 'lo recordó con una pista', no: 'aún no lo recuerda', talk: 'Pregunta en casa',
+    self: 'sin ayuda', hint: 'con una pista', no: 'todavía no', sure: 'con seguridad', guess: 'adivinando', fresh: 'Una situación nueva, que no salía en la historia', talk: 'Pregunta en casa',
   },
   tellAbout: (topic) => `Te voy a hablar de esto: ${topic.toLowerCase()}`,
   topics: [['Hoy en el cole', '¡El cole! ¿Qué ha sido lo más interesante de hoy?'], ['Los animales', '¡Animales! ¿De cuál me vas a hablar? ¿Qué sabe hacer?'], ['El espacio', '¿El espacio? ¿Y eso qué es?'], ['Mi juego', '¡Un juego! ¿Y cuáles son las reglas?'], ['Los coches', '¡Coches! ¿Y por qué se mueven?'], ['El tiempo', '¡El tiempo! ¿Y de dónde viene la lluvia?'], ['Mi libro', '¡Un libro! ¿Quién es el personaje principal y qué le pasa?']],

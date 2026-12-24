@@ -34,12 +34,12 @@ export default {
   },
   check: {
     due: (t) => `Oje, ich bringe alles durcheinander! „${t}“… Hilfst du mir beim Erinnern?`, go: 'Dem Tierchen helfen', forgot: 'Weiß ich nicht mehr', unknown: 'Weiß ich nicht', guess: (q) => `Bevor du die Geschichte kennst: Was glaubst du? ${q}`,
-    done: 'Hurra, jetzt ist alles wieder an seinem Platz! Danke!', toStory: 'Herausfinden, wie es wirklich ist',
+    done: 'Hurra, jetzt ist alles wieder an seinem Platz! Danke!', toStory: 'Herausfinden, wie es wirklich ist', sure: 'Ich weiß es genau', guessed: 'Ich rate', redo: 'Das hab ich nicht gesagt! Noch mal',
   },
   report: {
     title: 'Was das Kind verstanden hat', intro: 'Das sind die Worte des Kindes. Ob sie stimmen, beurteilt künstliche Intelligenz, und sie kann sich irren. Es ist keine Schulnote.', empty: 'Hier erscheint das Ergebnis nach der ersten Lektion.',
     before: 'Vor der Lektion', after: 'Mit eigenen Worten', none: 'noch nicht erklärt', noWords: 'keine Antwort', d3: '3 Tage nach der Prüfung', d14: '2 Wochen nach der Prüfung', on: (d) => `Wir prüfen es am ${d}`, exam: 'Wir prüfen 3 Tage und 2 Wochen nach der Prüfung, was im Gedächtnis bleibt.',
-    self: 'ohne Hilfe erinnert', hint: 'mit einem Hinweis erinnert', no: 'noch nicht erinnert', talk: 'Fragen Sie zu Hause',
+    self: 'ohne Hilfe', hint: 'mit einem Hinweis', no: 'noch nicht geschafft', sure: 'sicher', guess: 'geraten', fresh: 'Eine neue Situation, nicht aus der Geschichte', talk: 'Fragen Sie zu Hause',
   },
   tellAbout: (topic) => `Davon erzähle ich dir: ${topic}`,
   topics: [['Heute in der Schule', 'Die Schule! Was war heute am spannendsten?'], ['Tiere', 'Tiere! Von welchem erzählst du? Was kann es?'], ['Weltraum', 'Weltraum? Was ist das denn?'], ['Mein Spiel', 'Ein Spiel! Welche Regeln gibt es da?'], ['Autos', 'Autos! Warum fahren die eigentlich?'], ['Wetter', 'Das Wetter! Woher kommt der Regen?'], ['Mein Buch', 'Ein Buch! Wer ist die Hauptfigur und was passiert ihr?']],

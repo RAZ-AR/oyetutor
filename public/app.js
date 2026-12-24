@@ -1,7 +1,7 @@
 import { CATALOG, createPets, STICKERS } from './pets.js';
 import { INTRO } from './intro.js';
 import { LANGS, pickLang } from './lang.js';
-import { CHECK_SAY, LESSONS, openCheck, pickLesson, stageOf } from './lessons.js';
+import { asking, LESSONS, openCheck, pickLesson, stageOf } from './lessons.js';
 import { canRecord, play, record, stopPlaying, unlock } from './audio.js';
 
 const $ = (s, root = document) => root.querySelector(s);
@@ -305,7 +305,7 @@ let checking = null; // питомец путает, ребёнок поправ
 function setState(s, mood) {
   state = s;
   if (s !== 'idle') $('#topics').hidden = true;
-  else if (checking) chips([[checking.stage === 'before' ? T.check.unknown : T.check.forgot, () => send({ skip: true })]]);
+  else if (checking) chips([[checking.stage === 'before' || checking.q === story().questions.length ? T.check.unknown : T.check.forgot, () => send({ skip: true })]]);
   else if (teaching) chips([[T.lesson.peek, () => { seen('peek', LESSON); openStory(gap()); }], [T.lesson.later, openHome]]);
   const say = s === 'think' || s === 'listen' ? s : retry ? 'retry' : me.mic ? 'idle' : 'type';
   $('span', mic).textContent = T.mic[say];
@@ -431,7 +431,7 @@ async function send(message) {
   setState('think');
   let r;
   try {
-    r = await api('talk', { body: { ...message, lang, ...(asked ? { check: { lesson: LESSON, stage: asked.stage, question: asked.q, skip: message.skip } } : { history, ...(teaching && { lesson: LESSON }) }) } });
+    r = await api('talk', { body: { ...message, lang, ...(asked ? { check: { lesson: LESSON, stage: asked.stage, question: asked.q, skip: message.skip, held: message.held, sure: message.sure } } : { history, ...(teaching && { lesson: LESSON }) }) } });
   } catch (e) {
     if (e.status !== 429) retry = message; // сказанное не теряется
     bubble.textContent = e.message;
@@ -520,7 +520,7 @@ function openStory(peek = -1) {
   if (peek < 0) seen('story', LESSON);
   stopPlaying();
   pets.hush();
-  const { title, story: text } = story(), here = LESSONS[LESSON].where[peek] ?? -1;
+  const { title, story: text } = story(), { where, talkAt } = LESSONS[LESSON], here = [...where, talkAt][peek] ?? -1;
   $('#story h1').textContent = title;
   $('#story-text').replaceChildren(...text.map((t, i) => {
     const p = document.createElement('p');
@@ -616,7 +616,7 @@ async function askCheck(stage, q = stage === 'before' ? LESSONS[LESSON].before :
   const id = LESSON;
   openHome();
   LESSON = id;
-  const mine = checking = { stage, q }, before = stage === 'before', { questions, mixed } = story(), wrong = `${mixed[q]} ${CHECK_SAY[lang].isIt}`;
+  const mine = checking = { stage, q }, before = stage === 'before', { questions } = story(), wrong = asking(lang, story(), q);
   bubble.textContent = before ? T.check.guess(questions[q]) : wrong;
   setState('idle', before ? 'calm' : 'confused');
   closeUp(true);
@@ -648,9 +648,16 @@ async function checked(r, asked, mine) {
   pets.hush();
   const { stage, q } = asked;
   setState('idle', r.mood);
+  // Приговора ещё нет: вдруг ребёнка не так расслышали. Можно и просто сказать заново в микрофон.
+  if (r.held) return chips([[T.check.sure, () => send({ held: r.held, sure: true })], [T.check.guessed, () => send({ held: r.held, sure: false })], [T.check.redo, () => askCheck(stage, q)]]);
   if (r.stop) return chips([[T.lesson.home, openHome, true]]);
   if (stage === 'before') return chips([[T.check.toStory, () => { checking = null; openStory(); }, true]]);
   if (!r.next) return chips([[T.lesson.together, () => openStory(q), true], [T.lesson.later, openHome]]);
+  if (!row().checks[stage][q + 1].ok) return chips([[T.lesson.next, () => nextCheck(stage), true]]); // верный ответ надо успеть прочитать
+  nextCheck(stage);
+}
+
+function nextCheck(stage) {
   if (openCheck(row(), LESSONS[LESSON], stage) >= 0) return askCheck(stage);
   checking = null;
   bubble.textContent = T.check.done;
@@ -664,7 +671,7 @@ const el = (tag, text, className = '') => Object.assign(document.createElement(t
 
 function openReport() {
   seen('report');
-  const R = T.report, quote = (e) => (e?.text ? el('q', e.text) : R.noWords); // кавычки по языку ставит браузер
+  const R = T.report, confidence = (e) => ({ true: R.sure, false: R.guess })[e.sure], quote = (e) => (e?.text ? el('q', e.text) : R.noWords); // кавычки по языку ставит браузер
   $('#report .ai').textContent = R.intro;
   const cards = Object.entries(LESSONS).filter(([id]) => me.lessons[id]).map(([id, lesson]) => {
     const { title, questions, talk } = lesson[lang], r = me.lessons[id], card = document.createElement('section');
@@ -679,11 +686,14 @@ function openReport() {
       card.append(el('h3', name), dl);
     };
     const { before, ...checks } = r.checks;
-    if (before) list(R.before, Object.entries(before).map(([n, e]) => [questions[n - 1], quote(e)]));
+    if (before) list(R.before, Object.entries(before).map(([n, e]) => [questions[n - 1], quote(e), confidence(e), '']));
     list(R.after, questions.map((q, i) => [q, r.notes[i + 1] ? quote(r.notes[i + 1]) : R.none]));
     for (const [stage, days] of r.passed_at ? [['d3', 3], ['d14', 14]] : []) {
       if (checks[stage]) {
-        list(R[stage], Object.entries(checks[stage]).map(([n, e]) => [questions[n - 1], quote(e), ...(!e.ok ? [R.no, ''] : e.hint ? [R.hint, 'hint'] : [R.self, 'self'])]));
+        list(R[stage], Object.entries(checks[stage]).map(([n, e]) => {
+          const [mark, cls] = !e.ok ? [R.no, ''] : e.hint ? [R.hint, 'hint'] : [R.self, 'self'];
+          return [questions[n - 1] ?? `${R.fresh}: ${talk}`, quote(e), [mark, confidence(e)].filter(Boolean).join(', '), cls];
+        }));
       } else {
         const on = new Date(r.passed_at);
         on.setDate(on.getDate() + days);
@@ -691,7 +701,7 @@ function openReport() {
       }
     }
     if (!r.passed_at) card.append(el('p', R.exam));
-    card.append(el('h3', R.talk), el('p', talk));
+    if (!checks.d14?.[questions.length + 1]) card.append(el('h3', R.talk), el('p', talk));
     return card;
   });
   $('#report-lessons').replaceChildren(...(cards.length ? cards : [el('p', R.empty)]));

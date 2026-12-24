@@ -30,7 +30,8 @@ create table if not exists lessons (
   passed_at timestamptz,
   primary key (user_id, lesson)
 );
--- checks: { before|mix|d3|d14: { "номер вопроса": { text, ok, hint: true, если вспомнилось только после подсказки, at } } }
+-- checks: { before|mix|d3|d14: { "номер вопроса": { text, ok, sure: ребёнок уверен или угадывал, hint: true, если вспомнилось только после подсказки, at } } }
+-- Номер после последнего вопроса урока — вопрос о новой ситуации (talk в public/lessons.js).
 -- reminded: о каком этапе уже напомнили (exam, d3, d14), второй раз об одном не пишем.
 alter table lessons add column if not exists checks jsonb not null default '{}';
 alter table lessons add column if not exists reminded text;

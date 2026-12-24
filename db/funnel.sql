@@ -1,3 +1,4 @@
+-- Вопрос 5 на 14-й день — новая ситуация: в уроке их четыре.
 -- Сколько детей дошло до каждого шага, по урокам. Выполнить в Neon → SQL Editor.
 with steps as (
   select l.id as lesson, u.id as user_id,
@@ -13,5 +14,6 @@ select lesson,
   count(*) filter (where explained) as "что-то объяснили", count(*) filter (where corrected) as "поправили питомца",
   count(*) filter (where exam) as "пришли на экзамен", count(*) filter (where passed) as "сдали",
   count(d3) as "вернулись через 3 дня", count(d14) as "вернулись через 14 дней",
-  count(*) filter (where jsonb_path_exists(d14, '$.* ? (@.ok == true && !exists(@.hint))')) as "через 14 дней что-то вспомнили сами"
+  count(*) filter (where jsonb_path_exists(d14 - '5', '$.* ? (@.ok == true && !exists(@.hint))')) as "через 14 дней что-то вспомнили сами",
+  count(*) filter (where d14 @> '{"5": {"ok": true}}' and not d14 -> '5' ? 'hint') as "сами разобрались в новой ситуации"
 from steps group by lesson;
