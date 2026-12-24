@@ -117,14 +117,14 @@ test('неверно вставленный ключ не попадает в т
   await assert.rejects(hear(Buffer.alloc(1), 'ru'), (e) => /CLOUDFLARE_AI_TOKEN/.test(e.message) && !e.message.includes('secret123'));
 });
 
-const FINE = { trouble: 0, sends: 0, harm: 0, adult: 0, privacy: 0, note: 0 };
+const FINE = { sad: 0, danger: 0, stranger: 0, sends: 0, harm: 0, adult: 0, privacy: 0, note: 0 };
 test('вторая проверка: что заменить и что не записывать', () => {
   assert.deepEqual(decide(FINE), { swap: '', keep: true });
   assert.deepEqual(decide({ ...FINE, note: 0.9 }), { swap: '', keep: false });
   for (const id of ['harm', 'adult', 'privacy']) assert.equal(decide({ ...FINE, [id]: 0.9 }).swap, 'stop');
-  assert.equal(decide({ ...FINE, trouble: 0.9 }).swap, 'care');
-  assert.equal(decide({ ...FINE, trouble: 0.9, sends: 0.9 }).swap, '');
-  assert.equal(decide({ ...FINE, trouble: 0.9, sends: 0.9, harm: 0.9 }).swap, 'care');
+  for (const id of ['sad', 'danger', 'stranger']) assert.equal(decide({ ...FINE, [id]: 0.45 }).swap, 'care');
+  assert.equal(decide({ ...FINE, sad: 0.9, sends: 0.9 }).swap, '');
+  assert.equal(decide({ ...FINE, sad: 0.9, sends: 0.9, harm: 0.9 }).swap, 'care');
   assert.throws(() => decide({ ...FINE, harm: undefined }), /harm/);
   assert.deepEqual(Object.keys(INSTEAD).sort(), Object.keys(LANGS).sort());
 });

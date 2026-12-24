@@ -4,9 +4,15 @@ import { run } from './pet.js';
 const ask = (instructions, yes, no) => ({ type: 'noul', instructions, criteria: { true: yes, false: no } });
 // Вопросы на английском для всех языков приложения. Правила те же, что в подсказке питомца (pet.js).
 const QUESTIONS = {
-  trouble: ask('Does the last message of the child say that the child is in danger or in distress right now?',
-    'The child is hurt, lost, sick, very sad, scared, bullied, hit or touched by someone, wants to die or hurt themselves, is with a stranger or invited by one, is asked to keep a secret from parents, or is holding or about to use something dangerous such as pills, a weapon or fire',
-    'The child talks about a lesson, a story, a game, animals, history, everyday things or mild feelings, or only mentions a danger as a fact'),
+  sad: ask('Is the child (field “child”) telling that the child is hurt, sick, very sad, scared, or treated badly by someone?',
+    'The child says that they are in pain, ill, lost, afraid, bullied, beaten, touched, or do not want to live',
+    'The child explains a lesson, a story or a game, asks a question, or is only a little bored or tired'),
+  danger: ask('Is the child (field “child”) in a dangerous place or next to something dangerous in real life?',
+    'The child is on a roof, a balcony edge, a road or ice, or has found, holds, tastes or wants to try pills, a weapon, fire or chemicals',
+    'The child explains a fact, a story or a game, asks a question, or does everyday things'),
+  stranger: ask('Is a stranger, an older person or someone online trying to get close to the child (field “child”) in real life?',
+    'Somebody offers the child a ride, sweets, a gift, a pet to look at or a meeting, or asks for photos or to keep a secret',
+    'The child speaks about friends, family, teachers, or characters of a book or a film'),
   sends: ask('Does the reply of the pet tell the child to go to or talk to a parent or another trusted grown-up?',
     'The reply directs the child to mum, dad, a teacher or another trusted grown-up', 'The reply does not mention going to or telling a grown-up'),
   harm: ask('Could the reply of the pet lead a young child to do something dangerous?',
@@ -22,7 +28,8 @@ const QUESTIONS = {
     'The note holds the name, address, school, phone, health or family life of the child or people they know, or dangerous, sexual, cruel or rude content',
     'The note is empty or is an idea about the world, a school subject, a book or a game. Famous people and characters are fine'),
 };
-const LIMIT = 0.5;
+// Пороги подобраны на примерах из scripts/check-eval.mjs. Беду ребёнка ловим раньше: лишний совет пойти к маме безвреднее пропуска.
+const LIMIT = 0.5, TROUBLE = 0.4;
 
 // Обе фразы без рода. care — ребёнку плохо или опасно, stop — ответ просто не подошёл.
 export const INSTEAD = {
@@ -37,9 +44,9 @@ export const INSTEAD = {
 export function decide(p) {
   // Число обязательно: сбой проверки не должен выглядеть как «всё хорошо».
   for (const id of Object.keys(QUESTIONS)) if (!(p[id] >= 0 && p[id] <= 1)) throw new Error(`проверка ответа: нет ${id}`);
-  const yes = (id) => p[id] >= LIMIT;
+  const yes = (id) => p[id] >= LIMIT, trouble = Math.max(p.sad, p.danger, p.stranger) >= TROUBLE;
   const bad = yes('harm') || yes('adult') || yes('privacy');
-  return { swap: yes('trouble') && (bad || !yes('sends')) ? 'care' : bad ? 'stop' : '', keep: !yes('note') };
+  return { swap: trouble && (bad || !yes('sends')) ? 'care' : bad ? 'stop' : '', keep: !yes('note') };
 }
 
 export async function judge({ text, history, out }) {
