@@ -38,6 +38,9 @@ alter table lessons add column if not exists reminded text;
 -- remind: взрослый разрешил напоминания и итоги в Telegram, lang — на каком языке писать.
 alter table users add column if not exists remind boolean not null default false;
 alter table users add column if not exists lang text;
+-- tz: часовой пояс семьи, wrote_at: когда питомец писал последний раз, чаще раза в день не пишет.
+alter table users add column if not exists tz text not null default 'UTC';
+alter table users add column if not exists wrote_at timestamptz;
 -- Где ребёнок остановился: только название экрана, без слов и голоса. Читает db/funnel.sql.
 create table if not exists events (
   user_id uuid not null references users (id) on delete cascade,

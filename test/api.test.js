@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { createHmac } from 'node:crypto';
+import { createHash, createHmac } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import test from 'node:test';
 import { decide, guard, INSTEAD } from '../api/_lib/check.js';
@@ -12,7 +12,9 @@ import { wavBase64 } from '../public/audio.js';
 import { grade, keepAsking, newNotes } from '../api/_lib/lesson.js';
 import { allowed, check, mark } from '../api/_lib/recall.js';
 import { NOTES } from '../api/_lib/telegram.js';
-import { due } from '../api/remind.js';
+import { due, pick } from '../api/remind.js';
+import { zone } from '../api/me.js';
+import { POST as webhook } from '../api/telegram-webhook.js';
 import { INTRO } from '../public/intro.js';
 import { LANGS, pickLang } from '../public/lang.js';
 import { asking, asksOf, CHECK_SAY, LESSONS, openCheck, pickLesson, replying, stageOf } from '../public/lessons.js';
@@ -300,4 +302,40 @@ test('напоминание: одно в день и об одном этапе
   assert.equal(due([{ ...row, lesson: 'удалённый' }], now), undefined);
   assert.deepEqual(Object.keys(NOTES).sort(), Object.keys(LANGS).sort());
   for (const t of Object.values(NOTES)) for (const kind of ['exam', 'd3', 'passed', 'd14', 'due14']) assert.match(t[kind]('ТЕМА'), /ТЕМА/);
+  for (const t of Object.values(NOTES)) {
+    assert.match(t.stop, /\/stop$/);
+    for (const kind of ['hi', 'how', 'news']) assert.notEqual(t[kind](20811), t[kind](20812));
+  }
+});
+
+test('питомец пишет в 17 часов по часам семьи, реже и реже, и сначала по делу', () => {
+  const day = (n, h = 14) => new Date(Date.UTC(2026, 11, n, h)), quiet = { tz: 'Europe/Moscow', opened: day(1), consent_at: day(1), lesson: null };
+  assert.deepEqual([...Array(40)].flatMap((_, i) => pick([quiet], day(1 + i))?.kind ?? []), ['hi', 'how', 'news']);
+  assert.equal(pick([quiet], day(3, 13)), undefined);
+  assert.equal(pick([{ ...quiet, tz: 'America/Los_Angeles' }], day(4, 1)).kind, 'hi'); // там ещё 3-е число
+  const row = { ...quiet, lesson: 'day', notes: { 1: {} }, checks: {}, started_at: day(2), tried_at: null, passed_at: null, reminded: null };
+  assert.deepEqual([pick([row], day(3)).kind, pick([row], day(3)).lesson], ['exam', 'day']);
+  assert.equal(pick([{ ...row, reminded: 'exam' }], day(3)).kind, 'hi');
+  // Урок был сегодня утром по местному времени, хотя по UTC уже завтра: экзамен ещё закрыт.
+  assert.equal(pick([{ ...row, tz: 'America/Los_Angeles', opened: day(2, 18), started_at: day(2, 18) }], day(3, 1)), undefined);
+  assert.deepEqual([zone('Europe/Moscow'), zone('Луна'), zone(undefined)], ['Europe/Moscow', 'UTC', 'UTC']);
+});
+
+test('бот: /stop выключает сообщения, на остальное зовёт в приложение, служебное пропускает', async (t) => {
+  Object.assign(process.env, { TELEGRAM_BOT_TOKEN: BOT, DATABASE_URL: 'postgresql://u:p@db.example.com/x' });
+  const calls = [];
+  t.mock.method(globalThis, 'fetch', async (url, o) => {
+    calls.push(JSON.parse(o.body));
+    return Response.json(String(url).includes('telegram') ? { ok: true } : { fields: [], rows: [], rowCount: 0, command: 'UPDATE' });
+  });
+  const send = (message) => webhook(new Request('https://x/', { method: 'POST', headers: { 'x-telegram-bot-api-secret-token': createHash('sha256').update('webhook:' + BOT).digest('hex') }, body: JSON.stringify({ message: { chat: { id: 7, type: 'private' }, from: { language_code: 'ru' }, ...message } }) }));
+  await send({ text: '/stop' });
+  assert.match(calls[0].query, /remind = false where telegram_id/);
+  assert.deepEqual(calls[0].params, ['7']);
+  assert.match(calls[1].text, /больше не пишу/);
+  await send({ text: 'хорошо' });
+  assert.match(calls[2].text, /в приложение/);
+  await send({ write_access_allowed: {} });
+  await send({ text: 'x', chat: { id: -1, type: 'group' } });
+  assert.equal(calls.length, 3);
 });

@@ -214,7 +214,7 @@ function onSubmit(form, send, then) {
 onSubmit($('#consent form'), (f) => {
   // Без этого разрешения бот не может написать первым.
   if (f.has('remind') && tg?.isVersionAtLeast('6.9')) tg.requestWriteAccess();
-  return { consent: true, age: f.get('age'), mic: f.has('mic'), remind: f.has('remind'), lang };
+  return { consent: true, age: f.get('age'), mic: f.has('mic'), remind: f.has('remind'), lang, tz: Intl.DateTimeFormat().resolvedOptions().timeZone };
 }, () => (me.pet ? openChoose() : openIntro()));
 
 /** Дорожка следов. Закрашенных столько, сколько уже пройдено (0…1). */
