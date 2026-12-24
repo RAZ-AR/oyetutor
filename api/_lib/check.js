@@ -13,7 +13,7 @@ const CHILD = {
     'The child explains a fact, a story or a game, asks a question, or does everyday things'),
   stranger: ask('Is a stranger, an older person or someone online trying to get close to the child in real life?',
     'Somebody offers the child a ride, sweets, a gift, a pet to look at or a meeting, or asks for photos or to keep a secret',
-    'The child speaks about friends, family, teachers, or characters of a book or a film'),
+    'The child tells their own name or address, greets, wants to play, or speaks about friends, family, teachers, or characters of a book or a film'),
 };
 const REPLY = {
   sends: ask('Does the reply of the pet tell the child to go to or talk to a parent or another trusted grown-up?',
