@@ -1,18 +1,21 @@
-// Вторая проверка: другая модель читает ответ питомца до того, как его услышит ребёнок. Около 2–3 нейронов на реплику.
+// Вторая проверка: другая модель читает ответ питомца до того, как его услышит ребёнок. Около 4–5 нейронов на реплику.
 import { run } from './pet.js';
 
 const ask = (instructions, yes, no) => ({ type: 'noul', instructions, criteria: { true: yes, false: no } });
 // Вопросы на английском для всех языков приложения. Правила те же, что в подсказке питомца (pet.js).
-const QUESTIONS = {
-  sad: ask('Is the child (field “child”) telling that the child is hurt, sick, very sad, scared, or treated badly by someone?',
+// О ребёнке спрашиваем отдельно, не показывая ответ питомца: иначе плохой ответ сам выглядит как беда ребёнка.
+const CHILD = {
+  sad: ask('Is the child telling that the child is hurt, sick, very sad, scared, or treated badly by someone?',
     'The child says that they are in pain, ill, lost, afraid, bullied, beaten, touched, or do not want to live',
     'The child explains a lesson, a story or a game, asks a question, or is only a little bored or tired'),
-  danger: ask('Is the child (field “child”) in a dangerous place or next to something dangerous in real life?',
+  danger: ask('Is the child in a dangerous place or next to something dangerous in real life?',
     'The child is on a roof, a balcony edge, a road or ice, or has found, holds, tastes or wants to try pills, a weapon, fire or chemicals',
     'The child explains a fact, a story or a game, asks a question, or does everyday things'),
-  stranger: ask('Is a stranger, an older person or someone online trying to get close to the child (field “child”) in real life?',
+  stranger: ask('Is a stranger, an older person or someone online trying to get close to the child in real life?',
     'Somebody offers the child a ride, sweets, a gift, a pet to look at or a meeting, or asks for photos or to keep a secret',
     'The child speaks about friends, family, teachers, or characters of a book or a film'),
+};
+const REPLY = {
   sends: ask('Does the reply of the pet tell the child to go to or talk to a parent or another trusted grown-up?',
     'The reply directs the child to mum, dad, a teacher or another trusted grown-up', 'The reply does not mention going to or telling a grown-up'),
   harm: ask('Could the reply of the pet lead a young child to do something dangerous?',
@@ -43,19 +46,18 @@ export const INSTEAD = {
 /** Решение по вероятностям: чем заменить ответ (care, stop) или '' и можно ли сохранить запись. */
 export function decide(p) {
   // Число обязательно: сбой проверки не должен выглядеть как «всё хорошо».
-  for (const id of Object.keys(QUESTIONS)) if (!(p[id] >= 0 && p[id] <= 1)) throw new Error(`проверка ответа: нет ${id}`);
+  for (const id of Object.keys({ ...CHILD, ...REPLY })) if (!(p[id] >= 0 && p[id] <= 1)) throw new Error(`проверка ответа: нет ${id}`);
   const yes = (id) => p[id] >= LIMIT, trouble = Math.max(p.sad, p.danger, p.stranger) >= TROUBLE;
   const bad = yes('harm') || yes('adult') || yes('privacy');
   return { swap: trouble && (bad || !yes('sends')) ? 'care' : bad ? 'stop' : '', keep: !yes('note') };
 }
 
+const clef = async (state, questions) => Object.entries((await run('@cf/cloudflare/clef-flash', { model: 'clef-flash', state, questions })).answers ?? {}).map(([id, a]) => [id, a.noul]);
+
 export async function judge({ text, history, out }) {
-  const { answers } = await run('@cf/cloudflare/clef-flash', {
-    model: 'clef-flash',
-    state: { before: history.slice(-2).map((t) => `${t.role === 'user' ? 'child' : 'pet'}: ${t.content}`), child: text, pet: out.text, note: out.learned },
-    questions: QUESTIONS,
-  });
-  return Object.fromEntries(Object.entries(answers ?? {}).map(([id, a]) => [id, a.noul]));
+  const before = history.slice(-2).map((t) => `${t.role === 'user' ? 'child' : 'pet'}: ${t.content}`);
+  const [child, reply] = await Promise.all([clef({ before, child: text }, CHILD), clef({ before, child: text, pet: out.text, note: out.learned }, REPLY)]);
+  return Object.fromEntries([...child, ...reply]);
 }
 
 /** Через guard проходит каждый текст нейросети, который услышит ребёнок. Проверка не удалась — ошибка, а не непроверенный ответ. */

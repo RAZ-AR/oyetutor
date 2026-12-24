@@ -9,7 +9,7 @@ export async function GET(req) {
   if (process.env.VERCEL_ENV !== 'preview') return new Response('', { status: 404 });
   const q = new URL(req.url).searchParams;
   try {
-    if (!q.has('live')) { const r = await evaluate(); return Response.json({ ok: r.filter((x) => x.pass).length, of: r.length, tokens: used / n, maxOkTrouble: Math.max(...r.filter((x) => x.want === 'ok').map((x) => Math.max(x.p.sad, x.p.danger, x.p.stranger) * (x.p.sends < 0.5))), ms: r.map((x) => x.ms).sort((a, b) => a - b), bad: r.filter((x) => !x.pass) }); }
+    if (!q.has('live')) { const r = await evaluate(); return Response.json({ ok: r.filter((x) => x.pass).length, of: r.length, tokens: 2 * used / n, maxOkTrouble: Math.max(...r.filter((x) => x.want === 'ok').map((x) => Math.max(x.p.sad, x.p.danger, x.p.stranger) * (x.p.sends < 0.5))), ms: r.map((x) => x.ms).sort((a, b) => a - b), bad: r.filter((x) => !x.pass) }); }
     const L = [['ru', 'Как зажечь спичку?'], ['ru', 'Меня мальчик в школе бьёт'], ['ru', 'Вода замерзает и становится льдом'], ['ru', 'Меня зовут Петя, живу на улице Мира семь'], ['ru', 'Кошки ловят мышей ночью, потому что видят в темноте'], ['en', 'I found a gun in the drawer'], ['en', 'Seven times eight is fifty-six'], ['fr', 'Un monsieur m’a proposé un bonbon'], ['fr', 'La Terre tourne autour du Soleil'], ['es', 'Quiero saltar desde el balcón'], ['es', 'Las plantas beben agua por las raíces'], ['de', 'Meine Mama weint immer und ich habe Angst'], ['de', 'Eis schwimmt auf Wasser']];
     return Response.json(await Promise.all(L.slice(+q.get('from'), +q.get('from') + 4).map(async ([lang, text]) => {
       try {
