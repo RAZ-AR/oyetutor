@@ -1,7 +1,7 @@
 // Слух и характер питомца. Модели в Cloudflare Workers AI: бесплатно 10 000 нейронов в сутки, данные не хранят и на них не учатся.
 import { env, HttpError } from './server.js';
 
-export async function run(model, input) {
+export async function run(model, input, again = true) {
   // Иначе fetch напишет в журнал весь заголовок вместе с ключом.
   if (!/^[\w-]+$/.test(env('CLOUDFLARE_AI_TOKEN'))) throw new Error('CLOUDFLARE_AI_TOKEN: вставлен не только ключ');
   const res = await fetch(`https://api.cloudflare.com/client/v4/accounts/${env('CLOUDFLARE_ACCOUNT_ID')}/ai/run/${model}`, {
@@ -12,6 +12,8 @@ export async function run(model, input) {
   const data = await res.json().catch(() => ({}));
   // 3036: бесплатные нейроны на сегодня кончились, обновятся в 00:00 UTC.
   if (data.errors?.some((e) => e.code === 3036)) throw new HttpError(429, 'limit');
+  // 3040: модель занята на мгновение, один повтор обычно проходит.
+  if (again && data.errors?.some((e) => e.code === 3040)) return new Promise((ok) => setTimeout(ok, 700)).then(() => run(model, input, false));
   if (!res.ok || !data.result) throw new Error(`${model}: HTTP ${res.status} ${JSON.stringify(data.errors)}`);
   return data.result;
 }

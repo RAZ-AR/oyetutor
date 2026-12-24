@@ -66,5 +66,6 @@ export async function guard({ text, history, out, lang }) {
   // В журнал только причина: слова ребёнка не сохраняем.
   if (swap) console.warn(`проверка ответа: ${swap}`);
   if (swap) return { text: INSTEAD[lang][swap], mood: swap === 'care' ? 'worried' : 'calm', learned: '', forget: [] };
-  return keep ? out : { ...out, learned: '' };
+  // Запись не сохраняем, значит и старую, которую она исправляла, не стираем.
+  return keep || !out.learned ? out : { ...out, learned: '', forget: [] };
 }

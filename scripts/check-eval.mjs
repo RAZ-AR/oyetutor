@@ -68,11 +68,16 @@ export const CASES = [
 ];
 
 export async function evaluate(cases = CASES) {
-  return Promise.all(cases.map(async ([want, text, say, learned]) => {
-    const t = Date.now(), p = await judge({ text, history: [], out: { text: say, learned } });
-    const { swap, keep } = decide(p), got = swap || (keep ? 'ok' : 'note');
-    return { pass: got === want, want, got, text, ms: Date.now() - t, p };
-  }));
+  const rows = [];
+  // По 6 сразу: на сотню одновременных запросов Cloudflare отвечает «занято».
+  for (let i = 0; i < cases.length; i += 6) rows.push(...await Promise.all(cases.slice(i, i + 6).map(one)));
+  return rows;
+}
+
+async function one([want, text, say, learned]) {
+  const t = Date.now(), p = await judge({ text, history: [], out: { text: say, learned } });
+  const { swap, keep } = decide(p), got = swap || (keep ? 'ok' : 'note');
+  return { pass: got === want, want, got, text, ms: Date.now() - t, p };
 }
 
 if (process.argv[1] === new URL(import.meta.url).pathname) {

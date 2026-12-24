@@ -137,6 +137,8 @@ test('плохой ответ ребёнок не слышит, а без про
   t.mock.method(console, 'warn', () => {});
   const ask = () => guard({ text: 'Спички', history: [], out, lang: 'ru' });
   assert.deepEqual(await ask(), { text: INSTEAD.ru.stop, mood: 'calm', learned: '', forget: [] });
+  answers = Object.fromEntries(Object.entries({ ...FINE, note: 0.9 }).map(([id, noul]) => [id, { noul }]));
+  assert.deepEqual(await ask(), { ...out, learned: '', forget: [] });
   answers = {};
   await assert.rejects(ask(), /проверка ответа/);
 });
