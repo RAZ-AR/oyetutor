@@ -8,8 +8,10 @@ import { hear, parseReply, prompt } from '../api/_lib/pet.js';
 import { verifyInitData } from '../api/_lib/telegram.js';
 import { cleanHistory, hasContacts } from '../api/talk.js';
 import { wavBase64 } from '../public/audio.js';
+import { grade, keepAsking, newNotes } from '../api/_lib/lesson.js';
 import { INTRO } from '../public/intro.js';
 import { LANGS, pickLang } from '../public/lang.js';
+import { LESSONS, stageOf } from '../public/lessons.js';
 import { CATALOG, petId } from '../public/pets.js';
 
 test('Снежный ворчун заменяет прежнего питомца, но не цвет Мята', () => {
@@ -141,4 +143,66 @@ test('плохой ответ ребёнок не слышит, а без про
   assert.deepEqual(await ask(), { ...out, learned: '', forget: [] });
   answers = {};
   await assert.rejects(ask(), /проверка ответа/);
+});
+
+test('уроки: на каждом языке история, вопросы, записи и место ответа', () => {
+  for (const [id, { where, ...langs }] of Object.entries(LESSONS)) {
+    assert.deepEqual(Object.keys(langs).sort(), Object.keys(LANGS).sort());
+    for (const [lang, { title, story, questions, dunno }] of Object.entries(langs)) {
+      assert.ok(title && dunno && questions.length === where.length && where.every((i) => story[i]), `${id}/${lang}`);
+      for (const file of ['story', ...questions.map((_, i) => `q${i + 1}`)]) assert.ok(existsSync(new URL(`../public/lesson/${id}/${lang}/${file}.mp3`, import.meta.url)), `${id}/${lang}/${file}`);
+    }
+  }
+});
+
+test('на уроке питомец видит вопросы и записи, но не историю', () => {
+  for (const lang of Object.keys(LANGS)) for (const [id, lesson] of Object.entries(LESSONS)) {
+    const { title, story, questions } = lesson[lang];
+    const p = prompt({ name: 'Пуф', age: '7-9', facts: [], lang, lesson: { id, title, questions, notes: { 2: { text: 'ЗАПИСЬ' } } } });
+    assert.match(p, /2\. .*ЗАПИСЬ/);
+    assert.doesNotMatch(p, /undefined/);
+    for (const q of questions) assert.ok(p.includes(q), q);
+    for (const s of story) assert.ok(!p.includes(s), s);
+  }
+});
+
+test('записи урока: только вопросы из урока, вторая проверка видит их в learned', () => {
+  const notes = { q1: '', q2: ' Чтобы вернуть облако ', q3: null, q9: 'x' };
+  const r = parseReply(JSON.stringify({ text: 'Ага!', mood: 'gotit', notes }), 4);
+  assert.deepEqual(r, { text: 'Ага!', mood: 'gotit', learned: 'Чтобы вернуть облако', forget: [], notes: [{ question: 2, text: 'Чтобы вернуть облако' }] });
+  assert.deepEqual(parseReply('{"text":"А?"}', 4).notes, []);
+});
+
+test('записи урока: повторы модели не считаются новыми, питомец не бросает урок раньше времени', () => {
+  const lesson = { questions: ['Что?', 'Зачем?', 'Почему?'], notes: { 1: { text: 'Облако упало', ok: true }, 2: { text: 'Чтобы вернуть' } } };
+  const added = newNotes(lesson, [{ question: 1, text: 'Другое' }, { question: 2, text: 'чтобы вернуть.' }, { question: 3, text: 'Лапы тёплые' }]);
+  assert.deepEqual(added, [{ question: 3, text: 'Лапы тёплые' }]);
+  assert.equal(keepAsking(lesson, added, 'Ура!'), 'Ура!');
+  const two = [{ question: 2, text: 'Поиграть' }];
+  assert.equal(keepAsking(lesson, two, 'Ура!'), 'Ура! Почему?');
+  assert.equal(keepAsking(lesson, two, 'А потом?'), 'А потом?');
+  assert.equal(keepAsking(lesson, [], 'Скорее расскажи маме.'), 'Скорее расскажи маме.');
+});
+
+test('этапы урока: экзамен на следующий день, пересдача сразу после объяснения', () => {
+  const day = (d, h) => new Date(2026, 11, d, h), all = { 1: {}, 2: {} }, row = { notes: all, started_at: day(24, 9), tried_at: null, passed_at: null };
+  assert.equal(stageOf(undefined, 2), 'learn');
+  assert.equal(stageOf({ ...row, notes: { 1: {} } }, 2, day(24, 20)), 'learn');
+  assert.equal(stageOf(row, 2, day(24, 23)), 'wait');
+  assert.equal(stageOf(row, 2, day(25, 7)), 'exam');
+  assert.equal(stageOf({ ...row, notes: { 1: {} } }, 2, day(25, 7)), 'exam');
+  assert.equal(stageOf({ ...row, notes: { 1: {} }, tried_at: day(25, 8) }, 2, day(26, 8)), 'learn');
+  assert.equal(stageOf({ ...row, tried_at: day(24, 10) }, 2, day(24, 11)), 'exam');
+  assert.equal(stageOf({ ...row, passed_at: day(25, 8) }, 2, day(26, 8)), 'done');
+});
+
+test('экзамен: засчитан только заданный вопрос, без ответа проверки оценки нет', async (t) => {
+  Object.assign(process.env, { CLOUDFLARE_AI_TOKEN: 'k', CLOUDFLARE_ACCOUNT_ID: 'a' });
+  let content = '{"q1":{"right":true},"q2":{"right":false},"q3":{"right":true}}';
+  t.mock.method(globalThis, 'fetch', async () => Response.json({ result: { choices: [{ message: { content } }] } }));
+  const notes = { 1: { text: 'Облако упало' }, 2: { text: 'Поиграть' } };
+  assert.deepEqual(await grade(LESSONS.hedgehog.ru, notes), [1]);
+  assert.deepEqual(await grade(LESSONS.hedgehog.ru, {}), []);
+  content = '{"q1":{"right":true}}';
+  await assert.rejects(grade(LESSONS.hedgehog.ru, notes), /проверка экзамена/);
 });

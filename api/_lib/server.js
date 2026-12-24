@@ -54,5 +54,8 @@ export async function currentUser(req) {
 
 export const factsOf = (user) => sql`select id::int, text from facts where user_id = ${user.id} order by id desc limit 500`;
 
+export const lessonsOf = async (user) =>
+  Object.fromEntries((await sql`select lesson, notes, started_at, tried_at, passed_at from lessons where user_id = ${user.id}`).map(({ lesson, ...row }) => [lesson, row]));
+
 export const profile = async (u) =>
-  ({ consent: !!u.consent_at, age: u.age, mic: u.mic, pet: petId(u.pet), name: u.pet_name, look: u.look, facts: await factsOf(u) });
+  ({ consent: !!u.consent_at, age: u.age, mic: u.mic, pet: petId(u.pet), name: u.pet_name, look: u.look, facts: await factsOf(u), lessons: await lessonsOf(u) });

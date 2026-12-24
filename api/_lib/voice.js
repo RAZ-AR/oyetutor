@@ -7,7 +7,8 @@ import { creature } from './creature.js';
 
 const D = new URL('../../voice/', import.meta.url).pathname, RATE = 24000;
 // sid — диктор в модели, pitch — во сколько раз выше человека, tempo — скорость речи.
-const VOICES = { puff: { sid: 2, pitch: 1.25, tempo: 0.92 }, ears: { sid: 4, pitch: 1.45, tempo: 1.06 }, frost: { sid: 8, pitch: 1.3, tempo: 0.95 } };
+const VOICES = { puff: { sid: 2, pitch: 1.25, tempo: 0.92 }, ears: { sid: 4, pitch: 1.45, tempo: 1.06 }, frost: { sid: 8, pitch: 1.3, tempo: 0.95 },
+  narrator: { sid: 0, pitch: 1, tempo: 0.95 } }; // читает историю и вопросы экзамена, только в записях
 let tts;
 
 /** Без тишины по краям и с одной громкостью у всех. */

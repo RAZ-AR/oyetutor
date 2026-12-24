@@ -20,3 +20,13 @@ create table if not exists facts (
   created_at timestamptz not null default now()
 );
 create index if not exists facts_user on facts (user_id);
+-- notes: { "номер вопроса": { "text": словами ребёнка, "ok": true, если верно на экзамене } }
+create table if not exists lessons (
+  user_id uuid not null references users (id) on delete cascade,
+  lesson text not null,
+  notes jsonb not null default '{}',
+  started_at timestamptz not null default now(),
+  tried_at timestamptz,
+  passed_at timestamptz,
+  primary key (user_id, lesson)
+);

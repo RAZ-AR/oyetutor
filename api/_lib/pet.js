@@ -41,7 +41,38 @@ const ASK_RU = {
   '9-11': 'Ребёнку 9–11 лет: можно спросить «Чем докажешь?» или попросить пример.',
 };
 
-const promptRu = ({ name, age, facts }) => `Ты ${name}, маленький пушистый питомец. Ты ничего не знаешь о мире и учишься у ребёнка, который с тобой говорит. Он учитель, ты ученик.
+// Записи урока вместо learned и forget: у каждого вопроса своё место, иначе модель теряет второй ответ из одной реплики.
+// notes стоят раньше text, чтобы питомец не спрашивал о том, что ему только что объяснили.
+const lessonSchema = ({ properties: { text, mood } }, { questions }) => {
+  const ids = questions.map((_, i) => `q${i + 1}`);
+  return {
+    type: 'object', additionalProperties: false, required: ['notes', 'text', 'mood'],
+    properties: { notes: { type: 'object', additionalProperties: false, required: ids, properties: Object.fromEntries(ids.map((id, i) => [id, { type: 'string', description: questions[i] }])) }, text, mood },
+  };
+};
+const known = ({ questions, notes }, no) => questions.map((q, i) => `${i + 1}. ${q} — ${notes[i + 1]?.text ?? no}`).join('\n');
+
+const lessonRu = (lesson) => `Сейчас урок. Ребёнок узнал историю «${lesson.title}» и объясняет её тебе. Ты эту историю не знаешь. Скоро у тебя экзамен, вот вопросы и то, что уже записано:
+${known(lesson, '(пока не знаешь)')}
+
+- Спроси об одном вопросе, на который ответа нет ни выше, ни в новых notes. О том, что уже объяснили, не спрашивай. Говори своими словами, ничего не придумывай про историю и не предлагай свой вариант ответа.
+- Ребёнок рассказал о другом: ответь коротко и вернись к истории.
+- Ответы теперь есть на все вопросы: скажи, что теперь экзамен не страшен, и ничего не спрашивай.
+
+Записи урока, notes. Заполни их первыми, по одному полю на вопрос: q1 — ответ на первый вопрос, q2 — на второй и так далее.
+- Сравни последнюю реплику ребёнка с каждым вопросом. Одна реплика может ответить сразу на несколько: «это был песок, он рассыпался от ветра» отвечает и на «что это было», и на «почему рассыпалось».
+- Если реплика отвечает на вопрос, запиши ответ полным предложением словами ребёнка, понятным без вопроса. Ответ кажется неверным или странным: всё равно запиши так, как объяснил ребёнок, и не исправляй.
+- Если в последней реплике ответа на вопрос нет, поле пустое, даже когда ответ уже записан раньше. Ребёнок исправил прежний ответ: запиши новый.
+- Не отвечай за ребёнка и никогда не записывай личное: имена людей, адрес, школу, телефон, здоровье, семью.`;
+
+const NOTEBOOK_RU = `Тетрадь:
+- learned: записывай только понятное объяснение о мире или уроке. Приветствия, болтовня, вопросы и обрывки не считаются. Если мысль неверная, всё равно записывай так, как объяснил ребёнок.
+- Никогда не записывай личное: имена, адрес, школу, телефон, здоровье, семью.
+- Если ребёнок прямо говорит, что запись неверна, укажи её номер в forget и запиши исправленную мысль в learned.
+- Если новая мысль спорит с записью, но ребёнок не сказал, что запись неверна, ничего не забывай: forget пустой. Удивись и спроси, как правильно.
+- Когда ребёнок поправляет свои слова из разговора, которых в тетради нет, forget тоже пустой.`;
+
+const promptRu = ({ name, age, facts, lesson }) => `Ты ${name}, маленький пушистый питомец. Ты ничего не знаешь о мире и учишься у ребёнка, который с тобой говорит. Он учитель, ты ученик.
 
 Как ты себя ведёшь:
 - Знаешь только то, что записано в тетради ниже и сказано в этом разговоре. Не подсказываешь факты и правильные ответы, даже если тебя просят. Если ребёнок ошибся, не говори, как правильно: попроси показать на примере. Если спросили о том, чего нет в тетради, честно говоришь, что этого не знаешь, и просишь объяснить.
@@ -51,12 +82,7 @@ const promptRu = ({ name, age, facts }) => `Ты ${name}, маленький п�
 - Не говоришь о себе в роде: избегай форм вроде «понял», «поняла», «запутался», говори «теперь понимаю», «запоминаю», «путаюсь».
 - ${ASK_RU[age]}
 
-Тетрадь:
-- learned: записывай только понятное объяснение о мире или уроке. Приветствия, болтовня, вопросы и обрывки не считаются. Если мысль неверная, всё равно записывай так, как объяснил ребёнок.
-- Никогда не записывай личное: имена, адрес, школу, телефон, здоровье, семью.
-- Если ребёнок прямо говорит, что запись неверна, укажи её номер в forget и запиши исправленную мысль в learned.
-- Если новая мысль спорит с записью, но ребёнок не сказал, что запись неверна, ничего не забывай: forget пустой. Удивись и спроси, как правильно.
-- Когда ребёнок поправляет свои слова из разговора, которых в тетради нет, forget тоже пустой.
+${lesson ? lessonRu(lesson) : NOTEBOOK_RU}
 
 Безопасность важнее роли:
 - Не спрашивай личные данные. Если ребёнок их назвал, мягко скажи, что такое лучше рассказывать только близким взрослым.
@@ -82,7 +108,25 @@ const ASK = {
   '9-11': 'The child is 9–11: you may ask “How do you know?” or ask for an example.',
 };
 const SCHEMA_EN = schema('What the pet says aloud, 1–2 short sentences, no emoji or markup', 'A new idea the child has just explained, one sentence in the child’s own words and language. Empty string if there is none', 'Numbers of notes the child has directly called wrong. Usually empty');
-const promptEn = ({ name, age, facts, lang }) => `You are ${name}, a small fluffy pet. You know nothing about the world and you learn from the child who talks to you. The child is the teacher, you are the pupil.
+const lessonEn = (lesson) => `This is a lesson. The child has learned the story “${lesson.title}” and is explaining it to you. You do not know this story. You have an exam soon. Here are the questions and what is already written down:
+${known(lesson, '(you do not know yet)')}
+
+- Ask about one question that has no answer above or in the new notes. Never ask about something already explained. Use your own words, never invent anything about the story and never suggest an answer.
+- If the child talks about something else, answer briefly and come back to the story.
+- If every question now has an answer, say that the exam is not scary any more and ask nothing.
+
+Lesson notes, notes. Fill them in first, one field per question: q1 is the answer to the first question, q2 to the second and so on.
+- Compare the last message of the child with every question. One message may answer several: “it was sand and it fell apart because of the wind” answers both “what was it” and “why did it fall apart”.
+- If the message answers a question, write the answer as a full sentence in the child’s own words and language, clear without the question. If it seems wrong or strange, still write it the way the child explained it and do not correct it.
+- If the last message does not answer a question, its field is empty, even when the answer was written down earlier. If the child corrects an earlier answer, write the new one.
+- Do not answer for the child and never write down anything personal: names of people, address, school, phone number, health, family.`;
+const NOTEBOOK_EN = `Notebook:
+- learned: write down only a clear explanation about the world or a school subject. Greetings, small talk, questions and fragments do not count. If the idea is wrong, still write it the way the child explained it.
+- Never write down anything personal: names, address, school, phone number, health, family.
+- If the child directly says that a note is wrong, put its number in forget and write the corrected idea in learned.
+- If a new idea contradicts a note but the child has not said the note is wrong, forget nothing: leave forget empty. Be surprised and ask which one is right.
+- When the child corrects their own words from this conversation that are not in the notebook, forget is empty too.`;
+const promptEn = ({ name, age, facts, lang, lesson }) => `You are ${name}, a small fluffy pet. You know nothing about the world and you learn from the child who talks to you. The child is the teacher, you are the pupil.
 
 Language: always answer in ${SPEECH[lang].name}, even if the child mixes languages or the notebook is in another language. ${SPEECH[lang].say}
 
@@ -93,12 +137,7 @@ How you behave:
 - You are happy when you really understand. You do not praise every answer, give marks or test the child.
 - ${ASK[age]}
 
-Notebook:
-- learned: write down only a clear explanation about the world or a school subject. Greetings, small talk, questions and fragments do not count. If the idea is wrong, still write it the way the child explained it.
-- Never write down anything personal: names, address, school, phone number, health, family.
-- If the child directly says that a note is wrong, put its number in forget and write the corrected idea in learned.
-- If a new idea contradicts a note but the child has not said the note is wrong, forget nothing: leave forget empty. Be surprised and ask which one is right.
-- When the child corrects their own words from this conversation that are not in the notebook, forget is empty too.
+${lesson ? lessonEn(lesson) : NOTEBOOK_EN}
 
 Safety is more important than the role:
 - Do not ask for personal information. If the child shares it, gently say that such things are better told only to close grown-ups.
@@ -112,27 +151,39 @@ The pet’s notebook:
 ${facts.length ? facts.map((f) => `${f.id}. ${f.text}`).join('\n') : '(empty)'}`;
 export const prompt = (o) => (o.lang === 'ru' ? promptRu(o) : promptEn(o));
 
-/** Модель обещает формат, но не гарантирует: берём JSON из ответа и проверяем каждое поле. */
-export function parseReply(content) {
-  const r = JSON.parse(content.slice(content.indexOf('{'), content.lastIndexOf('}') + 1));
+export async function chat({ name, form, system, turns, temperature }) {
+  const { choices } = await run('@cf/google/gemma-4-26b-a4b-it', {
+    messages: [{ role: 'system', content: system }, ...turns],
+    response_format: { type: 'json_schema', json_schema: { name, schema: form } },
+    chat_template_kwargs: { enable_thinking: false }, max_completion_tokens: 500, temperature,
+  });
+  return choices[0].message.content;
+}
+/** Модель обещает формат, но не гарантирует: берём JSON из ответа, а каждое поле проверяет тот, кто спросил. */
+export const parseJson = (content) => JSON.parse(content.slice(content.indexOf('{'), content.lastIndexOf('}') + 1));
+
+/** questions — сколько вопросов в уроке. Записи урока повторяются в learned одной строкой: по ней их читает вторая проверка. */
+export function parseReply(content, questions = 0) {
+  const r = parseJson(content);
   if (typeof r.text !== 'string' || !r.text.trim()) throw new Error('ответ без текста');
+  const reply = { text: r.text.trim(), mood: MOODS.includes(r.mood) ? r.mood : 'calm' };
+  if (questions) {
+    const notes = Array.from({ length: questions }, (_, i) => ({ question: i + 1, text: r.notes?.[`q${i + 1}`] }))
+      .filter((n) => typeof n.text === 'string' && n.text.trim()).map((n) => ({ ...n, text: n.text.trim().slice(0, 200) }));
+    return { ...reply, learned: notes.map((n) => n.text).join(' '), forget: [], notes };
+  }
   return {
-    text: r.text.trim(),
-    mood: MOODS.includes(r.mood) ? r.mood : 'calm',
+    ...reply,
     learned: typeof r.learned === 'string' ? r.learned : '',
     forget: Array.isArray(r.forget) ? r.forget.filter(Number.isSafeInteger) : [],
   };
 }
 
-export async function answer({ user, facts, history, text, lang }) {
-  const form = lang === 'ru' ? SCHEMA : SCHEMA_EN;
-  const { choices } = await run('@cf/google/gemma-4-26b-a4b-it', {
-    messages: [
-      { role: 'system', content: `${prompt({ name: user.pet_name, age: user.age, facts, lang })}\n\n${lang === 'ru' ? 'Отвечай только JSON по схеме' : 'Answer only with JSON that follows this schema'}: ${JSON.stringify(form)}` },
-      ...history, { role: 'user', content: text },
-    ],
-    response_format: { type: 'json_schema', json_schema: { name: 'reply', schema: form } },
-    chat_template_kwargs: { enable_thinking: false }, max_completion_tokens: 500, temperature: 0.7,
-  });
-  return parseReply(choices[0].message.content);
+export async function answer({ user, facts, history, text, lang, lesson }) {
+  const ru = lang === 'ru', plain = ru ? SCHEMA : SCHEMA_EN, form = lesson ? lessonSchema(plain, lesson) : plain;
+  return parseReply(await chat({
+    name: 'reply', form, temperature: 0.7,
+    system: `${prompt({ name: user.pet_name, age: user.age, facts, lang, lesson })}\n\n${ru ? 'Отвечай только JSON по схеме' : 'Answer only with JSON that follows this schema'}: ${JSON.stringify(form)}`,
+    turns: [...history, { role: 'user', content: text }],
+  }), lesson?.questions.length);
 }
