@@ -51,8 +51,18 @@ svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:1.7;stroke
 .answers.things{grid-template-columns:repeat(3,1fr)}
 .answers.things button{min-height:132px;padding:12px 6px;border-radius:36px;display:grid;justify-items:center;align-content:center;gap:10px;background:#ffffffa6;box-shadow:var(--edge);font-size:16px;line-height:1.15}
 .answers.things svg{width:64px;height:64px;stroke:none}
+.exam :is(.row,#type,#heard,header .round){display:none}
+#home.exam header{justify-content:center;min-height:calc(var(--top) + 56px)}
+#question{text-align:center;font-size:20px;text-wrap:balance}
+#question b{display:block;font-weight:500;font-size:16px}
+#story{background:radial-gradient(circle at 8% 2%,var(--sky) 0 10%,transparent 48%),radial-gradient(circle at 96% 60%,var(--pink),transparent 30%),radial-gradient(circle at 6% 88%,var(--green),transparent 28%)}
+#story h1{outline:0}
+#story-text{display:grid;gap:16px;font-size:22px;line-height:1.4}
+#story-text mark{display:block;margin:0 -14px;padding:10px 14px;border-radius:26px;color:inherit;background:#ffffffa6}
+#listen{background:var(--glass)}
 #topics{display:flex;flex-wrap:wrap;justify-content:center;gap:10px}
 #topics button{min-height:48px;padding:0 20px;border-radius:24px;background:#ffffffd9;box-shadow:var(--edge)}
+#topics .now{flex-basis:100%;min-height:60px;border-radius:30px;font-weight:500;font-size:20px}
 fieldset{border:0;padding:0}
 legend{padding:0 0 12px}
 .ages{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
@@ -112,6 +122,7 @@ dialog li:nth-child(even){justify-self:end}
 dialog li:nth-child(4n+2){--c:var(--orange)}
 dialog li:nth-child(4n+3){--c:var(--pink)}
 dialog li:nth-child(4n+4){--c:var(--blue)}
+dialog li.gap:nth-child(n){--c:#fff;color:var(--soft)}
 dialog details p{font-size:16px;color:var(--soft)}
 .plain{min-height:48px;padding:0 18px;margin:12px 8px 0 0;border-radius:24px}
 .danger{background:#8f1d2c;color:#fff;box-shadow:none}

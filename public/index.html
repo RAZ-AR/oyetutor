@@ -72,6 +72,13 @@
   </form>
 </main>
 
+<main id="story" class="sheet" hidden>
+  <h1 tabindex="-1"></h1>
+  <button class="main" id="listen"></button>
+  <div id="story-text"></div>
+  <div class="bottom"><button class="main" id="story-done"></button></div>
+</main>
+
 <main id="home" hidden>
   <header>
     <button class="round" id="open-closet" data-label="dress"><svg viewBox="0 0 24 24"><path d="M10 9 4 5.5v8L10 11M14 9l6-3.500v8L14 11M10.500 12.500 7 20M13.500 12.500 17 20"/><rect x="10" y="7.500" width="4" height="5" rx="1.500"/></svg></button>
@@ -79,6 +86,7 @@
     <button class="round" id="open-notebook" data-label="notebookOpen"><svg viewBox="0 0 24 24"><path d="M4 5c3-1 6-1 8 1 2-2 5-2 8-1v14c-3-1-6-1-8 1-2-2-5-2-8-1zM12 6v14"/></svg></button>
   </header>
   <div class="talk" aria-live="polite">
+    <p id="question" hidden></p>
     <p class="bubble" id="bubble"></p>
     <p class="learned" id="learned" hidden></p>
   </div>

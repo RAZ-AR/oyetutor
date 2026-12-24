@@ -1,7 +1,9 @@
 // POST { audio: base64 WAV } или { text } + history, lang → { heard, text, mood, learned, facts, voice }
+// + lesson: урок, тогда записи идут в урок, а не в тетрадь, и в ответе есть lessons. { exam: урок, lang } → экзамен, см. _lib/lesson.js
 // Голос и переписку не сохраняем: историю последних реплик держит сам телефон.
-import { body, currentUser, factsOf, handle, HttpError, sign, sql } from './_lib/server.js';
+import { body, currentUser, factsOf, handle, HttpError, lessonsOf, sign, sql } from './_lib/server.js';
 import { guard } from './_lib/check.js';
+import { exam, keepAsking, newNotes, openLesson, saveNotes } from './_lib/lesson.js';
 import { answer, hear } from './_lib/pet.js';
 import { pickLang } from '../public/lang.js';
 
@@ -43,13 +45,17 @@ export const POST = handle(async (req) => {
 
 async function talk(user, b) {
   const lang = pickLang([b.lang ?? 'ru']); // приложение, открытое до обновления, язык не присылает
+  if (b.exam) return exam(user, String(b.exam), lang);
   const text = (b.audio ? await hear(Buffer.from(String(b.audio), 'base64'), lang) : String(b.text ?? '').trim()).slice(0, 2000);
   if (!text) return { heard: '' };
 
-  const facts = await factsOf(user);
+  const facts = await factsOf(user), lesson = await openLesson(user, b.lesson, lang);
   const history = cleanHistory(b.history);
-  const out = await guard({ text, history, lang, out: await answer({ user, facts: facts.slice(0, 80), history, text, lang }) });
-  let learned = out.learned.trim().slice(0, 300);
+  const out = await guard({ text, history, lang, out: await answer({ user, facts: facts.slice(0, 80), history, text, lang, lesson }) });
+  // Проверка стирает learned, когда запись хранить нельзя: тогда не храним и записи урока.
+  const notes = lesson && out.learned ? newNotes(lesson, out.notes).filter((n) => !hasContacts(n.text)) : [];
+  await saveNotes(user, lesson?.id, notes);
+  let learned = lesson ? '' : out.learned.trim().slice(0, 300);
   if (hasContacts(learned)) learned = '';
   // Одним запросом: исправленная мысль не пропадёт без замены из-за сбоя, а повтор не откроет награду.
   const [saved] = learned || out.forget.length ? await sql`
@@ -59,11 +65,11 @@ async function talk(user, b) {
       select 1 from facts where user_id = ${user.id} and lower(text) = lower(${learned}::text) and id <> all(${out.forget}::bigint[]))
     returning id` : [];
 
-  const say = out.text.slice(0, 400), ticket = crypto.randomUUID();
+  const say = (lesson ? keepAsking(lesson, notes, out.text) : out.text).slice(0, 400), ticket = crypto.randomUUID();
   await sql`update users set voice = ${ticket} where id = ${user.id}`;
   return {
     heard: text, text: say, mood: out.mood, learned: saved ? learned : '',
-    facts: saved || out.forget.length ? await factsOf(user) : facts,
+    facts: saved || out.forget.length ? await factsOf(user) : facts, ...(lesson && { lessons: await lessonsOf(user) }),
     voice: await sign({ say, ticket, lang }, 'voice', '5m'),
   };
 }
