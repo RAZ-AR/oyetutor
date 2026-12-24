@@ -7,7 +7,7 @@
     "api/voice.js": { "maxDuration": 60, "includeFiles": "{voice,node_modules/sherpa-onnx-linux-x64}/**" },
     "api/*.js": { "maxDuration": 60 }
   },
-  "crons": [{ "path": "/api/remind", "schedule": "0 15 * * *" }],
+  "schedules": { "remind": { "schedule": "0 * * * *", "path": "/api/remind", "requestMethod": "GET" } },
   "rewrites": [{ "source": "/auth/callback", "destination": "/index.html" }],
   "headers": [
     { "source": "/pet/(.*).gz", "headers": [{ "key": "Cache-Control", "value": "public, max-age=86400, stale-while-revalidate=604800" }] },

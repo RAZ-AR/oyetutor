@@ -4,6 +4,11 @@ import { checkLook, PETS } from './_lib/look.js';
 import { pickLang } from '../public/lang.js';
 import { petId } from '../public/pets.js';
 
+/** Пояс проверяет та же Node, которая потом считает по нему время: незнакомый уронил бы рассылку всем. */
+export const zone = (tz) => {
+  try { new Intl.DateTimeFormat('en', { timeZone: String(tz) }); return String(tz); } catch { return 'UTC'; }
+};
+
 const bad = () => new HttpError(400, 'broken');
 
 export const GET = handle(async (req) => Response.json(await profile(await currentUser(req))));
@@ -13,7 +18,7 @@ export const PATCH = handle(async (req) => {
   const b = await body(req);
   if (b.consent) {
     if (!['5-7', '7-9', '9-11'].includes(b.age)) throw bad();
-    await sql`update users set age = ${b.age}, mic = ${b.mic === true}, remind = ${b.remind === true}, lang = ${pickLang([b.lang])}, consent_at = now() where id = ${user.id}`;
+    await sql`update users set age = ${b.age}, mic = ${b.mic === true}, remind = ${b.remind === true}, lang = ${pickLang([b.lang])}, tz = ${zone(b.tz)}, consent_at = now() where id = ${user.id}`;
   }
   if (b.pet) {
     const name = String(b.name ?? '').trim().slice(0, 20);
