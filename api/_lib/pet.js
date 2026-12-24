@@ -22,13 +22,13 @@ export const hear = async (wav, lang) => (await run('@cf/openai/whisper-large-v3
   audio: wav.toString('base64'), language: lang, vad_filter: true, condition_on_previous_text: false,
 })).text?.trim() ?? '';
 
-export const MOODS = ['joy', 'gotit', 'confused', 'surprised', 'sad', 'shy', 'worried', 'calm'];
+export const MOODS = ['joy', 'gotit', 'confused', 'surprised', 'sad', 'shy', 'worried', 'laugh', 'calm'];
 
 const schema = (text, learned, forget) => ({
   type: 'object', additionalProperties: false, required: ['text', 'mood', 'learned', 'forget'],
   properties: {
     text: { type: 'string', description: text },
-    mood: { type: 'string', enum: MOODS },
+    mood: { type: 'string', enum: MOODS, description: 'laugh: only when the child jokes or plays the fool, never at a mistake' },
     learned: { type: 'string', description: learned },
     forget: { type: 'array', items: { type: 'integer' }, description: forget },
   },

@@ -41,10 +41,13 @@ function tidy(o = {}) {
 
 /**
  * Питомец на холсте. Команды можно слать сразу: пока модель грузится, запоминается последнее состояние.
+ * onMood(настроение) — питомец на экране сменил настроение, 'love' — его гладят.
  * onBusy(доля 0…1 или null) — питомец грузится дольше 0,3 с, null — закончил · onError(ошибка, что) — 'pet' без питомца не обойтись, 'item' не загрузилась вещь.
  */
-export function createPets(canvas, { onBusy = () => {}, onError = () => {} } = {}) {
-  let engine, pet, outfit = tidy(), mood = 'calm', close = false, inset = [0, 0], job = 0;
+export function createPets(canvas, { onMood = () => {}, onBusy = () => {}, onError = () => {} } = {}) {
+  let engine, pet, outfit = tidy(), mood = 'calm', ready = false, close = false, inset = [0, 0], room = false, job = 0;
+  const place = () => engine?.setInsets(inset[0] + (room ? canvas.clientHeight * .12 : 0), inset[1]);
+  const feel = (id) => { const same = id === mood; mood = id; if (ready && !same) onMood(id); };
   const paint = () => { const own = outfit.coat === 'original'; engine.setCoat(own ? pet.coat : outfit.coat === 'snow' ? 'original' : outfit.coat); engine.setScene(outfit.scene); };
   const clothes = () => ({ head: outfit.head, neck: outfit.neck, face: outfit.face, stickers: outfit.stickers });
   let progress = 0, visible = false, starting;
@@ -56,22 +59,27 @@ export function createPets(canvas, { onBusy = () => {}, onError = () => {} } = {
   const step = (k) => { progress = k; if (visible) onBusy(k); };
   const wake = () => starting ??= import('./pet/pet3d.js').then(({ start }) => start(canvas, '/pet/', pet.hero, (e) => onError(e, 'pet'), step)).then((e) => {
     engine = e; e.LAB.reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    e.setClose(close); e.setInsets(...inset); paint(); e.settle(); e.run();
+    e.setClose(close); e.onPet = () => { if (mood !== 'think' && mood !== 'listen') onMood('love'); }; place(); paint(); e.settle(); e.run();
   });
   return {
     setPet(id) {
       const next = PETS.find((p) => p.id === petId(id)); if (!next) throw RangeError('Нет питомца ' + id);
-      if (next === pet) return; pet = next;
-      load('pet', async () => { await wake(); Object.assign(engine.look, clothes()); paint(); await engine.setHero(pet.hero); engine.setMood(mood); });
+      if (next === pet) return; pet = next; ready = false;
+      load('pet', async () => { await wake(); Object.assign(engine.look, clothes()); paint(); await engine.setHero(next.hero); if (next !== pet) return; engine.setMood(mood); ready = true; onMood(mood); });
     },
     /** Скачать остальных питомцев заранее, по одному. */
     async preload() { try { await wake(); for (const p of PETS) await engine.prefetch(p.hero); } catch {} },
     setOutfit(o) { outfit = tidy(o); if (engine) { paint(); load('item', () => engine.wear(clothes())); } },
-    setMood(id) { mood = id; engine?.setMood(id); },
+    setMood(id) { feel(id); engine?.setMood(id); },
     /** Речь: данные из play() и настроение, с которым питомец говорит. */
-    say(speech) { if (speech.mood) mood = speech.mood; engine?.say(speech); },
+    say(speech) { if (speech.mood) feel(speech.mood); engine?.say(speech); },
     hush() { engine?.hush(); },
     setClose(on) { close = on; engine?.setClose(on); },
-    setInsets(top, bottom) { inset = [top, bottom]; engine?.setInsets(top, bottom); },
+    setInsets(top, bottom) { inset = [top, bottom]; place(); },
+    /** Место над головой для знака: камера чуть отходит. */
+    setRoom(on) { room = on; place(); },
+    crown() { const c = ready && engine.crown(); return c ? { ...c, top: inset[0] } : null; },
+    /** Свет лампочки на шерсти, 0…1. */
+    setGlow(k) { if (engine) [7.5, 5, 1].forEach((v, i) => { engine.glow[i] = v * k; }); },
   };
 }

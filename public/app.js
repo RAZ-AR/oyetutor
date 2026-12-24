@@ -2,6 +2,7 @@ import { CATALOG, createPets, STICKERS } from './pets.js';
 import { INTRO } from './intro.js';
 import { LANGS, pickLang } from './lang.js';
 import { asking, LESSONS, openCheck, pickLesson, stageOf } from './lessons.js';
+import { createSigns } from './signs.js';
 import { canRecord, play, record, stopPlaying, unlock } from './audio.js';
 
 const $ = (s, root = document) => root.querySelector(s);
@@ -68,6 +69,8 @@ function show(id) {
   for (const s of screens) $('#' + s).hidden = s !== id;
   const sky = id === 'choose' || id === 'home';
   $('#pet').hidden = !sky;
+  $('#signs').hidden = !sky && id !== 'intro';
+  spot = null;
   theme(sky);
 }
 
@@ -93,9 +96,14 @@ function next() {
   openHome();
 }
 
+/** Знаки эмоций над головой питомца, а в знакомстве — в точке spot, на месте кнопок. */
+let spot = null;
+const sign = createSigns($('#signs'), { crown: () => spot ?? pets?.crown(), onGlow: (k) => pets?.setGlow(k), onBusy: (on) => pets?.setRoom(on) });
+
 /** Питомец один на всё приложение, создаётся при первой надобности. */
 function prepare(opts) {
   pets ??= createPets($('#pet'), {
+    onMood: (mood) => { if (!spot) sign(mood); },
     onBusy(k) {
       $('#coming').hidden = k === null;
       steps($('#coming .paws'), k ?? 0);
@@ -231,10 +239,12 @@ async function openIntro() {
   pets.preload();
   for (const [i, q] of INTRO.entries()) {
     steps($('#intro .paws'), i / INTRO.length);
-    const pick = await ask(q);
+    const pick = await ask(q), box = $('#intro .answers').getBoundingClientRect();
+    spot = { x: box.left + box.width / 2, y: box.top + 118, u: 330, hat: 0, top: box.top - 40 };
+    sign(pick.sign);
     if (pick.wear) me.look = { ...me.look, head: pick.wear };
     steps($('#intro .paws'), (i + 1) / INTRO.length);
-    await Promise.all([tell(T.intro[pick.id][1], pick.id), new Promise((ok) => setTimeout(ok, 1600))]);
+    await Promise.all([tell(T.intro[pick.id][1], pick.id), new Promise((ok) => setTimeout(ok, pick.sign === 'laugh' ? 4200 : 3000))]);
   }
   if (me.look.head) saveLook();
   openChoose();
@@ -435,7 +445,7 @@ async function send(message) {
   } catch (e) {
     if (e.status !== 429) retry = message; // сказанное не теряется
     bubble.textContent = e.message;
-    return setState('idle', 'confused');
+    return setState('idle', e.status === 429 ? 'sleepy' : 'confused');
   }
   if (asked) return checked(r, asked, mine);
   if (!r.heard) {
@@ -606,7 +616,7 @@ async function runExam(guess) {
   bubble.textContent = r.passed ? T.lesson.passed : T.lesson.failed(right, questions.length);
   if (prize) note(T.prize(nameOf(prize.part, prize)));
   else if (right === guess) note(T.lesson.guessed);
-  setState('idle', r.passed ? 'joy' : 'shy');
+  setState('idle', r.passed ? 'proud' : 'shy');
   chips(r.passed ? [[T.lesson.home, openHome, true]] : [[T.lesson.explain, teach, true], [T.lesson.together, () => openStory(gap())], [T.lesson.later, openHome]]);
 }
 
