@@ -57,7 +57,7 @@ def clump(g, S, P, N, size, strength, rng, L, tight=1.4, fly=None, scale=1.0):
 def fur(g, v, tris, count, tag, rng):
     P = groom.sample(v, tris, count, rng); Nn = normal(g, P); keep = P[:, 2] > .012
     for c_, r_ in toes(L): keep &= length((P - V(*c_)) / V(*r_)) > 1.02
-    if tag: keep &= trunk(P) > -.012      # волосы внутри тела не нужны
+    if tag and not LIVE: keep &= trunk(P) > -.012      # на картинке волосы внутри тела не нужны, а живая лапа поднимется и покажет их
     P, Nn = P[keep], Nn[keep]; S, ln, r, fly = groom.strands(P, Nn, L, rng, lift=None if lift_ is None else np.full(len(P), lift_), live=LIVE)
     if L['ball']:
         zone = (1 - r['skin']) * (1 - r['muzzle']) * (1 - r['lip']) * ss(.12, .2, P[:, 2]); big = (rng.random(len(P)) < .8 * zone)

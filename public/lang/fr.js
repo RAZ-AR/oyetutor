@@ -1,0 +1,38 @@
+const thoughts = (n) => `${n} ${n < 2 ? 'idée' : 'idées'}`;
+export default {
+  ui: {
+    language: 'Langue', loading: 'Ton compagnon se réveille…', again: 'Réessayer', coming: 'Tap tap tap… ton compagnon arrive en courant',
+    loginTitle: 'Un compagnon tout doux qui veut tout apprendre', loginText: 'L’enfant explique. Le compagnon réfléchit, repose des questions et retient.', loginButton: 'Se connecter avec Telegram', loginNote: 'C’est un adulte qui se connecte. Nous ne gardons ni votre nom ni votre numéro Telegram.',
+    consentTitle: 'D’abord, un mot pour l’adulte', age: 'Quel âge a l’enfant ?', micOk: 'J’autorise le micro pour que l’enfant puisse parler. Sans micro, il est possible d’écrire', agree: 'Je suis le parent ou le tuteur et j’accepte le traitement des données de l’enfant',
+    ai: 'Le compagnon est un programme. Une intelligence artificielle écrit ses réponses et sa voix est synthétique. Il peut se tromper.', whatTitle: 'Ce que nous conservons',
+    what1: 'Nous conservons le numéro de votre compte Telegram, la tranche d’âge de l’enfant, le nom et la tenue du compagnon, et les idées notées dans son cahier.', what2: 'Nous ne conservons ni la voix ni les messages. Pour obtenir une réponse, ils sont envoyés à des services d’intelligence artificielle qui n’ont pas le droit de les garder ni de s’en servir pour apprendre.', what3: 'Vous pouvez tout supprimer dans le cahier du compagnon, rubrique « Pour l’adulte ».',
+    handOver: 'Donner le téléphone à l’enfant', whom: 'Qui sera ton élève ?', pet: 'Compagnon', petName: 'Comment s’appelle-t-il ?', meet: 'Faire connaissance',
+    dress: 'Habiller ton compagnon', notebookOpen: 'Le cahier de ton compagnon', write: 'Écris à ton compagnon', send: 'Envoyer', keyboard: 'Écrire', topics: 'De quoi vas-tu me parler ?',
+    outfits: 'Tenues', change: 'Que veux-tu changer ?', things: 'Accessoires', done: 'C’est prêt', close: 'Fermer', adult: 'Pour l’adulte', adultText: 'Vous pouvez changer la langue, l’âge, les autorisations et le compagnon. La suppression efface définitivement le compte, le compagnon et le cahier.', settings: 'Modifier les réglages',
+  },
+  defaultName: 'Plume',
+  tabs: { coat: 'Couleur', scene: 'Décor', head: 'Tête', neck: 'Cou', face: 'Visage', stickers: 'Autocollants' },
+  mic: { idle: 'Raconter', retry: 'Réessayer', listen: 'C’est fini', think: 'Je réfléchis…', type: 'Écrire' },
+  greet: (n) => (n ? `Salut ! Il y a déjà ${thoughts(n)} dans mon cahier. De quoi vas-tu me parler aujourd’hui ?` : 'Salut ! Je ne sais encore rien. De quoi vas-tu me parler ?'),
+  listening: 'Je t’écoute…', thinking: 'Hmm… je réfléchis', silence: 'Je n’entends rien. Appuie et raconte encore', unclear: 'Je n’ai pas bien compris. Tu peux répéter ?', noMic: 'Le micro ne marche pas. Écris-moi, je sais lire !',
+  noItem: 'Ça n’a pas chargé. Essaie encore de le mettre', noGraphics: 'Ce téléphone n’arrive pas à afficher la 3D. Essayez de mettre à jour le navigateur ou Telegram.', noPet: 'Ton compagnon n’est pas arrivé : il n’y a plus d’internet, on dirait. On réessaie ?', noSave: 'La tenue n’est pas enregistrée. Remets-la encore une fois',
+  learned: 'Noté dans le cahier', prize: (thing) => `Surprise ! Il y a du nouveau dans les tenues : ${thing.toLowerCase()}`, left: (n) => `Encore ${thoughts(n)}`,
+  notebook: (name) => `Le cahier : ${name}`, empty: 'Les idées que tu expliques apparaîtront ici', delete: 'Tout supprimer', deleteSure: 'Vraiment supprimer pour toujours ?',
+  errors: { offline: 'Je ne t’entends pas. Il n’y a plus d’internet, on dirait', broken: 'Oups, j’ai perdu mon idée. On réessaie ?', login: 'Il faut se reconnecter', telegram: 'La connexion avec Telegram n’a pas marché. On réessaie ?', limit: 'Ça suffit pour aujourd’hui, il faut se reposer. Reviens demain !', consent: 'Il faut d’abord l’accord d’un adulte', mic: 'L’adulte n’a pas autorisé le micro' },
+  intro: {
+    1: 'Tap, tap, tap… Une petite boule de poils court vers toi. Elle ne connaît rien à notre monde ! Qui va lui apprendre ?', '1a': ['Moi !', 'Hourra ! Tu vas y arriver !'], '1b': ['Et si on le faisait ensemble ?', 'Bien sûr ! Toi, tu expliques, et moi, j’apprends !'],
+    2: 'Je pense que la nuit, le soleil se cache sous le lit. Que vas-tu faire ?', '2a': ['Expliquer la vérité', 'C’est génial ! Les bonnes explications, je les note dans mon cahier !'], '2b': ['Rire et expliquer', 'Hi hi ! Avec moi, on rigole bien. Corrige-moi souvent !'],
+    3: 'Je suis presque à la porte ! Je mets quoi pour te rencontrer ?', '3a': ['Un chapeau', 'Abracadabra ! J’arrive !'], '3b': ['Une casquette', 'J’ajuste ma casquette, et j’arrive !'], '3c': ['Un nœud', 'Que c’est joli ! J’arrive !'],
+  },
+  tellAbout: (topic) => `Je vais te parler de ça : ${topic.toLowerCase()}`,
+  topics: [['L’école aujourd’hui', 'L’école ! C’était quoi, le plus intéressant aujourd’hui ?'], ['Les animaux', 'Les animaux ! Tu me parles duquel ? Que sait-il faire ?'], ['L’espace', 'L’espace ? C’est quoi ?'], ['Mon jeu', 'Un jeu ! C’est quoi, les règles ?'], ['Les voitures', 'Les voitures ! Pourquoi elles roulent ?'], ['La météo', 'La météo ! D’où vient la pluie ?'], ['Mon livre', 'Un livre ! Qui est le personnage principal et que lui arrive-t-il ?']],
+  names: {
+    pets: { puff: 'Flocon', ears: 'Piquant', frost: 'Rocher' },
+    coat: { original: 'Sa couleur', snow: 'Neige', sky: 'Ciel', lilac: 'Lilas', lemon: 'Citron', mint: 'Menthe', peach: 'Pêche', berry: 'Framboise', cocoa: 'Cacao', night: 'Nuit', dawn: 'Aurore', rose: 'Rose' },
+    scene: { sky: 'Ciel', studio: 'Studio', snow: 'Neige', meadow: 'Prairie', sunset: 'Coucher de soleil', night: 'Nuit', party: 'Fête' },
+    head: { crown: 'Couronne', cap: 'Chapeau de diplômé', bow: 'Nœud en satin', 'bow-blue': 'Nœud bleu', 'bow-yellow': 'Nœud jaune', flower: 'Fleur', wizard: 'Chapeau de magicien', pirate: 'Chapeau de capitaine', detective: 'Chapeau de détective', snapback: 'Casquette', bucket: 'Bob à marguerites', adventurer: 'Chapeau d’explorateur', headphones: 'Casque de DJ' },
+    neck: { medal: 'Médaille d’or', bowtie: 'Nœud papillon', chain: 'Chaîne à étoile', cape: 'Cape de héros', scarf: 'Écharpe de sorcier', tie: 'Cravate d’agent', bandana: 'Bandana', amulet: 'Amulette d’émeraude', camera: 'Appareil photo rétro', lei: 'Collier de fleurs' },
+    face: { glasses: 'Lunettes malignes', mask: 'Masque de héros', cinema3d: 'Lunettes 3D', aviator: 'Aviateur', hearts: 'Lunettes cœur', goggles: 'Lunettes à vapeur', visor: 'Visière néon', pixel: 'Lunettes pixel', stars: 'Lunettes étoiles', monocle: 'Monocle' },
+    stickers: { star: 'Étoile', heart: 'Cœur', bolt: 'Éclair', moon: 'Lune', flower: 'Fleur', paw: 'Patte' },
+  },
+};

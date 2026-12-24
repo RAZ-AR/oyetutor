@@ -91,3 +91,14 @@ test('text with common numbers keeps a cue timeline; unusable input gives null',
   assert.equal(buildSpeechCues('ма', undefined)(.3), null);
   assert.equal(buildSpeechCues('ма', decoded)(NaN), null);
 });
+
+test('new languages: accents, silent letters and lip-closing letters follow the sound', () => {
+  const at = (text, lang, t = .1) => buildSpeechCues(text, buffer(.6), lang)(t);
+  assert.ok(at('é', 'fr', .3).spread > .6);
+  assert.ok(at('eau', 'fr', .3).round > .8 && at('eau', 'fr', .3).jaw > .5);
+  assert.ok(at('ü', 'de', .3).round > .9);
+  assert.ok(at('va', 'es').seal > .9, 'испанское v смыкает губы');
+  assert.ok(at('wa', 'de').bite > .8, 'немецкое w звучит как в');
+  assert.ok(at('va', 'en').bite > .8);
+  assert.equal(at('ñ', 'es', .3).seal, 0);
+});

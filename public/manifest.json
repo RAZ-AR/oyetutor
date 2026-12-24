@@ -1,7 +1,7 @@
 {
   "name": "¡Oye Tutor!",
   "short_name": "Oye Tutor",
-  "lang": "ru",
+  "lang": "en",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#e3e3e3",

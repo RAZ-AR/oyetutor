@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { createHmac } from 'node:crypto';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import test from 'node:test';
 import { checkLook, PETS } from '../api/_lib/look.js';
 import { hear, parseReply, prompt } from '../api/_lib/pet.js';
@@ -8,6 +8,7 @@ import { verifyInitData } from '../api/_lib/telegram.js';
 import { cleanHistory, hasContacts } from '../api/talk.js';
 import { wavBase64 } from '../public/audio.js';
 import { INTRO } from '../public/intro.js';
+import { LANGS, pickLang } from '../public/lang.js';
 import { CATALOG, petId } from '../public/pets.js';
 
 test('Снежный ворчун заменяет прежнего питомца, но не цвет Мята', () => {
@@ -68,15 +69,32 @@ test('наряд: награды закрыты, пока питомец не п
 });
 
 test('знакомство: у каждого вопроса и ответа есть запись, шляпы доступны сразу', () => {
-  for (const q of INTRO) for (const x of [q, ...q.answers]) {
-    assert.ok(existsSync(new URL(`../public/intro/${x.voice}.mp3`, import.meta.url)), x.voice);
-    if (x.wear?.length) assert.ok(checkLook({ head: x.wear }, 0), x.wear);
+  for (const x of INTRO.flatMap((q) => [q, ...q.answers])) {
+    for (const lang of Object.keys(LANGS)) assert.ok(existsSync(new URL(`../public/intro/${lang}/${x.id}.mp3`, import.meta.url)), `${lang}/${x.id}`);
+    if (x.wear) assert.ok(checkLook({ head: x.wear }, 0), x.wear);
   }
 });
 
-test('подсказка питомцу собирается для каждого возраста', () => {
-  for (const age of ['5-7', '7-9', '9-11']) assert.doesNotMatch(prompt({ name: 'Пуф', age, facts: [] }), /undefined/);
-  assert.match(prompt({ name: 'Пуф', age: '7-9', facts: [{ id: 7, text: 'Кит дышит воздухом' }] }), /7\. Кит дышит воздухом/);
+test('языки: у всех одинаковый набор текстов, ничего не забыто', async () => {
+  const shape = (v) => (Array.isArray(v) ? v.map(shape) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, shape(x)]).sort()) : typeof v);
+  const load = async (l) => (await import(`../public/lang/${l}.js`)).default, { ...ru } = await load('ru');
+  for (const l of Object.keys(LANGS)) {
+    const { names, ...rest } = await load(l);
+    assert.deepEqual(shape(rest), shape(ru), l);
+    for (const n of [0, 1, 2, 5, 21]) for (const f of [rest.greet, rest.left]) assert.doesNotMatch(f(n), /undefined|NaN/);
+    if (l !== 'ru') for (const part of ['pets', 'coat', 'scene', 'head', 'neck', 'face', 'stickers']) assert.deepEqual(Object.keys(names[part]).sort(), CATALOG[part].map((o) => o.id).sort(), `${l} ${part}`);
+  }
+  const html = readFileSync(new URL('../public/index.html', import.meta.url), 'utf8');
+  for (const [, key] of html.matchAll(/data-(?:t|label|hint)="(\w+)"/g)) assert.ok(ru.ui[key], key);
+  assert.equal(pickLang(['pt-BR', 'fr-CA']), 'fr');
+  assert.equal(pickLang([undefined, 'constructor']), 'en');
+});
+
+test('подсказка питомцу собирается для каждого языка и возраста', () => {
+  for (const lang of Object.keys(LANGS)) {
+    for (const age of ['5-7', '7-9', '9-11']) assert.doesNotMatch(prompt({ name: 'Пуф', age, facts: [], lang }), /undefined/);
+    assert.match(prompt({ name: 'Пуф', age: '7-9', facts: [{ id: 7, text: 'Кит дышит воздухом' }], lang }), /7\. Кит дышит воздухом/);
+  }
 });
 
 test('ответ модели: лишний текст и неверные поля не ломают разговор', () => {
@@ -95,5 +113,5 @@ test('WAV: заголовок и длина', () => {
 
 test('неверно вставленный ключ не попадает в текст ошибки', async () => {
   process.env.CLOUDFLARE_AI_TOKEN = 'curl "https://x" -H "Bearer secret123"';
-  await assert.rejects(hear(Buffer.alloc(1)), (e) => /CLOUDFLARE_AI_TOKEN/.test(e.message) && !e.message.includes('secret123'));
+  await assert.rejects(hear(Buffer.alloc(1), 'ru'), (e) => /CLOUDFLARE_AI_TOKEN/.test(e.message) && !e.message.includes('secret123'));
 });

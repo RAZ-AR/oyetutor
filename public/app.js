@@ -1,9 +1,10 @@
 import { CATALOG, createPets, STICKERS } from './pets.js';
-import { INTRO, TOPICS } from './intro.js';
+import { INTRO } from './intro.js';
+import { LANGS, pickLang } from './lang.js';
 import { canRecord, play, record, stopPlaying, unlock } from './audio.js';
 
 const $ = (s, root = document) => root.querySelector(s);
-const TABS = { coat: 'Цвет', scene: 'Фон', head: 'На голову', neck: 'На шею', face: 'На мордочку', stickers: 'Стикеры' };
+const PARTS = ['coat', 'scene', 'head', 'neck', 'face', 'stickers'];
 const MAX_RECORD_MS = 60000;
 const PAGE = '#e3e3e3'; // как в app.css
 // Верх каждого фона, чтобы шапка Telegram и полоска телефона его продолжали. На тёмных текст белый.
@@ -11,6 +12,7 @@ const SCENE_TOP = { sky: '#69c6ec', studio: '#284e5f', snow: '#6d91b0', meadow: 
 const DARK = ['studio', 'sunset', 'night'];
 
 let token, me, pets, tg;
+let lang, T; // язык и его тексты из lang/*.js
 let history = []; // последние реплики, живут только до закрытия приложения
 
 // ---------- сервер ----------
@@ -23,13 +25,38 @@ async function api(path, opts = {}) {
       body: opts.body && JSON.stringify(opts.body),
     });
   } catch {
-    throw new Error('Я тебя не слышу. Кажется, пропал интернет');
+    throw new Error(T.errors.offline);
   }
   if (opts.raw && res.ok) return res.arrayBuffer();
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw Object.assign(new Error(data.error ?? 'Что-то сломалось. Попробуем ещё раз?'), { status: res.status });
+  if (!res.ok) throw Object.assign(new Error(T.errors[data.error] ?? T.errors.broken), { status: res.status });
   return data;
 }
+
+// ---------- язык ----------
+async function setLang(id) {
+  T = (await import(`./lang/${id}.js`)).default;
+  lang = document.documentElement.lang = id;
+  for (const [attr, set] of [['t', (e, v) => { e.textContent = v; }], ['label', (e, v) => e.setAttribute('aria-label', v)], ['hint', (e, v) => { e.placeholder = v; }]]) {
+    for (const e of document.querySelectorAll(`[data-${attr}]`)) set(e, T.ui[e.dataset[attr]]);
+  }
+  for (const s of document.querySelectorAll('.lang select')) s.value = id;
+}
+for (const s of document.querySelectorAll('.lang select')) {
+  s.append(...Object.entries(LANGS).map(([id, name]) => new Option(name, id)));
+  s.onchange = async () => {
+    try {
+      await setLang(s.value);
+      localStorage.lang = lang;
+      history = []; // продолжать прежний разговор на другом языке странно
+    } catch (e) {
+      console.warn(e); // нет интернета: остаёмся на прежнем языке
+      s.value = lang;
+    }
+  };
+}
+/** Название вещи, цвета или питомца. Русские названия лежат в самом каталоге. */
+const nameOf = (part, o) => T.names?.[part][o.id] ?? o.name;
 
 // ---------- экраны ----------
 const screens = ['loading', 'error', 'login', 'consent', 'intro', 'choose', 'home'];
@@ -69,8 +96,8 @@ function prepare(opts) {
     },
     onError(e, what) {
       console.warn(e);
-      if (what === 'item') bubble.textContent = 'Вещь не загрузилась. Надень её ещё раз';
-      else fail(/WebGL|Графика/.test(e.message) ? 'Этому телефону не хватает 3D-графики. Попробуйте обновить браузер или Telegram.' : 'Питомец не добежал: кажется, пропал интернет. Попробуем ещё раз?');
+      if (what === 'item') bubble.textContent = T.noItem;
+      else fail(/WebGL|Графика/.test(e.message) ? T.noGraphics : T.noPet);
     },
   });
   pets.setOutfit(opts.outfit);
@@ -132,6 +159,7 @@ async function signIn(body) {
 async function start() {
   try {
     await loadTelegram();
+    await setLang(pickLang([localStorage.lang, tg?.initDataUnsafe.user?.language_code, ...navigator.languages]));
     if (tg) await signIn({ initData: tg.initData });
     else if (location.pathname === '/auth/callback') {
       const q = new URLSearchParams(location.search), saved = JSON.parse(localStorage.login ?? '{}');
@@ -150,7 +178,11 @@ async function start() {
       localStorage.removeItem('token');
       return show('login');
     }
-    fail(e.message ?? 'Не получилось открыть Telegram. Попробуем ещё раз?');
+    if (!T) { // не загрузились даже тексты
+      $('#error button').textContent = '↻';
+      return fail('No internet');
+    }
+    fail(e.message ?? T.errors.telegram);
   }
 }
 
@@ -190,9 +222,9 @@ async function openIntro() {
   for (const [i, q] of INTRO.entries()) {
     steps($('#intro .paws'), i / INTRO.length);
     const pick = await ask(q);
-    if (q.wear) me.look = { ...me.look, head: pick.wear };
+    if (pick.wear) me.look = { ...me.look, head: pick.wear };
     steps($('#intro .paws'), (i + 1) / INTRO.length);
-    await Promise.all([tell(pick.reply, pick.voice), new Promise((ok) => setTimeout(ok, 1600))]);
+    await Promise.all([tell(T.intro[pick.id][1], pick.id), new Promise((ok) => setTimeout(ok, 1600))]);
   }
   if (me.look.head) saveLook();
   openChoose();
@@ -200,13 +232,13 @@ async function openIntro() {
 
 function ask(q) {
   const answers = $('#intro .answers');
-  answers.classList.toggle('things', !!q.wear);
-  tell(q.text, q.voice);
+  answers.classList.toggle('things', q.answers.some((a) => a.wear));
+  tell(T.intro[q.id], q.id);
   return new Promise((ok) => {
     answers.replaceChildren(...q.answers.map((a) => {
-      const b = Object.assign(document.createElement('button'), { className: q.wear ? '' : 'main' });
+      const b = Object.assign(document.createElement('button'), { className: a.wear ? '' : 'main' });
       if (a.wear) b.innerHTML = CATALOG.head.find((o) => o.id === a.wear).icon;
-      b.append(a.label);
+      b.append(T.intro[a.id][0]);
       b.onclick = () => { unlock(); answers.replaceChildren(); ok(a); };
       return b;
     }));
@@ -214,28 +246,19 @@ function ask(q) {
 }
 
 /** Показывает и произносит. Без звука остаётся текст. */
-async function tell(text, voice) {
+async function tell(text, id) {
   stopPlaying();
   const h = $('#intro h1');
   h.textContent = text;
   h.focus();
   try {
-    const res = await fetch(`/intro/${voice}.mp3`);
-    if (res.ok && h.textContent === text) await play(await res.arrayBuffer(), text, () => {});
+    const res = await fetch(`/intro/${lang}/${id}.mp3`);
+    if (res.ok && h.textContent === text) await play(await res.arrayBuffer(), text, () => {}, lang);
   } catch (e) { console.warn(e); }
 }
 
 let chosen;
 onSubmit($('#choose form'), (f) => ({ pet: chosen, name: f.get('name') }), openHome);
-
-$('.pets').append(...CATALOG.pets.map(({ id, name, image }) => {
-  const b = Object.assign(document.createElement('button'), { type: 'button' });
-  b.setAttribute('role', 'radio');
-  b.append(Object.assign(document.createElement('img'), { src: image, alt: '' }), name);
-  b.onclick = () => pick(id);
-  b.dataset.pet = id;
-  return b;
-}));
 
 function pick(id) {
   chosen = id;
@@ -245,8 +268,16 @@ function pick(id) {
 }
 
 function openChoose() {
+  $('.pets').replaceChildren(...CATALOG.pets.map((o) => {
+    const b = Object.assign(document.createElement('button'), { type: 'button' });
+    b.setAttribute('role', 'radio');
+    b.append(Object.assign(document.createElement('img'), { src: o.image, alt: '' }), nameOf('pets', o));
+    b.onclick = () => pick(o.id);
+    b.dataset.pet = o.id;
+    return b;
+  }));
   show('choose');
-  if (me.name) $('#choose [name=name]').value = me.name;
+  $('#choose [name=name]').value = me.name ?? T.defaultName;
   pick(me.pet ?? 'puff');
 }
 
@@ -257,8 +288,8 @@ let state = 'idle', recorder, timer, retry;
 function setState(s, mood) {
   state = s;
   if (s !== 'idle') $('#topics').hidden = true;
-  const text = { idle: retry ? 'Повторить' : 'Рассказать', listen: 'Готово', think: 'Думает…', talk: 'Рассказать' }[s];
-  $('span', mic).textContent = me.mic || retry || s === 'think' ? text : 'Написать';
+  const say = s === 'think' || s === 'listen' ? s : retry ? 'retry' : me.mic ? 'idle' : 'type';
+  $('span', mic).textContent = T.mic[say];
   mic.classList.toggle('on', s === 'listen');
   mic.disabled = s === 'think';
   $('button', typeForm).disabled = s === 'think' || s === 'listen';
@@ -271,16 +302,14 @@ function setState(s, mood) {
   }
 }
 
-const plural = (n, one, few, many) => (n % 10 === 1 && n % 100 !== 11 ? one : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? few : many);
-
 /** Темы на выбор: есть чем заняться, пока питомец бежит, и с чего начать, когда он прибежал. */
 function offerTopics() {
-  const some = TOPICS.map((t) => [Math.random(), t]).sort((a, b) => a[0] - b[0]).slice(0, 3).map(([, t]) => t);
-  $('#topics').replaceChildren(...some.map((t) => {
-    const b = Object.assign(document.createElement('button'), { textContent: t.name });
+  const some = T.topics.map((t) => [Math.random(), t]).sort((a, b) => a[0] - b[0]).slice(0, 3).map(([, t]) => t);
+  $('#topics').replaceChildren(...some.map(([name, question]) => {
+    const b = Object.assign(document.createElement('button'), { textContent: name });
     b.onclick = () => {
-      bubble.textContent = t.ask;
-      history = [{ role: 'user', content: `Расскажу тебе вот про что: ${t.name.toLowerCase()}` }, { role: 'assistant', content: t.ask }];
+      bubble.textContent = question;
+      history = [{ role: 'user', content: T.tellAbout(name) }, { role: 'assistant', content: question }];
       $('#topics').hidden = true;
       pets.setMood('listen');
       closeUp(true);
@@ -295,9 +324,7 @@ function offerTopics() {
 function openHome() {
   show('home');
   $('#home h1').textContent = me.name;
-  bubble.textContent = me.facts.length
-    ? `Привет! В моей тетради уже ${me.facts.length} ${plural(me.facts.length, 'мысль', 'мысли', 'мыслей')}. О чём расскажешь сегодня?`
-    : 'Привет! Я пока ничего не знаю. О чём расскажешь?';
+  bubble.textContent = T.greet(me.facts.length);
   retry = null;
   offerTopics();
   stage({ pet: me.pet, outfit: me.look }, $('.controls'));
@@ -326,11 +353,11 @@ mic.onclick = async () => {
   } catch (e) {
     console.warn(e);
     setState('idle');
-    bubble.textContent = 'Микрофон не включился. Напиши мне, я прочитаю!';
+    bubble.textContent = T.noMic;
     return toggleTyping(true);
   }
   $('#learned').hidden = $('#heard').hidden = true;
-  bubble.textContent = 'Слушаю тебя…';
+  bubble.textContent = T.listening;
   setState('listen');
   timer = setTimeout(finishRecording, MAX_RECORD_MS);
 };
@@ -342,7 +369,7 @@ async function finishRecording() {
   const audio = await recorder.stop().catch(() => null);
   if (audio) return send({ audio });
   setState('idle', 'confused');
-  bubble.textContent = 'Ничего не слышно. Нажми и расскажи ещё раз';
+  bubble.textContent = T.silence;
 }
 
 typeForm.onsubmit = (e) => {
@@ -363,18 +390,18 @@ async function send(message) {
   retry = null;
   $('#learned').hidden = true;
   if (message.text) showHeard(message.text);
-  bubble.textContent = 'Хм-м… дай подумать';
+  bubble.textContent = T.thinking;
   setState('think');
   let r;
   try {
-    r = await api('talk', { body: { ...message, history } });
+    r = await api('talk', { body: { ...message, history, lang } });
   } catch (e) {
     if (e.status !== 429) retry = message; // сказанное не теряется
     bubble.textContent = e.message;
     return setState('idle', 'confused');
   }
   if (!r.heard) {
-    bubble.textContent = 'Не получилось разобрать. Скажешь ещё раз?';
+    bubble.textContent = T.unclear;
     return setState('idle', 'confused');
   }
   history = [...history, { role: 'user', content: r.heard }, { role: 'assistant', content: r.text }].slice(-8);
@@ -385,15 +412,15 @@ async function send(message) {
   if (mine !== turn || state !== 'think') return;
   showHeard(r.heard);
   bubble.textContent = r.text;
-  const prize = Object.keys(TABS).flatMap((k) => CATALOG[k]).find((o) => o.reward > before && o.reward <= me.facts.length);
+  const prize = PARTS.flatMap((part) => CATALOG[part].map((o) => ({ part, ...o }))).find((o) => o.reward > before && o.reward <= me.facts.length);
   if (r.learned) {
-    $('#learned').textContent = prize ? `Сюрприз! В нарядах новая вещь: ${prize.name.toLowerCase()}` : 'Записано в тетрадь';
+    $('#learned').textContent = prize ? T.prize(nameOf(prize.part, prize)) : T.learned;
     $('#learned').hidden = false;
   }
   setState('talk', r.mood);
   try {
     if (!sound) throw new Error('no sound');
-    await play(sound, r.text, (speech) => pets.say({ ...speech, mood: r.mood }));
+    await play(sound, r.text, (speech) => pets.say({ ...speech, mood: r.mood }), lang);
   } catch {
     await new Promise((ok) => setTimeout(ok, 1200 + r.text.length * 45));
   }
@@ -424,8 +451,8 @@ $('#closet .main').onclick = () => {
 };
 
 function drawCloset() {
-  $('.tabs').replaceChildren(...Object.entries(TABS).map(([id, name]) => {
-    const b = Object.assign(document.createElement('button'), { textContent: name, ariaPressed: id === tab });
+  $('.tabs').replaceChildren(...PARTS.map((id) => {
+    const b = Object.assign(document.createElement('button'), { textContent: T.tabs[id], ariaPressed: id === tab });
     b.onclick = () => { tab = id; drawCloset(); };
     return b;
   }));
@@ -435,7 +462,7 @@ function drawCloset() {
     const b = Object.assign(document.createElement('button'), { ariaPressed: worn.includes(o.id), disabled: left > 0 });
     b.innerHTML = `<i>${o.icon ?? ''}</i><span></span>`;
     if (o.swatch) $('i', b).style.background = o.swatch;
-    $('span', b).textContent = left > 0 ? `Ещё ${left} ${plural(left, 'мысль', 'мысли', 'мыслей')}` : o.name;
+    $('span', b).textContent = left > 0 ? T.left(left) : nameOf(tab, o);
     b.onclick = () => wear(o.id, worn);
     return b;
   }));
@@ -458,17 +485,17 @@ function saveLook() {
   // По очереди, чтобы быстрые нажатия не сохранились в обратном порядке.
   saving = saving.then(() => api('me', { method: 'PATCH', body: { look } })).catch((e) => {
     console.warn(e);
-    bubble.textContent = 'Наряд не сохранился. Надень его ещё раз';
+    bubble.textContent = T.noSave;
   });
 }
 
 // ---------- тетрадь ----------
 const notebook = $('#notebook');
 $('#open-notebook').onclick = () => {
-  $('h2', notebook).textContent = `Тетрадь: ${me.name}`;
-  const items = me.facts.length ? me.facts.map((f) => f.text) : ['Здесь появятся мысли, которые ты объяснишь'];
+  $('h2', notebook).textContent = T.notebook(me.name);
+  const items = me.facts.length ? me.facts.map((f) => f.text) : [T.empty];
   $('ul', notebook).replaceChildren(...items.map((t) => Object.assign(document.createElement('li'), { textContent: t })));
-  $('#delete').textContent = 'Удалить всё';
+  $('#delete').textContent = T.delete;
   notebook.showModal();
 };
 $('header button', notebook).onclick = () => notebook.close();
@@ -480,8 +507,8 @@ $('#settings').onclick = () => {
   show('consent');
 };
 $('#delete').onclick = async (e) => {
-  if (e.target.textContent === 'Удалить всё') {
-    e.target.textContent = 'Точно удалить навсегда?';
+  if (e.target.textContent === T.delete) {
+    e.target.textContent = T.deleteSure;
     return;
   }
   try {

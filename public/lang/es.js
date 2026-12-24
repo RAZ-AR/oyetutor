@@ -1,0 +1,38 @@
+const thoughts = (n) => `${n} ${n === 1 ? 'idea' : 'ideas'}`;
+export default {
+  ui: {
+    language: 'Idioma', loading: 'Tu mascota se está despertando…', again: 'Intentar otra vez', coming: 'Tap, tap, tap… tu mascota viene corriendo',
+    loginTitle: 'Una mascota peluda que quiere aprenderlo todo', loginText: 'El niño o la niña explica. La mascota piensa, pregunta y recuerda.', loginButton: 'Entrar con Telegram', loginNote: 'Entra una persona adulta. No guardamos tu nombre ni tu teléfono de Telegram.',
+    consentTitle: 'Primero, unas palabras para la persona adulta', age: '¿Qué edad tiene?', micOk: 'Permito el micrófono para que pueda hablar. Sin él, puede escribir', agree: 'Soy su madre, padre o tutor legal y acepto el tratamiento de sus datos',
+    ai: 'La mascota es un programa. Una inteligencia artificial escribe sus respuestas y su voz es sintética. Puede equivocarse.', whatTitle: 'Qué guardamos',
+    what1: 'Guardamos el número de tu cuenta de Telegram, el grupo de edad, el nombre y el conjunto de la mascota, y las ideas que ha apuntado en su cuaderno.', what2: 'No guardamos la voz ni los mensajes. Para poder responder, se envían a servicios de inteligencia artificial que no pueden conservarlos ni aprender de ellos.', what3: 'Puedes borrarlo todo en el cuaderno de la mascota, en «Para la persona adulta».',
+    handOver: 'Pasarle el teléfono', whom: '¿A quién vas a enseñar?', pet: 'Mascota', petName: '¿Cómo se llama?', meet: 'Conocernos',
+    dress: 'Vestir a tu mascota', notebookOpen: 'El cuaderno de tu mascota', write: 'Escribe a tu mascota', send: 'Enviar', keyboard: 'Escribir', topics: '¿De qué me vas a hablar?',
+    outfits: 'Conjuntos', change: 'Qué cambiamos', things: 'Accesorios', done: 'Listo', close: 'Cerrar', adult: 'Para la persona adulta', adultText: 'Puedes cambiar el idioma, la edad, los permisos y la mascota. Al borrar se eliminan para siempre la cuenta, la mascota y el cuaderno.', settings: 'Cambiar los ajustes',
+  },
+  defaultName: 'Pelusa',
+  tabs: { coat: 'Color', scene: 'Fondo', head: 'Cabeza', neck: 'Cuello', face: 'Cara', stickers: 'Pegatinas' },
+  mic: { idle: 'Contar', retry: 'Repetir', listen: 'Ya está', think: 'Pensando…', type: 'Escribir' },
+  greet: (n) => (n ? `¡Hola! Ya tengo ${thoughts(n)} en mi cuaderno. ¿De qué me vas a hablar hoy?` : '¡Hola! Todavía no sé nada. ¿De qué me vas a hablar?'),
+  listening: 'Te escucho…', thinking: 'Mmm… déjame pensar', silence: 'No oigo nada. Toca y cuéntamelo otra vez', unclear: 'No lo he entendido bien. ¿Me lo repites?', noMic: 'El micrófono no funciona. ¡Escríbeme, sé leer!',
+  noItem: 'No se ha cargado. Prueba a ponérselo otra vez', noGraphics: 'Este teléfono no puede mostrar la mascota en 3D. Prueba a actualizar el navegador o Telegram.', noPet: 'Tu mascota no ha llegado: parece que no hay internet. ¿Probamos otra vez?', noSave: 'El conjunto no se ha guardado. Pónselo otra vez',
+  learned: 'Apuntado en el cuaderno', prize: (thing) => `¡Sorpresa! Hay algo nuevo en los conjuntos: ${thing.toLowerCase()}`, left: (n) => `Faltan ${thoughts(n)}`,
+  notebook: (name) => `El cuaderno de ${name}`, empty: 'Aquí aparecerán las ideas que expliques', delete: 'Borrar todo', deleteSure: '¿Borrar para siempre?',
+  errors: { offline: 'No te oigo. Parece que no hay internet', broken: 'Uy, he perdido mi idea. ¿Probamos otra vez?', login: 'Hay que entrar otra vez', telegram: 'No se ha podido entrar con Telegram. ¿Probamos otra vez?', limit: 'Por hoy ya basta, toca descansar. ¡Vuelve mañana!', consent: 'Primero hace falta el permiso de una persona adulta', mic: 'La persona adulta no ha permitido el micrófono' },
+  intro: {
+    1: 'Tap, tap, tap… Una bolita peluda viene corriendo hacia ti. ¡No sabe nada de nuestro mundo! ¿Quién le va a enseñar?', '1a': ['¡Yo!', '¡Viva! ¡Se te va a dar genial!'], '1b': ['¿Podemos juntos?', '¡Claro! ¡Tú explicas y yo aprendo!'],
+    2: 'Yo creo que por la noche el sol se esconde debajo de la cama. ¿Qué vas a hacer?', '2a': ['Explicarle la verdad', '¡Qué bien! ¡Las buenas explicaciones las apunto en mi cuaderno!'], '2b': ['Reírme y explicárselo', '¡Ji, ji! Conmigo te vas a reír. ¡Corrígeme muchas veces!'],
+    3: '¡Ya casi estoy en la puerta! ¿Qué me pongo para conocerte?', '3a': ['Un sombrero', '¡Abracadabra! ¡Ya voy!'], '3b': ['Una gorra', 'Me coloco la gorra, ¡y ya voy!'], '3c': ['Un lazo', '¡Qué bonito! ¡Ya voy!'],
+  },
+  tellAbout: (topic) => `Te voy a hablar de esto: ${topic.toLowerCase()}`,
+  topics: [['Hoy en el cole', '¡El cole! ¿Qué ha sido lo más interesante de hoy?'], ['Los animales', '¡Animales! ¿De cuál me vas a hablar? ¿Qué sabe hacer?'], ['El espacio', '¿El espacio? ¿Y eso qué es?'], ['Mi juego', '¡Un juego! ¿Y cuáles son las reglas?'], ['Los coches', '¡Coches! ¿Y por qué se mueven?'], ['El tiempo', '¡El tiempo! ¿Y de dónde viene la lluvia?'], ['Mi libro', '¡Un libro! ¿Quién es el personaje principal y qué le pasa?']],
+  names: {
+    pets: { puff: 'Copo', ears: 'Pincho', frost: 'Roca' },
+    coat: { original: 'Su color', snow: 'Nieve', sky: 'Cielo', lilac: 'Lila', lemon: 'Limón', mint: 'Menta', peach: 'Melocotón', berry: 'Frambuesa', cocoa: 'Cacao', night: 'Noche', dawn: 'Amanecer', rose: 'Rosa' },
+    scene: { sky: 'Cielo', studio: 'Estudio', snow: 'Nevada', meadow: 'Prado', sunset: 'Atardecer', night: 'Noche', party: 'Fiesta' },
+    head: { crown: 'Corona', cap: 'Birrete', bow: 'Lazo de satén', 'bow-blue': 'Lazo azul', 'bow-yellow': 'Lazo amarillo', flower: 'Flor', wizard: 'Sombrero de mago', pirate: 'Sombrero de capitán', detective: 'Gorro de detective', snapback: 'Gorra', bucket: 'Gorro de margaritas', adventurer: 'Sombrero de explorador', headphones: 'Cascos de DJ' },
+    neck: { medal: 'Medalla de oro', bowtie: 'Pajarita', chain: 'Cadena con estrella', cape: 'Capa de héroe', scarf: 'Bufanda de mago', tie: 'Corbata de agente', bandana: 'Pañuelo', amulet: 'Amuleto esmeralda', camera: 'Cámara retro', lei: 'Collar de flores' },
+    face: { glasses: 'Gafas listas', mask: 'Máscara de héroe', cinema3d: 'Gafas 3D', aviator: 'Aviador', hearts: 'Gafas corazón', goggles: 'Gafas de vapor', visor: 'Visor neón', pixel: 'Gafas píxel', stars: 'Gafas estrella', monocle: 'Monóculo' },
+    stickers: { star: 'Estrella', heart: 'Corazón', bolt: 'Rayo', moon: 'Luna', flower: 'Flor', paw: 'Huella' },
+  },
+};

@@ -1,19 +1,31 @@
-// Голос питомца считается прямо в функции: слова никуда не уходят и ничего не стоят.
+// Голос питомца считается прямо в функции: слова никуда не уходят и ничего не стоят. Модель Supertonic 3 говорит на всех языках приложения.
 import sherpa from 'sherpa-onnx-node';
 import { wavBase64 } from '../../public/audio.js';
+import { pickLang } from '../../public/lang.js';
 import { petId } from '../../public/pets.js';
+import { creature } from './creature.js';
 
-const DIR = new URL('../../voice/', import.meta.url).pathname;
-// У каждого питомца своя высота и темп: одним голосом говорят три разных зверя.
-const VOICES = { frost: { pitch: 0.98, tempo: 0.93 }, puff: { pitch: 1.16, tempo: 0.86 }, ears: { pitch: 1.42, tempo: 1.04 } };
+const D = new URL('../../voice/', import.meta.url).pathname, RATE = 24000;
+// sid — диктор в модели, pitch — во сколько раз выше человека, tempo — скорость речи.
+const VOICES = { puff: { sid: 2, pitch: 1.25, tempo: 0.92 }, ears: { sid: 4, pitch: 1.45, tempo: 1.06 }, frost: { sid: 8, pitch: 1.3, tempo: 0.95 } };
 let tts;
 
-export function speak(text, pet) {
-  const { pitch, tempo } = VOICES[petId(pet)] ?? VOICES.puff;
+/** Без тишины по краям и с одной громкостью у всех. */
+function tidy(x) {
+  let a = 0, b = x.length - 1;
+  while (a < b && Math.abs(x[a]) < 0.012) a++;
+  while (b > a && Math.abs(x[b]) < 0.012) b--;
+  const y = x.slice(Math.max(0, a - 400), b + 900), rms = Math.sqrt(y.reduce((s, v) => s + v * v, 0) / y.length) || 1;
+  return y.map((v) => Math.tanh((v * 0.143) / rms) * 0.92);
+}
+
+export function speak(text, pet, lang) {
+  const { sid, pitch, tempo } = VOICES[petId(pet)] ?? VOICES.puff;
   tts ??= new sherpa.OfflineTts({
-    model: { vits: { model: DIR + 'ru_RU-irina-medium.onnx', tokens: DIR + 'tokens.txt', dataDir: DIR + 'espeak-ng-data' }, numThreads: 1 },
+    model: { supertonic: { durationPredictor: D + 'duration_predictor.int8.onnx', textEncoder: D + 'text_encoder.int8.onnx', vectorEstimator: D + 'vector_estimator.int8.onnx', vocoder: D + 'vocoder.int8.onnx', ttsJson: D + 'tts.json', unicodeIndexer: D + 'unicode_indexer.bin', voiceStyle: D + 'voice.bin' }, numThreads: 1 },
+    maxNumSentences: 1,
   });
-  const { samples, sampleRate } = tts.generate({ text, sid: 0, speed: tempo / pitch });
-  // Частота в заголовке больше настоящей: голос звучит выше, а темп возвращает speed.
-  return Buffer.from(wavBase64(samples, Math.round(sampleRate * pitch)), 'base64');
+  // Говорим медленнее во столько раз, во сколько потом поднимем: темп возвращается, а голос становится маленьким.
+  const { samples, sampleRate } = tts.generate({ text, enableExternalBuffer: false, generationConfig: new sherpa.GenerationConfig({ sid, speed: tempo / pitch, numSteps: 5, silenceScale: 0.2, extra: { lang: pickLang([lang]) } }) });
+  return Buffer.from(wavBase64(tidy(creature(samples, sampleRate, { pitch, bounce: 0.3, out: RATE })), RATE), 'base64');
 }
