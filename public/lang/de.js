@@ -1,0 +1,38 @@
+const thoughts = (n) => `${n} ${n === 1 ? 'Gedanke' : 'Gedanken'}`;
+export default {
+  ui: {
+    language: 'Sprache', loading: 'Dein Tierchen wacht auf…', again: 'Noch einmal versuchen', coming: 'Tapp, tapp… dein Tierchen läuft zu dir',
+    loginTitle: 'Ein flauschiges Tierchen, das alles lernen will', loginText: 'Das Kind erklärt. Das Tierchen denkt nach, fragt nach und merkt es sich.', loginButton: 'Mit Telegram anmelden', loginNote: 'Anmelden soll sich ein Erwachsener. Name und Telefonnummer aus Telegram speichern wir nicht.',
+    consentTitle: 'Zuerst ein paar Worte an die Erwachsenen', age: 'Wie alt ist das Kind?', micOk: 'Ich erlaube das Mikrofon, damit das Kind sprechen kann. Ohne Mikrofon kann es schreiben', agree: 'Ich bin sorgeberechtigt und stimme der Verarbeitung der Daten des Kindes zu',
+    ai: 'Das Tierchen ist ein Programm. Eine künstliche Intelligenz schreibt die Antworten, die Stimme ist künstlich erzeugt. Es kann sich irren.', whatTitle: 'Was wir speichern',
+    what1: 'Wir speichern die Nummer Ihres Telegram-Kontos, die Altersgruppe des Kindes, Name und Outfit des Tierchens und die Gedanken aus seinem Heft.', what2: 'Stimme und Nachrichten speichern wir nicht. Für die Antwort gehen sie an Dienste mit künstlicher Intelligenz, die sie weder behalten noch daraus lernen dürfen.', what3: 'Alles löschen können Sie im Heft des Tierchens unter „Für Erwachsene“.',
+    handOver: 'Telefon dem Kind geben', whom: 'Wem willst du etwas beibringen?', pet: 'Tierchen', petName: 'Wie heißt es?', meet: 'Kennenlernen',
+    dress: 'Tierchen anziehen', notebookOpen: 'Das Heft deines Tierchens', write: 'Schreib deinem Tierchen', send: 'Senden', keyboard: 'Lieber schreiben', topics: 'Wovon erzählst du mir?',
+    outfits: 'Outfits', change: 'Was ändern wir?', things: 'Sachen', done: 'Fertig', close: 'Schließen', adult: 'Für Erwachsene', adultText: 'Sprache, Alter, Erlaubnisse und Tierchen lassen sich ändern. Beim Löschen verschwinden Konto, Tierchen und Heft für immer.', settings: 'Einstellungen ändern',
+  },
+  defaultName: 'Flausch',
+  tabs: { coat: 'Farbe', scene: 'Hintergrund', head: 'Kopf', neck: 'Hals', face: 'Gesicht', stickers: 'Sticker' },
+  mic: { idle: 'Erzählen', retry: 'Noch einmal', listen: 'Fertig', think: 'Denkt nach…', type: 'Schreiben' },
+  greet: (n) => (n ? `Hallo! In meinem Heft ${n === 1 ? 'steht' : 'stehen'} schon ${thoughts(n)}. Wovon erzählst du mir heute?` : 'Hallo! Ich weiß noch gar nichts. Wovon erzählst du mir?'),
+  listening: 'Ich höre dir zu…', thinking: 'Hm… lass mich nachdenken', silence: 'Ich höre nichts. Tippe und erzähl es noch einmal', unclear: 'Das habe ich nicht verstanden. Sagst du es noch einmal?', noMic: 'Das Mikrofon geht nicht an. Schreib mir, ich kann lesen!',
+  noItem: 'Das hat nicht geladen. Zieh es noch einmal an', noGraphics: 'Dieses Telefon kann das Tierchen nicht in 3D zeigen. Aktualisieren Sie bitte den Browser oder Telegram.', noPet: 'Dein Tierchen ist nicht angekommen: Das Internet ist wohl weg. Versuchen wir es noch einmal?', noSave: 'Das Outfit wurde nicht gespeichert. Zieh es noch einmal an',
+  learned: 'Ins Heft geschrieben', prize: (thing) => `Überraschung! Bei den Outfits gibt es etwas Neues: ${thing}`, left: (n) => `Noch ${thoughts(n)}`,
+  notebook: (name) => `Das Heft: ${name}`, empty: 'Hier erscheinen die Gedanken, die du erklärst', delete: 'Alles löschen', deleteSure: 'Wirklich für immer löschen?',
+  errors: { offline: 'Ich höre dich nicht. Das Internet ist wohl weg', broken: 'Ups, mein Gedanke ist weg. Versuchen wir es noch einmal?', login: 'Bitte noch einmal anmelden', telegram: 'Die Anmeldung mit Telegram hat nicht geklappt. Noch einmal versuchen?', limit: 'Genug für heute, jetzt ruhen wir uns aus. Komm morgen wieder!', consent: 'Zuerst muss ein Erwachsener zustimmen', mic: 'Das Mikrofon wurde nicht erlaubt' },
+  intro: {
+    1: 'Tapp, tapp, tapp… Etwas Flauschiges läuft zu dir. Es weiß gar nichts über unsere Welt! Wer bringt ihm alles bei?', '1a': ['Ich!', 'Hurra! Du schaffst das!'], '1b': ['Machen wir es zusammen?', 'Na klar! Du erklärst, und ich lerne!'],
+    2: 'Ich glaube, nachts versteckt sich die Sonne unter dem Bett. Was machst du jetzt?', '2a': ['Erklären, wie es wirklich ist', 'Wie toll! Gute Erklärungen schreibe ich in mein Heft!'], '2b': ['Lachen und erklären', 'Hihi! Mit mir wird es lustig. Verbessere mich ganz oft!'],
+    3: 'Ich bin fast an der Tür! Was soll ich zum Kennenlernen anziehen?', '3a': ['Einen Hut', 'Abrakadabra! Ich komme!'], '3b': ['Eine Kappe', 'Ich rücke die Kappe zurecht und komme!'], '3c': ['Eine Schleife', 'Wie schön! Ich komme!'],
+  },
+  tellAbout: (topic) => `Davon erzähle ich dir: ${topic}`,
+  topics: [['Heute in der Schule', 'Die Schule! Was war heute am spannendsten?'], ['Tiere', 'Tiere! Von welchem erzählst du? Was kann es?'], ['Weltraum', 'Weltraum? Was ist das denn?'], ['Mein Spiel', 'Ein Spiel! Welche Regeln gibt es da?'], ['Autos', 'Autos! Warum fahren die eigentlich?'], ['Wetter', 'Das Wetter! Woher kommt der Regen?'], ['Mein Buch', 'Ein Buch! Wer ist die Hauptfigur und was passiert ihr?']],
+  names: {
+    pets: { puff: 'Flocke', ears: 'Stachel', frost: 'Brocken' },
+    coat: { original: 'Eigene Farbe', snow: 'Schnee', sky: 'Himmel', lilac: 'Flieder', lemon: 'Zitrone', mint: 'Minze', peach: 'Pfirsich', berry: 'Beere', cocoa: 'Kakao', night: 'Nacht', dawn: 'Morgenrot', rose: 'Rose' },
+    scene: { sky: 'Himmel', studio: 'Studio', snow: 'Schneefall', meadow: 'Wiese', sunset: 'Abendrot', night: 'Nacht', party: 'Party' },
+    head: { crown: 'Krone', cap: 'Doktorhut', bow: 'Satinschleife', 'bow-blue': 'Blaue Schleife', 'bow-yellow': 'Gelbe Schleife', flower: 'Blume', wizard: 'Zauberhut', pirate: 'Kapitänshut', detective: 'Detektivmütze', snapback: 'Kappe', bucket: 'Gänseblümchenhut', adventurer: 'Entdeckerhut', headphones: 'DJ-Kopfhörer' },
+    neck: { medal: 'Goldmedaille', bowtie: 'Fliege', chain: 'Sternenkette', cape: 'Heldenumhang', scarf: 'Zauberschal', tie: 'Agentenkrawatte', bandana: 'Halstuch', amulet: 'Smaragd-Amulett', camera: 'Retro-Kamera', lei: 'Blumenkette' },
+    face: { glasses: 'Schlaue Brille', mask: 'Heldenmaske', cinema3d: '3D-Brille', aviator: 'Pilotenbrille', hearts: 'Herzbrille', goggles: 'Dampfbrille', visor: 'Neonvisier', pixel: 'Pixelbrille', stars: 'Sternbrille', monocle: 'Monokel' },
+    stickers: { star: 'Stern', heart: 'Herz', bolt: 'Blitz', moon: 'Mond', flower: 'Blume', paw: 'Pfote' },
+  },
+};

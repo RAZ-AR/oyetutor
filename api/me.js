@@ -3,7 +3,7 @@ import { body, currentUser, factsOf, handle, HttpError, profile, sql } from './_
 import { checkLook, PETS } from './_lib/look.js';
 import { petId } from '../public/pets.js';
 
-const bad = () => new HttpError(400, 'Неверный запрос');
+const bad = () => new HttpError(400, 'broken');
 
 export const GET = handle(async (req) => Response.json(await profile(await currentUser(req))));
 

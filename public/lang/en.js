@@ -1,0 +1,38 @@
+const thoughts = (n) => `${n} ${n === 1 ? 'idea' : 'ideas'}`;
+export default {
+  ui: {
+    language: 'Language', loading: 'Your pet is waking up…', again: 'Try again', coming: 'Pit-a-pat… your pet is running to you',
+    loginTitle: 'A fluffy pet that wants to learn everything', loginText: 'The child explains. The pet thinks, asks again and remembers.', loginButton: 'Log in with Telegram', loginNote: 'A grown-up logs in. We don’t keep your name or phone number from Telegram.',
+    consentTitle: 'First, a word with the grown-up', age: 'How old is the child?', micOk: 'I allow the microphone so the child can talk. Without it, they can type', agree: 'I am the parent or guardian and I agree to the processing of the child’s data',
+    ai: 'The pet is a computer program. Artificial intelligence writes its replies and its voice is synthetic. It can make mistakes.', whatTitle: 'What we store',
+    what1: 'We store your Telegram account number, the child’s age group, the pet’s name and outfit, and the ideas the pet has written in its notebook.', what2: 'We don’t store the child’s voice or messages. To get a reply, they are sent to artificial intelligence services that are not allowed to keep them or learn from them.', what3: 'You can delete everything in the pet’s notebook, under “For the grown-up”.',
+    handOver: 'Hand the phone to the child', whom: 'Who will you teach?', pet: 'Pet', petName: 'What is your pet’s name?', meet: 'Say hello',
+    dress: 'Dress up your pet', notebookOpen: 'Your pet’s notebook', write: 'Write to your pet', send: 'Send', keyboard: 'Type instead', topics: 'What will you tell me about?',
+    outfits: 'Outfits', change: 'What to change', things: 'Things', done: 'Done', close: 'Close', adult: 'For the grown-up', adultText: 'You can change the language, age, permissions and pet. Deleting erases the account, the pet and the notebook for good.', settings: 'Change settings',
+  },
+  defaultName: 'Fluff',
+  tabs: { coat: 'Colour', scene: 'Background', head: 'Head', neck: 'Neck', face: 'Face', stickers: 'Stickers' },
+  mic: { idle: 'Tell me', retry: 'Try again', listen: 'Done', think: 'Thinking…', type: 'Write' },
+  greet: (n) => (n ? `Hi! My notebook already has ${thoughts(n)}. What will you tell me about today?` : 'Hi! I don’t know anything yet. What will you tell me about?'),
+  listening: 'I’m listening…', thinking: 'Hmm… let me think', silence: 'I can’t hear anything. Tap and tell me again', unclear: 'I didn’t catch that. Can you say it again?', noMic: 'The microphone won’t turn on. Write to me, I can read!',
+  noItem: 'That didn’t load. Try putting it on again', noGraphics: 'This phone can’t show the 3D pet. Try updating your browser or Telegram.', noPet: 'Your pet didn’t make it: the internet seems to be gone. Shall we try again?', noSave: 'The outfit wasn’t saved. Put it on again',
+  learned: 'Written in the notebook', prize: (thing) => `Surprise! There’s something new in your outfits: ${thing.toLowerCase()}`, left: (n) => `${thoughts(n)} to go`,
+  notebook: (name) => `${name}’s notebook`, empty: 'The ideas you explain will appear here', delete: 'Delete everything', deleteSure: 'Really delete it forever?',
+  errors: { offline: 'I can’t hear you. The internet seems to be gone', broken: 'Oops, I lost my thought. Shall we try again?', login: 'Please log in again', telegram: 'Telegram login didn’t work. Shall we try again?', limit: 'That’s enough for today, time to rest. Come back tomorrow!', consent: 'A grown-up needs to agree first', mic: 'The grown-up hasn’t allowed the microphone' },
+  intro: {
+    1: 'Pit-a-pat, pit-a-pat… Someone fluffy is running to you. This little one knows nothing about our world! So who will be the teacher?', '1a': ['Me!', 'Hooray! You will be great at it!'], '1b': ['Can we do it together?', 'Of course! You explain, and I learn!'],
+    2: 'I think the sun hides under the bed at night. What will you do?', '2a': ['Explain how it really is', 'That is great! I will write good explanations in my notebook!'], '2b': ['Laugh and explain', 'Hee hee! I can be very funny. Please correct me often!'],
+    3: 'I am almost at the door! What should I wear to meet you?', '3a': ['A hat', 'Abracadabra! Here I come!'], '3b': ['A cap', 'Let me fix my cap. Here I come!'], '3c': ['A bow', 'So pretty! Here I come!'],
+  },
+  tellAbout: (topic) => `I want to tell you about this: ${topic.toLowerCase()}`,
+  topics: [['School today', 'School! What was the most interesting thing there today?'], ['Animals', 'Animals! Which one will you tell me about? What can it do?'], ['Space', 'Space? What is that?'], ['My game', 'A game! What are the rules?'], ['Cars', 'Cars! What makes them go?'], ['Weather', 'Weather! Where does rain come from?'], ['My book', 'A book! Who is the main character and what happened to them?']],
+  names: {
+    pets: { puff: 'Drift', ears: 'Prickle', frost: 'Boulder' },
+    coat: { original: 'Own colour', snow: 'Snow', sky: 'Sky', lilac: 'Lilac', lemon: 'Lemon', mint: 'Mint', peach: 'Peach', berry: 'Berry', cocoa: 'Cocoa', night: 'Night', dawn: 'Dawn', rose: 'Rose' },
+    scene: { sky: 'Sky', studio: 'Studio', snow: 'Snowfall', meadow: 'Meadow', sunset: 'Sunset', night: 'Night', party: 'Party' },
+    head: { crown: 'Crown', cap: 'Graduation cap', bow: 'Satin bow', 'bow-blue': 'Blue bow', 'bow-yellow': 'Yellow bow', flower: 'Flower', wizard: 'Wizard hat', pirate: 'Captain’s hat', detective: 'Detective hat', snapback: 'Cap', bucket: 'Daisy hat', adventurer: 'Explorer hat', headphones: 'DJ headphones' },
+    neck: { medal: 'Gold medal', bowtie: 'Bow tie', chain: 'Star chain', cape: 'Hero cape', scarf: 'Young wizard’s scarf', tie: 'Agent’s tie', bandana: 'Bandana', amulet: 'Emerald amulet', camera: 'Retro camera', lei: 'Flower garland' },
+    face: { glasses: 'Clever glasses', mask: 'Hero mask', cinema3d: '3D glasses', aviator: 'Aviators', hearts: 'Heart glasses', goggles: 'Steam goggles', visor: 'Neon visor', pixel: 'Pixel glasses', stars: 'Star glasses', monocle: 'Monocle' },
+    stickers: { star: 'Star', heart: 'Heart', bolt: 'Lightning', moon: 'Moon', flower: 'Flower', paw: 'Paw' },
+  },
+};

@@ -1,4 +1,4 @@
-// Heuristic Russian visemes timed against the decoded speech envelope. No phoneme
+// Heuristic visemes (Russian, English, French, Spanish, German) timed against the decoded speech envelope. No phoneme
 // timings are available: the waveform supplies the clock, not the identity of sounds.
 const FRAME = .01;
 const smooth = (lo, hi, value) => {
@@ -34,7 +34,20 @@ function numberWord(digits) {
   return n ? `${hundreds[Math.floor(n / 100)]} ${last}` : digitWords[0];
 }
 
-function tokenize(text) {
+// Latin spelling → the letters below, as they sound. Only what changes the lips: rounded or spread vowels,
+// silent letters, letters that close the lips in one language and not in another.
+const SPELL = {
+  en: [[/\bwh?/g, 'u'], [/tion/g, 'shn'], [/igh/g, 'ai'], [/ee|ea|ie/g, 'i'], [/oo|ou(?=[lt])/g, 'u'], [/ou|ow/g, 'ao'], [/ph/g, 'f'], [/kn/g, 'n'], [/(?<=[a-z]{2}[^aeiouy\s])e\b/g, ''], [/y\b/g, 'i']],
+  fr: [[/eaux?|aux?/g, 'o'], [/ou/g, 'u'], [/oi/g, 'ua'], [/u(?=[^aeiou])/g, 'u'], [/ph/g, 'f'], [/qu/g, 'k'], [/[ae]n(?=[^aeiouyn]|$)|[ae]m(?=[bp])/g, 'a'], [/on(?=[^aeiouyn]|$)/g, 'o'], [/ai|ei/g, 'e'], [/(?<=[a-z]{2})(?:ent|es|e)\b/g, ''], [/(?<=[a-z]{2})[tdsxzp]\b/g, ''], [/h/g, '']],
+  es: [[/qu/g, 'k'], [/gu(?=[ei])/g, 'g'], [/ll/g, 'j'], [/v/g, 'b'], [/h/g, ''], [/y\b/g, 'i']],
+  de: [[/tsch|sch/g, 's'], [/ei|ai/g, 'ai'], [/eu|äu/g, 'oi'], [/ie/g, 'i'], [/[öü]/g, 'u'], [/v/g, 'f'], [/w/g, 'v'], [/ph/g, 'f'], [/h(?=[^aeiouäöü]|$)/g, '']],
+};
+function spell(text, lang) {
+  for (const [from, to] of SPELL[lang] ?? []) text = text.replace(from, to);
+  return lang === 'ru' ? text : text.replace(/[à-öø-ÿœßñ]/g, (c) => ({ œ: 'o', ß: 's', ø: 'o' })[c] ?? c.normalize('NFD')[0]);
+}
+
+function tokenize(text, lang) {
   const tokens = [];
   let weight = 0, previous = '', punctuation = 0;
   const push = (type, factor = 1) => {
@@ -43,8 +56,9 @@ function tokenize(text) {
     weight += length * factor;
     punctuation = 0;
   };
-  for (const c of text.toLowerCase().normalize('NFC').replace(/\d+/g, (digits) => ` ${numberWord(digits)} `)) {
-    if (/[,.!?;:…—–]/.test(c)) { punctuation = Math.max(punctuation, /[.!?…]/.test(c) ? 1 : .64); previous = ''; continue; }
+  // Other languages: a digit is worth about two syllables, that is enough for the lips.
+  for (const c of spell(text.toLowerCase().normalize('NFC').replace(/\d+/g, (digits) => (lang === 'ru' ? ` ${numberWord(digits)} ` : 'ane'.repeat(digits.length))), lang)) {
+    if (/[,.!?¡¿;:…—–]/.test(c)) { punctuation = Math.max(punctuation, /[.!?…]/.test(c) ? 1 : .64); previous = ''; continue; }
     if (/[ёюея]/.test(c) && (!previous || !consonants.includes(previous))) push('glide', .52);
     if (/[мбпmbp]/.test(c)) push('seal');
     else if (/[аяa]/.test(c)) push('a');
@@ -139,8 +153,8 @@ function locate(items, predicate) {
  * or outside playback. Pass elapsed playback seconds (e.g. context.currentTime
  * minus source start time), not time since the last animation frame.
  */
-export function buildSpeechCues(text, audioBuffer) {
-  const { tokens, weight } = tokenize(typeof text === 'string' ? text : '');
+export function buildSpeechCues(text, audioBuffer, lang = 'ru') {
+  const { tokens, weight } = tokenize(typeof text === 'string' ? text : '', lang);
   if (!tokens.length) return () => null;
   const wave = waveform(audioBuffer);
   if (!wave) return () => null;

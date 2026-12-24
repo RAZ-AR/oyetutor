@@ -77,7 +77,7 @@ export function stopPlaying() { stops++; playing?.stop(); }
  * Проигрывает ответ, промис завершается в конце или после stopPlaying().
  * onStart получает всё для губ: { cues, duration, level(), time() }. Звук начинается чуть позже, чтобы питомец успел открыть рот.
  */
-export async function play(arrayBuffer, text, onStart) {
+export async function play(arrayBuffer, text, onStart, lang = 'ru') {
   const before = stops, buffer = await ctx.decodeAudioData(arrayBuffer);
   if (stops !== before) return; // остановили, пока звук раскодировался
   const src = new AudioBufferSourceNode(ctx, { buffer }), an = new AnalyserNode(ctx, { fftSize: 512 }), buf = new Float32Array(an.fftSize);
@@ -87,7 +87,7 @@ export async function play(arrayBuffer, text, onStart) {
   const start = ctx.currentTime + 0.3;
   playing = src;
   src.start(start);
-  onStart({ cues: buildSpeechCues(text, buffer), duration: buffer.duration, level: () => Math.min(1, loudness(an, buf) * 4), time: () => ctx.currentTime - start - (ctx.outputLatency || 0) });
+  onStart({ cues: buildSpeechCues(text, buffer, lang), duration: buffer.duration, level: () => Math.min(1, loudness(an, buf) * 4), time: () => ctx.currentTime - start - (ctx.outputLatency || 0) });
   await ended;
   src.disconnect();
   if (playing === src) playing = null;

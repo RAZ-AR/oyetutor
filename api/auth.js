@@ -14,7 +14,7 @@ export const POST = handle(async (req) => {
       });
   } catch (e) {
     console.error(e);
-    throw new HttpError(401, 'Не получилось войти через Telegram');
+    throw new HttpError(401, 'telegram');
   }
   const [user] = await sql`
     insert into users (telegram_id) values (${telegramId})
