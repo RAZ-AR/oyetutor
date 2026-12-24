@@ -3,11 +3,11 @@ import assert from 'node:assert/strict';
 import { INTRO } from '../public/intro.js';
 import { MOODS } from '../public/pet/acting.js';
 
-// Без браузера: рисунки не грузятся, проверяем только время жизни знаков.
-globalThis.Image = class { decode() { return new Promise(() => {}); } };
-globalThis.document = { fonts: { load() {} }, createElement: () => ({ getContext: () => ctx }) };
+// Без браузера: рисовать некуда, проверяем только время жизни знаков.
+globalThis.Path2D = class { lineTo() {} moveTo() {} closePath() {} };
+globalThis.document = { createElementNS: () => ({ setAttribute() {}, getTotalLength: () => 20, getPointAtLength: (l) => ({ x: l, y: l * l }) }) };
 globalThis.matchMedia = () => ({ matches: false });
-const ctx = new Proxy({}, { get: (o, k) => o[k] ?? (k === 'measureText' ? () => ({ actualBoundingBoxAscent: 9, actualBoundingBoxDescent: 1, width: 9 }) : () => ({ addColorStop() {} })) });
+const ctx = new Proxy({}, { get: (o, k) => o[k] ?? (() => {}) });
 globalThis.devicePixelRatio = 1;
 let next; globalThis.requestAnimationFrame = (f) => { next = f; return 1; };
 const { createSigns } = await import('../public/signs.js');
