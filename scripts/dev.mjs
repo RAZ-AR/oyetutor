@@ -7,7 +7,8 @@ import { extname } from 'node:path';
 import { checkLook } from '../api/_lib/look.js';
 import { speak } from '../api/_lib/voice.js';
 import { pickLang } from '../public/lang.js';
-import { LESSONS } from '../public/lessons.js';
+import { CHECK_SAY, LESSONS } from '../public/lessons.js';
+import { mark } from '../api/_lib/recall.js';
 
 const HOST = process.env.HOST ?? '127.0.0.1';
 const PUBLIC = new URL('../public', import.meta.url).pathname, TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.jpg': 'image/jpeg', '.png': 'image/png' };
@@ -20,21 +21,32 @@ const REPLIES = { // [что говорит, что записал]
   es: [['¡Hala! ¿Entonces las hojas son verdes porque atrapan la luz? ¿Y qué hacen por la noche?', 'Las hojas son verdes porque atrapan la luz'], ['¡Ahora lo entiendo! Lo apunto antes de que se me olvide.', 'El agua se convierte en vapor cuando tiene calor'], ['Uy, me lío. ¿Me lo enseñas con un ejemplo?', ''], ['¡Viva, ha salido! ¿Hacemos otro?', 'Siete por ocho son cincuenta y seis']],
   de: [['Oh! Blätter sind also grün, weil sie das Licht fangen? Und was machen sie nachts?', 'Blätter sind grün, weil sie das Licht fangen'], ['Jetzt verstehe ich es! Das schreibe ich schnell auf.', 'Wasser wird zu Dampf, wenn es heiß ist'], ['Ups, ich komme durcheinander. Zeigst du es mir an einem Beispiel?', ''], ['Hurra, es klappt! Machen wir noch eins?', 'Sieben mal acht ist sechsundfünfzig']],
 };
-const me = { consent: false, age: '7-9', mic: false, pet: null, name: null, look: {}, facts: [], lessons: {} };
+const me = { consent: false, age: '7-9', mic: false, remind: false, pet: null, name: null, look: {}, facts: [], lessons: {} };
 let turn = 0;
 
 async function api(path, method, body) {
   if (path === 'me' && method === 'PATCH') {
-    if (body.consent) Object.assign(me, { consent: true, age: body.age, mic: body.mic });
+    if (body.consent) Object.assign(me, { consent: true, age: body.age, mic: body.mic, remind: body.remind });
     if (body.pet) Object.assign(me, { pet: body.pet, name: body.name });
     if (body.look) me.look = checkLook(body.look, me.facts.length) ?? me.look;
   }
   if (path === 'me' && method === 'DELETE') turn = 0, Object.assign(me, { consent: false, pet: null, name: null, look: {}, facts: [], lessons: {} });
   if (path === 'me') return me;
+  // Проверка: с первого раза ответ неверный, если ребёнок написал «не так» или не помнит. AGO=3 или 14 — экзамен сдан столько дней назад.
+  if (path === 'talk' && body.check) {
+    const { lesson: id, stage, question: q, ask, skip } = body.check, lang = pickLang([body.lang]), say = (text) => ({ text, lang });
+    if (ask) return { voice: say(`${LESSONS[id][lang].mixed[q]} ${CHECK_SAY[lang].isIt}`) };
+    const row = me.lessons[id] ??= { notes: {}, checks: {}, started_at: new Date(Date.now() - 864e5), tried_at: null, passed_at: null }, before = stage === 'before';
+    const { entry, say: phrase, next } = mark(row.checks[stage]?.[q + 1], !skip && body.text !== 'не так', body.text ?? (skip ? '' : '…'));
+    me.lessons = { ...me.lessons, [id]: { ...row, checks: { ...row.checks, [stage]: { ...row.checks[stage], [q + 1]: entry } } } };
+    const text = CHECK_SAY[lang][before ? 'before' : phrase];
+    return { heard: body.text ?? (skip ? '' : '…'), text, mood: before ? 'surprised' : entry.ok ? 'joy' : 'confused', next: before || next, lessons: me.lessons, voice: say(text) };
+  }
+  if (path === 'event') return { ok: true };
   // Урок: каждая реплика отвечает на следующий вопрос словами из истории. Экзамен открыт сразу: урок как будто был вчера. Последний ответ с первого раза неверный.
   if (path === 'talk' && (body.lesson || body.exam)) {
     const id = body.lesson ?? body.exam, lang = pickLang([body.lang]), { story, questions, dunno } = LESSONS[id][lang];
-    const row = me.lessons[id] ??= { notes: {}, started_at: new Date(Date.now() - 864e5), tried_at: null, passed_at: null }, open = questions.findIndex((_, i) => !row.notes[i + 1]);
+    const row = me.lessons[id] ??= { notes: {}, checks: {}, started_at: new Date(Date.now() - 864e5), tried_at: null, passed_at: null }, open = questions.findIndex((_, i) => !row.notes[i + 1]);
     const say = (text) => ({ text, lang });
     if (body.lesson) {
       if (open >= 0) me.lessons = { ...me.lessons, [id]: { ...row, notes: { ...row.notes, [open + 1]: { text: body.text ?? story[LESSONS[id].where[open]] } } } };
@@ -42,7 +54,7 @@ async function api(path, method, body) {
       return { heard: body.text ?? '…', text, mood: 'gotit', learned: '', facts: me.facts, lessons: me.lessons, voice: say(text) };
     }
     const answers = questions.map((_, i) => { const n = row.notes[i + 1]; return { text: n?.text ?? dunno, ok: !!n && (!!row.tried_at || i < 3) }; }).map((a) => ({ ...a, voice: say(a.text) })), passed = answers.every((a) => a.ok), now = new Date();
-    me.lessons = { [id]: { ...row, tried_at: now, passed_at: passed ? now : null, notes: Object.fromEntries(answers.flatMap(({ text, ok }, i) => (ok ? [[i + 1, { text, ok }]] : []))) } };
+    me.lessons = { ...me.lessons, [id]: { ...row, tried_at: now, passed_at: passed ? new Date(now - (process.env.AGO ?? 0) * 864e5) : null, notes: Object.fromEntries(answers.flatMap(({ text, ok }, i) => (ok ? [[i + 1, { text, ok }]] : []))) } };
     if (passed) me.facts = [...me.facts, ...answers.map((a, i) => ({ id: 1000 + i, text: a.text }))];
     return { answers, passed, facts: me.facts, lessons: me.lessons };
   }
