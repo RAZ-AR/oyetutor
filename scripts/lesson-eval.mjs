@@ -1,4 +1,4 @@
-// Как настоящая модель засчитывает ответы по урокам: CLOUDFLARE_ACCOUNT_ID=… CLOUDFLARE_AI_TOKEN=… node scripts/lesson-eval.mjs
+// Как настоящая модель засчитывает ответы по урокам: CLOUDFLARE_ACCOUNT_ID=… CLOUDFLARE_AI_TOKEN=… node scripts/lesson-eval.mjs [grade — без разговора на уроке]
 // Запускать после правки grade() или текста урока. Один прогон — примерно 700 нейронов из 10 000 в сутки, лимит общий с сайтом.
 import { grade } from '../api/_lib/lesson.js';
 import { answer } from '../api/_lib/pet.js';
@@ -68,7 +68,7 @@ const jobs = [
     const right = await grade({ ...w, questions: [...w.questions, w.talk] }, { [q + 1]: note });
     line(right.includes(q + 1) === !!want, 'проверка', lang, `q${q + 1}`, `ждали ${want}:`, text);
   }),
-  ...TEACH.map(([lang, want, text]) => async () => {
+  ...(process.argv[2] === 'grade' ? [] : TEACH).map(([lang, want, text]) => async () => {
     const { title, questions } = L[lang], out = await answer({ user: { pet_name: 'Puff', age: '7-9' }, facts: [], history: [], text, lang, lesson: { id: 'fireflies', title, questions, notes: {} } });
     const got = (out.notes ?? []).map((n) => n.question).sort().join('');
     line(got === want, 'урок', lang, `ждали «${want}», вышло «${got}»:`, text, '→', out.text);
