@@ -1,6 +1,6 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "buildCommand": "node scripts/lesson-eval.mjs grade; exit 1",
+  "buildCommand": "npm run build",
   "outputDirectory": "public",
   "regions": ["fra1"],
   "functions": {
