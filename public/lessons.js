@@ -3,6 +3,7 @@
 // checks: какие вопросы питомец путает сразу после урока (mix), через 3 и 14 дней после экзамена. mixed — как он путает.
 // talk — вопрос о новой ситуации: его видит взрослый, а на 14-й день задаёт питомец. answers — верные ответы, последний на talk; питомец говорит их после второй ошибки.
 // where: в каком абзаце истории ответ на каждый вопрос, talkAt — на talk. Вопросы видит нейросеть-питомец, поэтому ответов в них быть не должно.
+// pics — кто нарисовал: у каждого абзаца своя картинка lesson/<урок>/pics/<номер с нуля>.jpg. Строку об авторе требует лицензия CC BY.
 export const LESSONS = {
   day: {
     where: [2, 1, 1, 3],
@@ -77,6 +78,88 @@ export const LESSONS = {
       mixed: ['Ich weiß es noch! Nachts schläft die Sonne unter der Erde.', 'Ich weiß es noch! Die Erde steht still und die Sonne läuft um sie herum.', 'Ich weiß es noch! Es wird Nacht, weil die Sonne ausgeht.', 'Ich weiß es noch! Tag und Nacht dauern zusammen zehn Stunden.'],
       answers: ['Die Sonne geht nirgendwohin: Sie scheint für die Kinder auf der anderen Seite der Erde.', 'Die Erde dreht sich die ganze Zeit, wie ein Kreisel.', 'Es wird Nacht, wenn sich unsere Seite der Erde von der Sonne wegdreht.', 'Ein Tag und eine Nacht dauern zusammen vierundzwanzig Stunden.', 'Dort ist es Nacht, und die Kinder schlafen.'],
       talk: 'Wenn wir zu Mittag essen, was machen dann die Kinder auf der anderen Seite der Erde?',
+      dunno: 'Oh… Das weiß ich noch nicht.',
+    },
+  },
+  fireflies: {
+    where: [1, 2, 3, 4],
+    talkAt: 2,
+    before: 0,
+    pics: 'Samidha Gunjal / Pratham Books StoryWeaver, CC BY 4.0',
+    checks: { mix: [2], d3: [0, 1], d14: [3, 2] },
+    ru: {
+      title: 'Почему светятся светлячки',
+      story: [
+        'Летней ночью Лео увидел в лесу жёлтые огоньки. «Кто зажёг столько крошечных лампочек?» — удивился он.',
+        '«Это не лампочки, а жуки, светлячки, — сказала сестра. — Свет рождается у них в животе, когда особое вещество встречается с воздухом. Он совсем не горячий».',
+        'Светлячки мигают, чтобы найти друг друга в темноте. У каждого вида свой сигнал, и он значит: «Я здесь!»',
+        'К огонькам подкралась кошка. Лизнула один и скривилась: светлячки очень невкусные! Теперь она знает: если светится, есть не надо.',
+        '«А кто ещё умеет светиться?» — спросил Лео. «Медузы и рыбы глубоко в море, — ответила сестра. — Там всегда темно».',
+      ],
+      questions: ['Откуда у светлячка берётся свет?', 'Зачем светлячки мигают друг другу?', 'Почему кошка не стала есть светлячка?', 'Кто ещё умеет светиться?'],
+      mixed: ['Я помню! У светлячка внутри маленькая батарейка.', 'Я помню! Светлячки мигают друг другу, чтобы согреться.', 'Я помню! Кошка не стала есть светлячка, потому что обожглась.', 'Я помню! Ещё умеют светиться кошки и собаки.'],
+      answers: ['Свет рождается у светлячка в животе, когда особое вещество встречается с воздухом.', 'Светлячки мигают, чтобы найти друг друга в темноте.', 'Кошка не стала есть светлячка, потому что он очень невкусный.', 'Ещё светятся медузы и рыбы глубоко в море.', 'Фонари светят ярче, и огоньки светлячков рядом с ними не видно.'],
+      talk: 'Почему рядом с яркими фонарями светлячкам трудно найти друг друга?',
+      dunno: 'Ой… А этого я пока не знаю.',
+    },
+    en: {
+      title: 'Why Fireflies Glow',
+      story: [
+        'One summer night Leo saw yellow lights in the forest. “Who switched on so many tiny lamps?” he wondered.',
+        '“They are not lamps, they are beetles called fireflies,” said his sister. “The light is made in their belly when a special substance meets air. It is not hot at all.”',
+        'Fireflies flash to find each other in the dark. Every kind has its own signal, and it means: “I am here!”',
+        'A cat crept up to the lights. She licked one and made a face: fireflies taste awful! Now she knows: if it glows, don’t eat it.',
+        '“And who else can glow?” asked Leo. “Jellyfish and fish deep in the sea,” said his sister. “It is always dark down there.”',
+      ],
+      questions: ['Where does a firefly’s light come from?', 'Why do fireflies flash at each other?', 'Why didn’t the cat eat the firefly?', 'Who else can glow?'],
+      mixed: ['I remember! A firefly has a little battery inside.', 'I remember! Fireflies flash at each other to keep warm.', 'I remember! The cat didn’t eat the firefly because she got burned.', 'I remember! Cats and dogs can glow too.'],
+      answers: ['The light is made in the firefly’s belly when a special substance meets air.', 'Fireflies flash to find each other in the dark.', 'The cat didn’t eat the firefly because it tastes awful.', 'Jellyfish and fish deep in the sea can glow too.', 'The street lamps are brighter, so the fireflies’ little lights can’t be seen next to them.'],
+      talk: 'Why is it hard for fireflies to find each other near bright street lamps?',
+      dunno: 'Oh… I don’t know that one yet.',
+    },
+    fr: {
+      title: 'Pourquoi les lucioles brillent',
+      story: [
+        'Une nuit d’été, Léo voit des lumières jaunes dans la forêt. « Qui a allumé toutes ces petites lampes ? » s’étonne-t-il.',
+        '« Ce ne sont pas des lampes, ce sont des insectes, des lucioles, dit sa sœur. La lumière naît dans leur ventre, quand une substance spéciale rencontre l’air. Elle n’est pas chaude du tout. »',
+        'Les lucioles clignotent pour se retrouver dans le noir. Chaque espèce a son signal, et il veut dire : « Je suis là ! »',
+        'Une chatte s’approche des lumières. Elle en lèche une et fait la grimace : les lucioles ont très mauvais goût ! Maintenant, elle le sait : si ça brille, ça ne se mange pas.',
+        '« Et qui d’autre sait briller ? » demande Léo. « Des méduses et des poissons, tout au fond de la mer, répond sa sœur. Là-bas, il fait toujours noir. »',
+      ],
+      questions: ['D’où vient la lumière de la luciole ?', 'Pourquoi les lucioles se font-elles des signaux ?', 'Pourquoi la chatte n’a-t-elle pas mangé la luciole ?', 'Qui d’autre sait briller ?'],
+      mixed: ['Je me souviens ! La luciole a une petite pile à l’intérieur.', 'Je me souviens ! Les lucioles se font des signaux pour se réchauffer.', 'Je me souviens ! La chatte n’a pas mangé la luciole parce qu’elle s’est brûlée.', 'Je me souviens ! Les chats et les chiens savent briller aussi.'],
+      answers: ['La lumière naît dans le ventre de la luciole, quand une substance spéciale rencontre l’air.', 'Les lucioles clignotent pour se retrouver dans le noir.', 'La chatte n’a pas mangé la luciole parce qu’elle a très mauvais goût.', 'Des méduses et des poissons brillent aussi, tout au fond de la mer.', 'Les lampadaires éclairent plus fort, et on ne voit plus les petites lumières des lucioles.'],
+      talk: 'Pourquoi les lucioles ont-elles du mal à se retrouver près des lampadaires ?',
+      dunno: 'Oh… Ça, je ne le sais pas encore.',
+    },
+    es: {
+      title: 'Por qué brillan las luciérnagas',
+      story: [
+        'Una noche de verano, Leo vio luces amarillas en el bosque. «¿Quién ha encendido tantas lamparitas?», se preguntó.',
+        '«No son lamparitas, son unos escarabajos, las luciérnagas», dijo su hermana. «La luz nace en su barriga cuando una sustancia especial se junta con el aire. No quema nada».',
+        'Las luciérnagas parpadean para encontrarse en la oscuridad. Cada especie tiene su señal, y significa: «¡Estoy aquí!».',
+        'Una gata se acercó a las luces. Lamió una y puso mala cara: ¡las luciérnagas saben fatal! Ahora ya lo sabe: si brilla, no se come.',
+        '«¿Y quién más sabe brillar?», preguntó Leo. «Las medusas y los peces del fondo del mar», respondió su hermana. «Allí siempre está oscuro».',
+      ],
+      questions: ['¿De dónde sale la luz de la luciérnaga?', '¿Para qué se hacen señales las luciérnagas?', '¿Por qué la gata no se comió la luciérnaga?', '¿Quién más sabe brillar?'],
+      mixed: ['¡Me acuerdo! La luciérnaga tiene una pila pequeña dentro.', '¡Me acuerdo! Las luciérnagas se hacen señales para calentarse.', '¡Me acuerdo! La gata no se comió la luciérnaga porque se quemó.', '¡Me acuerdo! Los gatos y los perros también saben brillar.'],
+      answers: ['La luz nace en la barriga de la luciérnaga cuando una sustancia especial se junta con el aire.', 'Las luciérnagas parpadean para encontrarse en la oscuridad.', 'La gata no se comió la luciérnaga porque sabe fatal.', 'También brillan las medusas y los peces del fondo del mar.', 'Las farolas brillan más que las luciérnagas, y a su lado no se ven sus lucecitas.'],
+      talk: '¿Por qué a las luciérnagas les cuesta encontrarse cerca de las farolas?',
+      dunno: 'Uy… Eso todavía no lo sé.',
+    },
+    de: {
+      title: 'Warum Glühwürmchen leuchten',
+      story: [
+        'In einer Sommernacht sah Leo gelbe Lichter im Wald. „Wer hat so viele winzige Lampen angemacht?“, staunte er.',
+        '„Das sind keine Lampen, das sind Käfer, die Glühwürmchen“, sagte seine Schwester. „Das Licht entsteht in ihrem Bauch, wenn ein besonderer Stoff auf Luft trifft. Es ist überhaupt nicht heiß.“',
+        'Glühwürmchen leuchten, um sich im Dunkeln zu finden. Jede Art hat ihr eigenes Zeichen, und es heißt: „Ich bin hier!“',
+        'Eine Katze schlich sich an die Lichter heran. Sie leckte an einem und verzog das Gesicht: Glühwürmchen schmecken scheußlich! Jetzt weiß sie: Was leuchtet, frisst man nicht.',
+        '„Und wer kann noch leuchten?“, fragte Leo. „Quallen und Fische tief im Meer“, sagte seine Schwester. „Dort ist es immer dunkel.“',
+      ],
+      questions: ['Woher kommt das Licht der Glühwürmchen?', 'Warum geben Glühwürmchen einander Lichtzeichen?', 'Warum hat die Katze das Glühwürmchen nicht gefressen?', 'Wer kann noch leuchten?'],
+      mixed: ['Ich weiß es noch! Glühwürmchen haben eine kleine Batterie im Bauch.', 'Ich weiß es noch! Glühwürmchen geben einander Lichtzeichen, um sich zu wärmen.', 'Ich weiß es noch! Die Katze hat das Glühwürmchen nicht gefressen, weil sie sich verbrannt hat.', 'Ich weiß es noch! Katzen und Hunde können auch leuchten.'],
+      answers: ['Das Licht entsteht im Bauch der Glühwürmchen, wenn ein besonderer Stoff auf Luft trifft.', 'Glühwürmchen leuchten, um sich im Dunkeln zu finden.', 'Die Katze hat das Glühwürmchen nicht gefressen, weil es scheußlich schmeckt.', 'Auch Quallen und Fische tief im Meer können leuchten.', 'Die Laternen sind heller, und neben ihnen sieht man die kleinen Lichter der Glühwürmchen nicht.'],
+      talk: 'Warum finden sich Glühwürmchen neben hellen Straßenlaternen so schwer?',
       dunno: 'Oh… Das weiß ich noch nicht.',
     },
   },

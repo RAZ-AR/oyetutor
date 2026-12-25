@@ -25,7 +25,7 @@ export default {
     2: 'I think the sun hides under the bed at night. What will you do?', '2a': ['Explain how it really is', 'That is great! I will write good explanations in my notebook!'], '2b': ['Laugh and explain', 'Hee hee! I can be very funny. Please correct me often!'],
     3: 'I am almost at the door! What should I wear to meet you?', '3a': ['A hat', 'Abracadabra! Here I come!'], '3b': ['A cap', 'Let me fix my cap. Here I come!'], '3c': ['A bow', 'So pretty! Here I come!'],
   },
-  lesson: {
+  lesson: { pics: (by) => `Pictures: ${by}, cropped.`,
     ask: (t) => `I have an exam soon: “${t}”. Learn this story and teach me!`, more: (t) => `The exam is soon and I don’t know everything yet: “${t}”. Will you help?`, wait: 'My exam is tomorrow, I am revising! What else will you tell me about?', exam: (t) => `My exam is today: “${t}”. Oh, I’m nervous!`, retake: 'I know more now! Shall we try the exam again?',
     read: 'Learn the story', go: 'Explain more', toExam: 'Go to the exam', know: 'Done, I’ll explain it', back: 'Close and explain', stop: 'Stop', peek: 'Take a peek', later: 'Later', home: 'Home',
     start: 'I’m listening! How did it all begin?', noted: (n, of) => `Answers in the notebook: ${n} of ${of}`, covered: 'All written down! The exam is tomorrow', coveredNow: 'All written down! Ready for the exam',

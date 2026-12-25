@@ -25,7 +25,7 @@ export default {
     2: 'Yo creo que por la noche el sol se esconde debajo de la cama. ¿Qué vas a hacer?', '2a': ['Explicarle la verdad', '¡Qué bien! ¡Las buenas explicaciones las apunto en mi cuaderno!'], '2b': ['Reírme y explicárselo', '¡Ji, ji! Conmigo te vas a reír. ¡Corrígeme muchas veces!'],
     3: '¡Ya casi estoy en la puerta! ¿Qué me pongo para conocerte?', '3a': ['Un sombrero', '¡Abracadabra! ¡Ya voy!'], '3b': ['Una gorra', 'Me coloco la gorra, ¡y ya voy!'], '3c': ['Un lazo', '¡Qué bonito! ¡Ya voy!'],
   },
-  lesson: {
+  lesson: { pics: (by) => `Dibujos: ${by}, recortados.`,
     ask: (t) => `Pronto tengo un examen: «${t}». ¡Descubre esta historia y enséñamela!`, more: (t) => `El examen es pronto y aún no lo sé todo: «${t}». ¿Me ayudas?`, wait: '¡Mañana tengo el examen, estoy repasando! ¿Qué más me cuentas?', exam: (t) => `Hoy tengo el examen: «${t}». ¡Uy, qué nervios!`, retake: '¡Ahora sé más! ¿Repetimos el examen?',
     read: 'Descubrir la historia', go: 'Seguir explicando', toExam: 'Ir al examen', know: 'Ya está, voy a explicar', back: 'Cerrar y explicar', stop: 'Parar', peek: 'Echar un vistazo', later: 'Luego', home: 'A casa',
     start: '¡Te escucho! ¿Cómo empezó todo?', noted: (n, of) => `Respuestas en el cuaderno: ${n} de ${of}`, covered: '¡Todo apuntado! El examen es mañana', coveredNow: '¡Todo apuntado! Ya podemos ir al examen',

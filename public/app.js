@@ -530,13 +530,15 @@ function openStory(peek = -1) {
   if (peek < 0) seen('story', LESSON);
   stopPlaying();
   pets.hush();
-  const { title, story: text } = story(), { where, talkAt } = LESSONS[LESSON], here = [...where, talkAt][peek] ?? -1;
+  const { title, story: text } = story(), { where, talkAt, pics } = LESSONS[LESSON], here = [...where, talkAt][peek] ?? -1;
   $('#story h1').textContent = title;
   $('#story-text').replaceChildren(...text.map((t, i) => {
     const p = document.createElement('p');
+    if (pics) p.append(Object.assign(new Image(), { src: `/lesson/${LESSON}/pics/${i}.jpg`, alt: '' })); // рисунок повторяет текст, вслух описывать нечего
     p.append(i === here ? Object.assign(document.createElement('mark'), { textContent: t }) : t);
     return p;
   }));
+  $('#pics').textContent = pics ? T.lesson.pics(pics) : '';
   $('#story-done').textContent = peek >= 0 ? T.lesson.back : T.lesson.know;
   $('#listen').textContent = T.ui.listen;
   show('story');
