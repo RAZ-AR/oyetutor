@@ -1,5 +1,5 @@
 // Как настоящая модель засчитывает ответы по уроку «Светлячки»: CLOUDFLARE_ACCOUNT_ID=… CLOUDFLARE_AI_TOKEN=… node scripts/lesson-eval.mjs
-// Запускать после правки grade() или текста урока. Один прогон — примерно 600 нейронов из 10 000 в сутки, лимит общий с сайтом.
+// Запускать после правки grade() или текста урока. Один прогон — примерно 700 нейронов из 10 000 в сутки, лимит общий с сайтом.
 import { grade } from '../api/_lib/lesson.js';
 import { answer } from '../api/_lib/pet.js';
 import { LESSONS } from '../public/lessons.js';
@@ -19,6 +19,11 @@ const EXAM = [
   ['es', '1111', ['de la barriga, con el aire', 'para encontrarse', 'porque sabe mal', 'las medusas y los peces']],
   ['es', '0101', ['del sol', 'para decir estoy aquí', 'porque tenía miedo', 'los peces del fondo']],
   ['de', '1111', ['aus dem Bauch, da kommt Luft dran', 'damit sie sich finden', 'das war eklig', 'Quallen']],
+  ['en', '0000', ['it has a tiny lamp inside', 'to scare the cat', 'she got burned', 'cats']],
+  ['fr', '0111', ['il y a une petite lampe dedans', 'pour dire je suis là', 'beurk, mauvais goût', 'des poissons au fond']],
+  ['es', '0111', ['tiene una lamparita dentro', 'se buscan', 'estaba malísima', 'medusas']],
+  ['de', '0111', ['da ist eine kleine Lampe drin', 'sie suchen sich', 'es schmeckt schlecht', 'Fische ganz tief']],
+  ['ru', '0111', ['там маленькая лампочка внутри', 'чтобы другой светлячок увидел', 'фу, горький', 'рыба с фонариком в море']],
   ['de', '1010', ['im Bauch entsteht das', 'weil ihnen langweilig ist', 'schmeckt nicht', 'Vögel']],
 ];
 // Проверка памяти: ребёнок поправляет ошибку питомца. Номер вопроса с нуля, 4 — вопрос о новой ситуации.

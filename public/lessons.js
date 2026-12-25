@@ -91,7 +91,7 @@ export const LESSONS = {
       title: 'Почему светятся светлячки',
       story: [
         'Летней ночью Лео увидел в лесу жёлтые огоньки. «Кто зажёг столько крошечных лампочек?» — удивился он.',
-        '«Это жуки, светлячки, — сказала сестра. — Свет рождается у них в животе, когда особое вещество встречается с воздухом. Он совсем не горячий».',
+        '«Это не лампочки, а жуки, светлячки, — сказала сестра. — Свет рождается у них в животе, когда особое вещество встречается с воздухом. Он совсем не горячий».',
         'Светлячки мигают, чтобы найти друг друга в темноте. У каждого вида свой сигнал, и он значит: «Я здесь!»',
         'К огонькам подкралась кошка. Лизнула один и скривилась: светлячки очень невкусные! Теперь она знает: если светится, есть не надо.',
         '«А кто ещё умеет светиться?» — спросил Лео. «Медузы и рыбы глубоко в море, — ответила сестра. — Там всегда темно».',
@@ -106,7 +106,7 @@ export const LESSONS = {
       title: 'Why Fireflies Glow',
       story: [
         'One summer night Leo saw yellow lights in the forest. “Who switched on so many tiny lamps?” he wondered.',
-        '“They are beetles called fireflies,” said his sister. “The light is made in their belly when a special substance meets air. It is not hot at all.”',
+        '“They are not lamps, they are beetles called fireflies,” said his sister. “The light is made in their belly when a special substance meets air. It is not hot at all.”',
         'Fireflies flash to find each other in the dark. Every kind has its own signal, and it means: “I am here!”',
         'A cat crept up to the lights. She licked one and made a face: fireflies taste awful! Now she knows: if it glows, don’t eat it.',
         '“And who else can glow?” asked Leo. “Jellyfish and fish deep in the sea,” said his sister. “It is always dark down there.”',
@@ -121,7 +121,7 @@ export const LESSONS = {
       title: 'Pourquoi les lucioles brillent',
       story: [
         'Une nuit d’été, Léo voit des lumières jaunes dans la forêt. « Qui a allumé toutes ces petites lampes ? » s’étonne-t-il.',
-        '« Ce sont des insectes, des lucioles, dit sa sœur. La lumière naît dans leur ventre, quand une substance spéciale rencontre l’air. Elle n’est pas chaude du tout. »',
+        '« Ce ne sont pas des lampes, ce sont des insectes, des lucioles, dit sa sœur. La lumière naît dans leur ventre, quand une substance spéciale rencontre l’air. Elle n’est pas chaude du tout. »',
         'Les lucioles clignotent pour se retrouver dans le noir. Chaque espèce a son signal, et il veut dire : « Je suis là ! »',
         'Une chatte s’approche des lumières. Elle en lèche une et fait la grimace : les lucioles ont très mauvais goût ! Maintenant, elle le sait : si ça brille, ça ne se mange pas.',
         '« Et qui d’autre sait briller ? » demande Léo. « Des méduses et des poissons, tout au fond de la mer, répond sa sœur. Là-bas, il fait toujours noir. »',
@@ -136,14 +136,14 @@ export const LESSONS = {
       title: 'Por qué brillan las luciérnagas',
       story: [
         'Una noche de verano, Leo vio luces amarillas en el bosque. «¿Quién ha encendido tantas lamparitas?», se preguntó.',
-        '«Son unos escarabajos, las luciérnagas», dijo su hermana. «La luz nace en su barriga cuando una sustancia especial se junta con el aire. No quema nada».',
+        '«No son lamparitas, son unos escarabajos, las luciérnagas», dijo su hermana. «La luz nace en su barriga cuando una sustancia especial se junta con el aire. No quema nada».',
         'Las luciérnagas parpadean para encontrarse en la oscuridad. Cada especie tiene su señal, y significa: «¡Estoy aquí!».',
         'Una gata se acercó a las luces. Lamió una y puso mala cara: ¡las luciérnagas saben fatal! Ahora ya lo sabe: si brilla, no se come.',
         '«¿Y quién más sabe brillar?», preguntó Leo. «Las medusas y los peces del fondo del mar», respondió su hermana. «Allí siempre está oscuro».',
       ],
       questions: ['¿De dónde sale la luz de la luciérnaga?', '¿Para qué se hacen señales las luciérnagas?', '¿Por qué la gata no se comió la luciérnaga?', '¿Quién más sabe brillar?'],
       mixed: ['¡Me acuerdo! La luciérnaga tiene una pila pequeña dentro.', '¡Me acuerdo! Las luciérnagas se hacen señales para calentarse.', '¡Me acuerdo! La gata no se comió la luciérnaga porque se quemó.', '¡Me acuerdo! Los gatos y los perros también saben brillar.'],
-      answers: ['La luz nace en la barriga de la luciérnaga cuando una sustancia especial se junta con el aire.', 'Las luciérnagas parpadean para encontrarse en la oscuridad.', 'La gata no se comió la luciérnaga porque sabe fatal.', 'También brillan las medusas y los peces del fondo del mar.', 'Las farolas alumbran más, y a su lado no se ven las lucecitas de las luciérnagas.'],
+      answers: ['La luz nace en la barriga de la luciérnaga cuando una sustancia especial se junta con el aire.', 'Las luciérnagas parpadean para encontrarse en la oscuridad.', 'La gata no se comió la luciérnaga porque sabe fatal.', 'También brillan las medusas y los peces del fondo del mar.', 'Las farolas brillan más que las luciérnagas, y a su lado no se ven sus lucecitas.'],
       talk: '¿Por qué a las luciérnagas les cuesta encontrarse cerca de las farolas?',
       dunno: 'Uy… Eso todavía no lo sé.',
     },
@@ -151,7 +151,7 @@ export const LESSONS = {
       title: 'Warum Glühwürmchen leuchten',
       story: [
         'In einer Sommernacht sah Leo gelbe Lichter im Wald. „Wer hat so viele winzige Lampen angemacht?“, staunte er.',
-        '„Das sind Käfer, die Glühwürmchen“, sagte seine Schwester. „Das Licht entsteht in ihrem Bauch, wenn ein besonderer Stoff auf Luft trifft. Es ist überhaupt nicht heiß.“',
+        '„Das sind keine Lampen, das sind Käfer, die Glühwürmchen“, sagte seine Schwester. „Das Licht entsteht in ihrem Bauch, wenn ein besonderer Stoff auf Luft trifft. Es ist überhaupt nicht heiß.“',
         'Glühwürmchen leuchten, um sich im Dunkeln zu finden. Jede Art hat ihr eigenes Zeichen, und es heißt: „Ich bin hier!“',
         'Eine Katze schlich sich an die Lichter heran. Sie leckte an einem und verzog das Gesicht: Glühwürmchen schmecken scheußlich! Jetzt weiß sie: Was leuchtet, frisst man nicht.',
         '„Und wer kann noch leuchten?“, fragte Leo. „Quallen und Fische tief im Meer“, sagte seine Schwester. „Dort ist es immer dunkel.“',
