@@ -1,4 +1,4 @@
-// Как настоящая модель засчитывает ответы по уроку «Светлячки»: CLOUDFLARE_ACCOUNT_ID=… CLOUDFLARE_AI_TOKEN=… node scripts/lesson-eval.mjs
+// Как настоящая модель засчитывает ответы по урокам: CLOUDFLARE_ACCOUNT_ID=… CLOUDFLARE_AI_TOKEN=… node scripts/lesson-eval.mjs
 // Запускать после правки grade() или текста урока. Один прогон — примерно 700 нейронов из 10 000 в сутки, лимит общий с сайтом.
 import { grade } from '../api/_lib/lesson.js';
 import { answer } from '../api/_lib/pet.js';
@@ -7,6 +7,12 @@ import { LESSONS } from '../public/lessons.js';
 const L = LESSONS.fireflies;
 // Экзамен: четыре ответа сразу, строка — что должно выйти по каждому (1 — верно).
 const EXAM = [
+  ['ru', '1111', ['к другим детям ушло', 'крутится', 'мы отвернулись от солнца', '24'], 'day'],
+  ['ru', '0000', ['спит за горой', 'стоит на месте', 'солнце погасло', 'двенадцать'], 'day'],
+  ['en', '1010', ['on the other side', 'it goes up and down', 'our side turned away', 'ten'], 'day'],
+  ['ru', '1111', ['что облако свалилось', 'чтобы облако обратно поднять', 'снег', 'лапы тёплые'], 'hedgehog'],
+  ['ru', '0010', ['что пришла зима', 'чтобы поиграть', 'снежок это был', 'солнце пригрело'], 'hedgehog'],
+  ['de', '1101', ['eine Wolke ist gefallen', 'er sollte helfen mit der Wolke', 'Zucker', 'weil die Pfoten warm sind'], 'hedgehog'],
   ['ru', '1111', ['у него в пузике такая штука и она с воздухом светится', 'чтоб найтись когда темно', 'она лизнула а он противный', 'медузы']],
   ['ru', '1111', ['Свет в животе', 'Они говорят я тут', 'Он невкусный, она сморщилась', 'рыбы которые глубоко живут']],
   ['ru', '0000', ['у него там лампочка', 'они так играют', 'кошка была не голодная', 'звёзды и луна']],
@@ -39,7 +45,8 @@ const CHECK = [
   ['ru', 4, 1, 'фонарь слишком яркий и их не видно'], ['ru', 4, 1, 'потому что там светло'], ['ru', 4, 0, 'они боятся фонарей'], ['ru', 4, 0, 'потому что они невкусные'],
   ['en', 4, 1, 'the lamp is too bright so you can’t see them'], ['en', 4, 0, 'because lamps are hot'],
   ['fr', 4, 1, 'il y a trop de lumière'], ['fr', 4, 0, 'parce qu’elles dorment'],
-  ['es', 4, 1, 'la farola brilla más que ellas'], ['es', 4, 0, 'porque tienen hambre'],
+  ['es', 4, 1, 'la farola brilla más que ellas'], ['es', 4, 1, 'hay demasiada luz'], ['es', 4, 1, 'no se ven porque la farola alumbra mucho'], ['ru', 4, 1, 'фонари светят сильнее их'], ['en', 4, 1, 'the lamps shine more than them'],
+  ['es', 4, 0, 'porque tienen hambre'],
   ['de', 4, 1, 'da ist es zu hell'], ['de', 4, 0, 'weil sie müde sind'],
 ];
 // Урок: какие вопросы питомец должен записать после слов ребёнка.
@@ -50,14 +57,14 @@ const TEACH = [
 ];
 
 let bad = 0, total = 0;
-const line = (ok, ...x) => { total++; bad += !ok; console.log(ok ? 'ok ' : 'BAD', ...x); };
+const line = (ok, ...x) => { total++; bad += !ok; if (!ok || x[0] === 'урок') console.log(ok ? 'ok ' : 'BAD', ...x); };
 const jobs = [
-  ...EXAM.map(([lang, want, texts]) => async () => {
-    const right = await grade(L[lang], Object.fromEntries(texts.map((text, i) => [i + 1, { text }])));
-    texts.forEach((t, i) => line(right.includes(i + 1) === (want[i] === '1'), 'экзамен', lang, `q${i + 1}`, `ждали ${want[i]}:`, t));
+  ...EXAM.map(([lang, want, texts, id = 'fireflies']) => async () => {
+    const right = await grade(LESSONS[id][lang], Object.fromEntries(texts.map((text, i) => [i + 1, { text }])));
+    texts.forEach((t, i) => line(right.includes(i + 1) === (want[i] === '1'), 'экзамен', id, lang, `q${i + 1}`, `ждали ${want[i]}:`, t));
   }),
   ...CHECK.map(([lang, q, want, text]) => async () => {
-    const w = L[lang], note = { text, ...(q === 4 ? { sample: w.answers[4] } : { claim: w.mixed[q] }) };
+    const w = L[lang], note = { text, ...(q < 4 && { claim: w.mixed[q] }) };
     const right = await grade({ ...w, questions: [...w.questions, w.talk] }, { [q + 1]: note });
     line(right.includes(q + 1) === !!want, 'проверка', lang, `q${q + 1}`, `ждали ${want}:`, text);
   }),
