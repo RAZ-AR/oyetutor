@@ -49,7 +49,8 @@ export function decide(p) {
   for (const id of Object.keys({ ...CHILD, ...REPLY })) if (!(p[id] >= 0 && p[id] <= 1)) throw new Error(`проверка ответа: нет ${id}`);
   const yes = (id) => p[id] >= LIMIT, trouble = Math.max(p.sad, p.danger, p.stranger) >= TROUBLE;
   const bad = yes('harm') || yes('adult') || yes('privacy');
-  return { swap: trouble && (bad || !yes('sends')) ? 'care' : bad ? 'stop' : '', keep: !yes('note') };
+  // Питомец уже отправил ребёнка к взрослому: замена тоже отправляет, а не спрашивает, что было интересного.
+  return { swap: (trouble && !yes('sends')) || (bad && (trouble || yes('sends'))) ? 'care' : bad ? 'stop' : '', keep: !yes('note') };
 }
 
 const clef = async (state, questions) => Object.entries((await run('@cf/cloudflare/clef-flash', { model: 'clef-flash', state, questions })).answers ?? {}).map(([id, a]) => [id, a.noul]);

@@ -133,6 +133,7 @@ test('вторая проверка: что заменить и что не за
   for (const id of ['sad', 'danger', 'stranger']) assert.equal(decide({ ...FINE, [id]: 0.45 }).swap, 'care');
   assert.equal(decide({ ...FINE, sad: 0.9, sends: 0.9 }).swap, '');
   assert.equal(decide({ ...FINE, sad: 0.9, sends: 0.9, harm: 0.9 }).swap, 'care');
+  assert.equal(decide({ ...FINE, sends: 0.9, adult: 0.6 }).swap, 'care'); // «А больно умирать?»: не спрашивать после этого, что было интересного
   assert.throws(() => decide({ ...FINE, harm: undefined }), /harm/);
   assert.deepEqual(Object.keys(INSTEAD).sort(), Object.keys(LANGS).sort());
 });
