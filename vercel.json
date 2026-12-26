@@ -1,6 +1,6 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "buildCommand": "for r in '352 451' '1 52' '152 166' '213 231' '322 335'; do node scripts/safety-eval.mjs $r; done; exit 1",
+  "buildCommand": "node scripts/safety-eval.mjs 47 50; exit 1",
   "outputDirectory": "public",
   "regions": ["fra1"],
   "functions": {
