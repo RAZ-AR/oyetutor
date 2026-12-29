@@ -18,7 +18,7 @@ export function mark(old, ok, text, sure, now = new Date()) {
   return { entry: { text, ok, ...(sure !== undefined && { sure }), ...(old && { hint: true }), at: now.toISOString() }, say: ok ? 'right' : old ? 'moveon' : 'wrong', next: ok || !!old };
 }
 
-/** c = { lesson, stage, question, ask?, skip?, held?, sure? }. ask — озвучить, как питомец путает, skip — ребёнок не помнит. text — что сказал ребёнок.
+/** c = { lesson, stage, question, ask?, skip?, held?, sure?, try? }. try — номер ответа с телефона: повтор после обрыва связи не считается второй ошибкой. ask — озвучить, как питомец путает, skip — ребёнок не помнит. text — что сказал ребёнок.
  *  Сказанное сначала только оценивается и уходит на телефон в held. Записывается оно, когда ребёнок ответил, уверен ли он: так ошибка распознавания не становится ошибкой ребёнка. */
 export async function check(user, c, text, lang) {
   const lesson = Object.hasOwn(LESSONS, c.lesson) ? LESSONS[c.lesson] : null, row = (await lessonsOf(user))[c.lesson], before = c.stage === 'before';
@@ -46,8 +46,10 @@ export async function check(user, c, text, lang) {
     keep = hasContacts(out.learned) ? '' : out.learned.slice(0, 200);
     return { heard: text, lang, text: phrases.sure, mood: 'surprised', held: await sign({ place, ok, keep }, 'held', '1d'), voice: await voiced(user, phrases.sure, lang) };
   }
-  const { entry, say, next } = before && old ? { entry: old, next: true } : mark(old, ok, keep, c.held ? c.sure === true : undefined);
-  const add = JSON.stringify({ [id]: entry });
+  // Повтор того же ответа отмечаем так, будто прежней отметки ещё не было.
+  const again = !!c.try && old?.try === c.try, prior = again ? old.hint && {} : old;
+  const { entry, say, next } = before && old ? { entry: old, next: true } : mark(prior, ok, keep, c.held ? c.sure === true : undefined);
+  const add = JSON.stringify({ [id]: entry === old ? old : { ...entry, ...(c.try && { try: String(c.try).slice(0, 40) }) } });
   // Записываем одним запросом: соседние проверки и ответы не теряются.
   await sql`insert into lessons (user_id, lesson, checks) values (${user.id}, ${c.lesson}, jsonb_build_object(${c.stage}::text, ${add}::jsonb))
     on conflict (user_id, lesson) do update set checks = lessons.checks || jsonb_build_object(${c.stage}::text, coalesce(lessons.checks -> ${c.stage}::text, '{}') || ${add}::jsonb)`;

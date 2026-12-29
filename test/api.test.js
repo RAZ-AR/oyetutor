@@ -9,7 +9,7 @@ import { verifyInitData } from '../api/_lib/telegram.js';
 import { hasContacts, sign } from '../api/_lib/server.js';
 import { cleanHistory, POST as talk } from '../api/talk.js';
 import { wavBase64 } from '../public/audio.js';
-import { grade, keepAsking, newNotes } from '../api/_lib/lesson.js';
+import { exam, grade, keepAsking, newNotes } from '../api/_lib/lesson.js';
 import { allowed, check, mark } from '../api/_lib/recall.js';
 import { NOTES } from '../api/_lib/telegram.js';
 import { due, pick } from '../api/remind.js';
@@ -75,6 +75,12 @@ test('наряд: награды закрыты, пока питомец не п
   for (const bad of [{ stickers: ['star', 'star', 'star', 'star'] }, { stickers: 'star' }, { head: 'nope' }, { moods: 'calm' }, { constructor: 'x' }]) {
     assert.equal(checkLook(bad, 99), null);
   }
+});
+
+test('наряд: надетая награда остаётся и снимается, даже если мысль стёрли', () => {
+  assert.deepEqual(checkLook({ head: 'crown', coat: 'mint' }, 9, { head: 'crown' }), { head: 'crown', coat: 'mint' });
+  assert.deepEqual(checkLook({ head: null, coat: 'mint' }, 9, { head: 'crown' }), { coat: 'mint' });
+  assert.equal(checkLook({ head: 'cap' }, 9, { head: 'crown' }), null);
 });
 
 test('знакомство: у каждого вопроса и ответа есть запись, шляпы доступны сразу', () => {
@@ -295,6 +301,41 @@ test('ответ записывается, только когда ребёно�
   assert.equal((await check(user, { ...c, held, sure: false }, '', 'ru')).text, CHECK_SAY.ru.solved);
   const { at, ...entry } = saved[0][5];
   assert.deepEqual(entry, { text: 'Они спят', ok: true, sure: false, hint: true });
+});
+
+/** База с одним уроком в памяти: понимает только запросы экзамена и проверки. */
+function lessonDb(t, right, row) {
+  Object.assign(process.env, { CLOUDFLARE_AI_TOKEN: 'k', CLOUDFLARE_ACCOUNT_ID: 'a', SESSION_SECRET: 'x'.repeat(32), DATABASE_URL: 'postgresql://u:p@db.example.com/x' });
+  const db = { row: { lesson: 'day', notes: {}, checks: {}, started_at: '2026-12-01', tried_at: null, passed_at: null, ...row }, graded: 0 };
+  t.mock.method(globalThis, 'fetch', async (url, { body }) => {
+    const { query, params: p, questions, response_format: form } = JSON.parse(body);
+    if (questions) return Response.json({ result: { answers: Object.fromEntries(Object.keys(questions).map((id) => [id, { noul: 0 }])) } });
+    if (form) { db.graded++; return Response.json({ result: { choices: [{ message: { content: JSON.stringify(Object.fromEntries(form.json_schema.schema.required.map((q) => [q, { right: right(q) }]))) } }] } }); }
+    if (query.startsWith('with done')) Object.assign(db.row, { notes: JSON.parse(p[0]), checks: { ...db.row.checks, ...JSON.parse(p[1]) }, tried_at: '2026-12-02', passed_at: String(p[2]) === 'true' ? '2026-12-02' : null });
+    if (query.startsWith('insert into lessons')) { const s = p[2]; db.row.checks = { ...db.row.checks, [s]: { ...db.row.checks[s], ...JSON.parse(p[3]) } }; }
+    const rows = query.startsWith('select lesson') ? [Object.values(db.row).map((v) => (v && typeof v === 'object' ? JSON.stringify(v) : v))] : [];
+    return Response.json({ command: 'SELECT', rowCount: rows.length, rowAsArray: true, rows, fields: Object.keys(db.row).map((name) => ({ name, dataTypeID: ['notes', 'checks'].includes(name) ? 3802 : 25 })) });
+  });
+  return db;
+}
+const four = Object.fromEntries([1, 2, 3, 4].map((n) => [n, { text: 'ответ ' + n, lang: 'ru' }]));
+
+for (const passed of [true, false]) test(`экзамен ${passed ? 'сдан' : 'не сдан'}, ответ потерялся: повтор даёт тот же итог и не проверяет заново`, async (t) => {
+  const db = lessonDb(t, (q) => passed || q !== 'q4', { notes: four }), user = { id: 'u1' };
+  const see = (r) => [r.passed, r.answers.map((a) => [a.text, a.ok])];
+  const first = await exam(user, 'day', 'ru', 'a1');
+  assert.deepEqual(see(first), [passed, [1, 2, 3, 4].map((n) => ['ответ ' + n, passed || n < 4])]);
+  assert.deepEqual(see(await exam(user, 'day', 'ru', 'a1')), see(first));
+  assert.equal(db.graded, 1);
+  if (passed) await assert.rejects(exam(user, 'day', 'ru', 'a2'), /broken/);
+  else assert.deepEqual(see(await exam(user, 'day', 'ru', 'a2'))[1][3], [LESSONS.day.ru.dunno, false]);
+});
+
+test('проверка, ответ потерялся: повтор не считается второй ошибкой, новая попытка считается', async (t) => {
+  const db = lessonDb(t, () => false, { passed_at: '2026-12-02' }), user = { id: 'u1' }, c = { lesson: 'day', stage: 'd3', question: 0 };
+  const { held } = await check(user, c, 'не то', 'ru'), wrong = CHECK_SAY.ru.wrong, mark1 = () => db.row.checks.d3[1];
+  for (const again of [1, 2]) assert.deepEqual([(await check(user, { ...c, held, sure: true, try: 'a1' }, '', 'ru')).text, mark1().hint, again], [wrong, undefined, again]);
+  for (const again of [1, 2]) { const r = await check(user, { ...c, skip: true, try: 'a2' }, '', 'ru'); assert.deepEqual([r.next, mark1().hint, again], [true, true, again]); assert.ok(r.text.startsWith(CHECK_SAY.ru.moveon)); }
 });
 
 test('разговор: ответ на языке ребёнка, а запись с контактами не стирает прежнюю', async (t) => {

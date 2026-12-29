@@ -27,7 +27,7 @@ export const PATCH = handle(async (req) => {
     await sql`update users set pet = ${pet}, pet_name = ${name} where id = ${user.id}`;
   }
   if (b.look) {
-    const look = checkLook(b.look, (await factsOf(user)).length);
+    const look = checkLook(b.look, (await factsOf(user)).length, user.look);
     if (!look) throw bad();
     await sql`update users set look = ${JSON.stringify(look)} where id = ${user.id}`;
   }
