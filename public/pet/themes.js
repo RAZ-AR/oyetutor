@@ -1,6 +1,6 @@
 // Цвета меха и сцены. У каждой сцены свой свет: он ложится и на мех, и на вещи.
 export const COATS = [
-  { id: 'original', name: 'Снежный', c: ['#ffffff', '#f3f8fb'] },
+  { id: 'snow', name: 'Снежный', c: ['#ffffff', '#f3f8fb'] },
   { id: 'sky', name: 'Небо', c: ['#a9d6f8', '#4c93d6'] },
   { id: 'lilac', name: 'Сирень', c: ['#d3bcf3', '#8a78d6'] },
   { id: 'lemon', name: 'Лимон', c: ['#fbe68a', '#efb040'] },

@@ -4,7 +4,7 @@ import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { speak } from '../../api/_lib/voice.js';
 import { PHRASES } from '../../public/pet/acting.js';
 
-const OUT = new URL('./voice/', import.meta.url).pathname, PET = { A: 'frost', B: 'puff', C: 'ears', D: 'gromych', E: 'zhuzha', F: 'pik' };
+const OUT = new URL('./voice/', import.meta.url).pathname, PET = { D: 'gromych', E: 'zhuzha', F: 'pik' };
 rmSync(OUT, { recursive: true, force: true });
 mkdirSync(OUT, { recursive: true });
 for (const [hero, list] of Object.entries(PHRASES)) for (const { id, text } of list) {

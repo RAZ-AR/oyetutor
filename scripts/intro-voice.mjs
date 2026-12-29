@@ -8,7 +8,7 @@ import { LESSONS } from '../public/lessons.js';
 const only = process.argv.slice(2), { ONLY } = process.env;
 for (const lang of only.length ? only : Object.keys(LANGS)) {
   const { default: { intro } } = await import(`../public/lang/${lang}.js`);
-  if (ONLY !== 'lesson') save(lang, `intro/${lang}/`, 'puff', Object.entries(intro).map(([id, x]) => [id, Array.isArray(x) ? x[1] : x]));
+  if (ONLY !== 'lesson') save(lang, `intro/${lang}/`, 'intro', Object.entries(intro).map(([id, x]) => [id, Array.isArray(x) ? x[1] : x]));
   if (ONLY !== 'intro') for (const [id, { [lang]: { title, story, questions } }] of Object.entries(LESSONS)) {
     save(lang, `lesson/${id}/${lang}/`, 'narrator', [['story', [`${title}.`, ...story].join('\n')], ...questions.map((q, i) => [`q${i + 1}`, q])]);
   }

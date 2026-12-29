@@ -7,7 +7,7 @@ import { creature } from './creature.js';
 
 const D = new URL('../../voice/', import.meta.url).pathname, RATE = 24000;
 // sid — диктор в модели, pitch — во сколько раз выше человека, tempo — скорость речи.
-const VOICES = { puff: { sid: 2, pitch: 1.25, tempo: 0.92 }, ears: { sid: 4, pitch: 1.45, tempo: 1.06 }, frost: { sid: 8, pitch: 1.3, tempo: 0.95 },
+const VOICES = { intro: { sid: 2, pitch: 1.25, tempo: 0.92 },
   gromych: { sid: 8, pitch: 0.94, tempo: 0.94 }, zhuzha: { sid: 2, pitch: 1.34, tempo: 1.12 }, pik: { sid: 4, pitch: 1.55, tempo: 1.1 },
   narrator: { sid: 0, pitch: 1, tempo: 0.95 } }; // читает историю и вопросы экзамена, только в записях
 let tts;
@@ -22,7 +22,7 @@ function tidy(x) {
 }
 
 export function speak(text, pet, lang) {
-  const { sid, pitch, tempo } = VOICES[petId(pet)] ?? VOICES.puff;
+  const { sid, pitch, tempo } = VOICES[petId(pet)] ?? VOICES.intro;
   tts ??= new sherpa.OfflineTts({
     model: { supertonic: { durationPredictor: D + 'duration_predictor.int8.onnx', textEncoder: D + 'text_encoder.int8.onnx', vectorEstimator: D + 'vector_estimator.int8.onnx', vocoder: D + 'vocoder.int8.onnx', ttsJson: D + 'tts.json', unicodeIndexer: D + 'unicode_indexer.bin', voiceStyle: D + 'voice.bin' }, numThreads: 1 },
     maxNumSentences: 1,

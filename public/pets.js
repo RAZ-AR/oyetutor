@@ -15,18 +15,19 @@ export const STICKERS={
 const svg = (b) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">${b}</svg>`;
 // Id лежат в базе: новые добавлять можно, старые не переименовывать.
 const PETS = [
-  { id: 'puff', name: 'Сугроб', hero: 'B', coat: 'dawn' },
-  { id: 'ears', name: 'Колючка', hero: 'C', coat: 'rose' },
-  { id: 'frost', name: 'Глыба', hero: 'A', coat: 'original' },
+  { id: 'gromych', name: 'Громыч', hero: 'D' },
+  { id: 'zhuzha', name: 'Жужа', hero: 'E' },
+  { id: 'pik', name: 'Пик', hero: 'F' },
 ];
-/** Прежний питомец с id mint стал снежным ворчуном. */
-export const petId = (id) => (id === 'mint' ? 'frost' : id);
+/** Прежние питомцы стали монстрами: в базе остались старые id, имя и наряд ребёнка сохраняются. */
+const WAS = new Map([['mint', 'gromych'], ['frost', 'gromych'], ['puff', 'zhuzha'], ['ears', 'pik']]);
+export const petId = (id) => WAS.get(id) ?? id;
 
 const REWARDS = { medal: 3, crown: 10, cap: 25 }; // столько мыслей должен понять питомец
 const wear = (slot) => ITEMS.filter((o) => o.slot === slot).map(({ id, name, icon }) => ({ id, name, icon: svg(icon), ...(REWARDS[id] && { reward: REWARDS[id] }) }));
 export const CATALOG = {
   pets: PETS.map(({ id, name }) => ({ id, name, image: `/pet/${id}.jpg` })),
-  coat: [{ id: 'original', name: 'Свой цвет', swatch: 'conic-gradient(#ffc2dd,#6fb7ec,#fff,#da5f70,#ffc2dd)' }, { ...COATS[0], id: 'snow' }, ...COATS.slice(1)].map(({ id, name, swatch, c }) => ({ id, name, swatch: swatch ?? `linear-gradient(${c})` })),
+  coat: [{ id: 'original', name: 'Свой цвет', swatch: 'conic-gradient(#ff7a1c,#ff3f8f,#7a3cf0,#1f7bff,#ff7a1c)' }, ...COATS].map(({ id, name, swatch, c }) => ({ id, name, swatch: swatch ?? `linear-gradient(${c})` })),
   scene: SCENES.map(({ id, name, swatch }) => ({ id, name, swatch })),
   head: wear('head'), neck: wear('neck'), face: wear('face'),
   stickers: Object.entries({ star: 'Звезда', heart: 'Сердце', bolt: 'Молния', moon: 'Луна', flower: 'Цветок', paw: 'Лапка' }).map(([id, name]) => ({ id, name, icon: svg(STICKERS[id].map(([d, f]) => `<path d="${d}" fill="${f}"/>`).join('')) })),
@@ -48,7 +49,7 @@ export function createPets(canvas, { onMood = () => {}, onBusy = () => {}, onErr
   let engine, pet, outfit = tidy(), mood = 'calm', ready = false, close = false, inset = [0, 0], room = false, job = 0;
   const place = () => engine?.setInsets(inset[0] + (room ? canvas.clientHeight * .12 : 0), inset[1]);
   const feel = (id) => { const same = id === mood; mood = id; if (ready && !same) onMood(id); };
-  const paint = () => { const own = outfit.coat === 'original'; engine.setCoat(own ? pet.coat : outfit.coat === 'snow' ? 'original' : outfit.coat); engine.setScene(outfit.scene); };
+  const paint = () => { engine.setCoat(outfit.coat); engine.setScene(outfit.scene); };
   const clothes = () => ({ head: outfit.head, neck: outfit.neck, face: outfit.face, stickers: outfit.stickers });
   let progress = 0, visible = false, starting;
   async function load(what, work) {
@@ -57,7 +58,7 @@ export function createPets(canvas, { onMood = () => {}, onBusy = () => {}, onErr
     try { await work(); } catch (e) { if (mine === job) onError(e, what); } finally { clearTimeout(slow); if (mine === job) { visible = false; onBusy(null); } }
   }
   const step = (k) => { progress = k; if (visible) onBusy(k); };
-  const wake = () => starting ??= import('./pet/pet3d.js').then(({ start }) => start(canvas, '/pet/', pet.hero, (e) => onError(e, 'pet'), step)).then((e) => {
+  const wake = () => starting ??= import('./pet/monsters.js').then(({ start }) => start(canvas, '/pet/', pet.hero, (e) => onError(e, 'pet'), step)).then((e) => {
     engine = e; e.LAB.reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
     e.setClose(close); e.onPet = () => { if (mood !== 'think' && mood !== 'listen') onMood('love'); }; place(); paint(); e.settle(); e.run();
   });
