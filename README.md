@@ -25,7 +25,7 @@ Supertonic 3 — лицензия OpenRAIL-M: коммерческое испо�
 
 ## Проверка
 
-`npm install && npm run build && npm test`
+`npm install && npm run build && npm test`. Тесты идут и в сборке Vercel: с упавшим тестом сайт не выпускается.
 
 ## Посмотреть у себя, без входа и базы
 
@@ -79,10 +79,12 @@ Supertonic 3 — лицензия OpenRAIL-M: коммерческое испо�
 
 Английский, французский, испанский, немецкий и русский. Язык берётся из Telegram или браузера, взрослый меняет его на экране входа и согласия.
 
+Питомец отвечает на том языке, на котором говорит ребёнок, даже если приложение на другом. Язык речи определяет Whisper (`hear` в `api/_lib/pet.js`), напечатанного — `langOf` в `public/lang.js`. Если язык неясен или его нет в списке, остаётся язык разговора. Кнопки и истории остаются на языке приложения. Проверка на настоящей модели: `node scripts/hear-eval.mjs`.
+
 - Тексты: `public/lang/<код>.js`, список языков: `public/lang.js`. Русские названия вещей лежат в самом каталоге.
 - Подсказка нейросети в `api/_lib/pet.js`: русская и одна английская для остальных языков. Меняешь правила безопасности — меняй обе и вопросы в `check.js`.
 - Движение губ: `SPELL` в `public/speech-cues.js`.
-- Новый язык: файл в `lang/`, строка в `lang.js`, `SPEECH` в `pet.js`, `TEXTS` в `telegram-webhook.js`, `INSTEAD` в `check.js`, `CHECK_SAY` в `lessons.js`, `NOTES` в `api/_lib/telegram.js`, запись вопросов `node scripts/intro-voice.mjs <код>`. Тесты скажут, если что-то забыто.
+- Новый язык: файл в `lang/`, строка и частые слова в `lang.js`, `SPEECH` в `pet.js`, `TEXTS` в `telegram-webhook.js`, `INSTEAD` в `check.js`, `CHECK_SAY` в `lessons.js`, `NOTES` в `api/_lib/telegram.js`, запись вопросов `node scripts/intro-voice.mjs <код>`. Тесты скажут, если что-то забыто.
 
 ## Питомцы
 
