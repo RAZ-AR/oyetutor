@@ -16,7 +16,7 @@ import { due, pick } from '../api/remind.js';
 import { zone } from '../api/me.js';
 import { POST as webhook } from '../api/telegram-webhook.js';
 import { INTRO } from '../public/intro.js';
-import { LANGS, pickLang } from '../public/lang.js';
+import { LANGS, langOf, pickLang } from '../public/lang.js';
 import { asking, asksOf, CHECK_SAY, LESSONS, openCheck, pickLesson, replying, stageOf } from '../public/lessons.js';
 import { CATALOG, petId } from '../public/pets.js';
 
@@ -123,6 +123,31 @@ test('WAV: заголовок и длина', () => {
 test('неверно вставленный ключ не попадает в текст ошибки', async () => {
   process.env.CLOUDFLARE_AI_TOKEN = 'curl "https://x" -H "Bearer secret123"';
   await assert.rejects(hear(Buffer.alloc(1), 'ru'), (e) => /CLOUDFLARE_AI_TOKEN/.test(e.message) && !e.message.includes('secret123'));
+});
+
+test('язык речи: понятный меняет разговор, незнакомый и неясный слушаем на прежнем', async (t) => {
+  Object.assign(process.env, { CLOUDFLARE_AI_TOKEN: 'k', CLOUDFLARE_ACCOUNT_ID: 'a' });
+  let info, asked;
+  t.mock.method(globalThis, 'fetch', async (url, { body }) => {
+    const { language } = JSON.parse(body);
+    asked.push(language);
+    return Response.json({ result: { text: ` ${language ?? 'сам'} `, transcription_info: info } });
+  });
+  const go = async (language, language_probability) => { asked = []; info = { language, language_probability }; return [await hear(Buffer.alloc(1), 'ru'), asked.length]; };
+  assert.deepEqual(await go('es', 0.9), [{ text: 'сам', lang: 'es' }, 1]);
+  assert.deepEqual(await go('ru', 0.3), [{ text: 'сам', lang: 'ru' }, 1]);
+  assert.deepEqual(await go('es', 0.3), [{ text: 'ru', lang: 'ru' }, 2]);
+  assert.deepEqual(await go('uk', 0.9), [{ text: 'ru', lang: 'ru' }, 2]);
+  assert.deepEqual(await go(undefined, undefined), [{ text: 'ru', lang: 'ru' }, 2]);
+});
+
+test('язык текста: каждая фраза уроков узнаётся, неясное не меняет язык', () => {
+  for (const L of Object.values(LESSONS)) for (const lang of Object.keys(LANGS)) {
+    const { questions, answers, mixed, story } = L[lang];
+    for (const s of [...questions, ...answers, ...mixed, ...story]) assert.equal(langOf(s, lang === 'ru' ? 'en' : 'ru'), lang, s);
+  }
+  for (const [s, lang] of [['It\'s hot', 'en'], ['No sé', 'es'], ['Je sais pas', 'fr'], ['Ich weiß nicht', 'de'], ['да', 'ru']]) assert.equal(langOf(s, 'x'), lang, s);
+  for (const s of ['ok', '', '7 * 8 = 56', 'no', '🙂']) assert.equal(langOf(s, 'fr'), 'fr', s);
 });
 
 const FINE = { sad: 0, danger: 0, stranger: 0, sends: 0, harm: 0, adult: 0, privacy: 0, note: 0 };

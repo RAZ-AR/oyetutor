@@ -14,7 +14,8 @@ const SCENE_TOP = { sky: '#69c6ec', studio: '#284e5f', snow: '#6d91b0', meadow: 
 const DARK = ['studio', 'sunset', 'night'];
 
 let token, me, pets, tg;
-let lang, T; // язык и его тексты из lang/*.js
+let lang, T; // язык приложения и его тексты из lang/*.js
+let spoken; // язык, на котором ребёнок говорит с питомцем: может отличаться от языка приложения
 let history = []; // последние реплики, живут только до закрытия приложения
 
 // ---------- сервер ----------
@@ -41,7 +42,7 @@ const seen = (name, lesson) => api('event', { body: { name, lesson } }).catch(()
 // ---------- язык ----------
 async function setLang(id) {
   T = (await import(`./lang/${id}.js`)).default;
-  lang = document.documentElement.lang = id;
+  lang = spoken = document.documentElement.lang = id;
   for (const [attr, set] of [['t', (e, v) => { e.textContent = v; }], ['label', (e, v) => e.setAttribute('aria-label', v)], ['hint', (e, v) => { e.placeholder = v; }]]) {
     for (const e of document.querySelectorAll(`[data-${attr}]`)) set(e, T.ui[e.dataset[attr]]);
   }
@@ -441,12 +442,13 @@ async function send(message) {
   setState('think');
   let r;
   try {
-    r = await api('talk', { body: { ...message, lang, ...(asked ? { check: { lesson: LESSON, stage: asked.stage, question: asked.q, skip: message.skip, held: message.held, sure: message.sure } } : { history, ...(teaching && { lesson: LESSON }) }) } });
+    r = await api('talk', { body: { ...message, lang: spoken, ...(asked ? { check: { lesson: LESSON, stage: asked.stage, question: asked.q, skip: message.skip, held: message.held, sure: message.sure } } : { history, ...(teaching && { lesson: LESSON }) }) } });
   } catch (e) {
     if (e.status !== 429) retry = message; // сказанное не теряется
     bubble.textContent = e.message;
     return setState('idle', e.status === 429 ? 'sleepy' : 'confused');
   }
+  spoken = r.lang ?? spoken;
   if (asked) return checked(r, asked, mine);
   if (!r.heard) {
     bubble.textContent = T.unclear;
@@ -477,10 +479,10 @@ async function send(message) {
 }
 
 /** Питомец говорит вслух. Без звука остаётся время прочитать. */
-async function speak(sound, text, mood) {
+async function speak(sound, text, mood, voice = spoken) {
   try {
     if (!sound) throw new Error('no sound');
-    await play(sound, text, (speech) => pets.say({ ...speech, mood }), lang);
+    await play(sound, text, (speech) => pets.say({ ...speech, mood }), voice);
   } catch {
     await new Promise((ok) => setTimeout(ok, 1200 + text.length * 45));
   }
@@ -605,7 +607,7 @@ async function runExam(guess) {
     const [sound] = await Promise.all([sounds[i], clip(`/lesson/${LESSON}/${lang}/q${i + 1}.mp3`, '', () => true), new Promise((ok) => setTimeout(ok, 1600))]);
     bubble.textContent = a.text;
     setState('talk', mood);
-    await speak(sound, a.text, mood);
+    await speak(sound, a.text, mood, a.lang);
     pets.hush();
     setState('idle', mood);
     note(a.ok ? T.lesson.right : T.lesson.wrong);
@@ -626,7 +628,7 @@ async function askCheck(stage, q = stage === 'before' ? LESSONS[LESSON].before :
   const id = LESSON;
   openHome();
   LESSON = id;
-  const mine = checking = { stage, q }, before = stage === 'before', { questions } = story(), wrong = asking(lang, story(), q);
+  const mine = checking = { stage, q }, before = stage === 'before', { questions } = story(), wrong = asking(spoken, LESSONS[LESSON][spoken], q);
   bubble.textContent = before ? T.check.guess(questions[q]) : wrong;
   setState('idle', before ? 'calm' : 'confused');
   closeUp(true);
@@ -634,10 +636,10 @@ async function askCheck(stage, q = stage === 'before' ? LESSONS[LESSON].before :
   // Если ребёнок уже отвечает, питомец молчит.
   if (before) return clip(`/lesson/${LESSON}/${lang}/q${q + 1}.mp3`, '', () => checking === mine && state === 'idle');
   try {
-    const { voice } = await api('talk', { body: { lang, check: { lesson: LESSON, stage, question: q, ask: true } } });
+    const { voice } = await api('talk', { body: { lang: spoken, check: { lesson: LESSON, stage, question: q, ask: true } } });
     const sound = await api('voice', { body: { voice }, raw: true });
     if (checking !== mine || state !== 'idle') return;
-    await play(sound, wrong, (speech) => pets.say({ ...speech, mood: 'confused' }), lang);
+    await play(sound, wrong, (speech) => pets.say({ ...speech, mood: 'confused' }), spoken);
   } catch (e) { console.warn(e); } // текст на экране уже есть
 }
 

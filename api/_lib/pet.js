@@ -1,4 +1,5 @@
 // Слух и характер питомца. Модели в Cloudflare Workers AI: бесплатно 10 000 нейронов в сутки, данные не хранят и на них не учатся.
+import { LANGS } from '../../public/lang.js';
 import { env, HttpError } from './server.js';
 
 export async function run(model, input, again = true) {
@@ -18,9 +19,18 @@ export async function run(model, input, again = true) {
   return data.result;
 }
 
-export const hear = async (wav, lang) => (await run('@cf/openai/whisper-large-v3-turbo', {
-  audio: wav.toString('base64'), language: lang, vad_filter: true, condition_on_previous_text: false,
-})).text?.trim() ?? '';
+const SURE = 0.6; // насколько слух должен быть уверен, чтобы сменить язык разговора
+/** Что и на каком языке сказал ребёнок. lang — язык разговора до этого: на нём слушаем ещё раз, если язык незнакомый или неясный. */
+export async function hear(wav, lang) {
+  const listen = (language) => run('@cf/openai/whisper-large-v3-turbo', { audio: wav.toString('base64'), language, vad_filter: true, condition_on_previous_text: false });
+  let r = await listen();
+  const { language, language_probability: sure } = r.transcription_info ?? {};
+  if (r.text?.trim() && language !== lang) {
+    if (Object.hasOwn(LANGS, language ?? '') && sure >= SURE) lang = language;
+    else r = await listen(lang);
+  }
+  return { text: r.text?.trim() ?? '', lang };
+}
 
 export const MOODS = ['joy', 'gotit', 'confused', 'surprised', 'sad', 'shy', 'worried', 'laugh', 'calm'];
 
@@ -73,6 +83,8 @@ const NOTEBOOK_RU = `Тетрадь:
 - Когда ребёнок поправляет свои слова из разговора, которых в тетради нет, forget тоже пустой.`;
 
 const promptRu = ({ name, age, facts, lesson }) => `Ты ${name}, маленький пушистый питомец. Ты ничего не знаешь о мире и учишься у ребёнка, который с тобой говорит. Он учитель, ты ученик.
+
+Язык: всегда отвечай и записывай по-русски, даже если тетрадь или начало разговора на другом языке.
 
 Как ты себя ведёшь:
 - Знаешь только то, что записано в тетради ниже и сказано в этом разговоре. Не подсказываешь факты и правильные ответы, даже если тебя просят. Если ребёнок ошибся, не говори, как правильно: попроси показать на примере. Если спросили о том, чего нет в тетради, честно говоришь, что этого не знаешь, и просишь объяснить.

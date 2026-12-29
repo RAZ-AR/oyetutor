@@ -25,9 +25,9 @@ export function keepAsking({ questions, notes }, added, text) {
 }
 
 /** Новое объяснение заменяет прежнее, остальные записи остаются. */
-export async function saveNotes(user, id, notes) {
+export async function saveNotes(user, id, notes, lang) {
   if (!notes.length) return;
-  const add = JSON.stringify(Object.fromEntries(notes.map((n) => [n.question, { text: n.text }])));
+  const add = JSON.stringify(Object.fromEntries(notes.map((n) => [n.question, { text: n.text, lang }])));
   await sql`insert into lessons (user_id, lesson, notes) values (${user.id}, ${id}, ${add}::jsonb)
     on conflict (user_id, lesson) do update set notes = lessons.notes || excluded.notes,
       started_at = case when lessons.notes = '{}' then now() else lessons.started_at end where lessons.passed_at is null`;
@@ -54,7 +54,7 @@ export async function grade({ story, questions }, notes) {
   const marks = parseJson(await chat({
     name: 'grade', form, temperature: 0,
     system: `You check a pupil's answers about a children's story. For every question first write what the story says, then what the pupil's answer claims, then whether they mean the same. Judge every answer on its own: all may be right, all may be wrong.
-Right: the same idea in other words. Synonyms, childish wording, missing details, grammar and speech recognition mistakes are fine.
+Right: the same idea in other words. Synonyms, childish wording, missing details, grammar and speech recognition mistakes are fine. The answer may be in another language than the story: compare the meaning.
 If a wrong claim is given, the pupil is correcting it: read the answer as a reply to that claim. Repeating the claim, agreeing with it or only saying it is wrong is not a right answer.
 If a sample answer is given, the question is about a new situation: the right answer follows from the story but is not in it. Any answer with the same idea as the sample is right.
 Wrong: a different reason, thing or event than in the story, even if it sounds sensible or could be true, and an answer that says nothing definite.
@@ -77,7 +77,7 @@ export async function exam(user, id, lang) {
   const right = await grade(lesson, Object.fromEntries(Object.entries(row.notes).filter(([, n]) => !n.ok)));
   const answers = lesson.questions.map((_, i) => {
     const note = row.notes[i + 1];
-    return { text: note?.text ?? lesson.dunno, ok: !!note && (note.ok === true || right.includes(i + 1)) };
+    return { text: note?.text ?? lesson.dunno, lang: note?.lang ?? lang, ok: !!note && (note.ok === true || right.includes(i + 1)) };
   });
   const passed = answers.every((a) => a.ok);
   const kept = JSON.stringify(Object.fromEntries(answers.flatMap((a, i) => (a.ok ? [[i + 1, a]] : []))));
@@ -93,7 +93,7 @@ export async function exam(user, id, lang) {
   const tickets = answers.map(() => crypto.randomUUID());
   await sql`update users set voice = ${tickets[0]} where id = ${user.id}`;
   return {
-    answers: await Promise.all(answers.map(async (a, i) => ({ ...a, voice: await sign({ say: a.text, ticket: tickets[i], next: tickets[i + 1], lang }, 'voice', '15m') }))),
+    answers: await Promise.all(answers.map(async (a, i) => ({ ...a, voice: await sign({ say: a.text, ticket: tickets[i], next: tickets[i + 1], lang: a.lang }, 'voice', '15m') }))),
     passed, facts: await factsOf(user), lessons: await lessonsOf(user),
   };
 }

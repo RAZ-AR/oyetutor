@@ -1,4 +1,5 @@
-// POST { audio: base64 WAV } или { text } + history, lang → { heard, text, mood, learned, facts, voice }
+// POST { audio: base64 WAV } или { text } + history, lang → { heard, text, mood, learned, facts, voice, lang }
+// lang в запросе — язык разговора до этого, в ответе — на каком языке говорит ребёнок: на нём отвечает и питомец
 // + lesson: урок, тогда записи идут в урок, а не в тетрадь, и в ответе есть lessons. { exam: урок, lang } → экзамен, см. _lib/lesson.js
 // { check: { lesson, stage, question } } → ребёнок поправляет питомца, см. _lib/recall.js
 // Голос и переписку не сохраняем: историю последних реплик держит сам телефон.
@@ -7,7 +8,7 @@ import { guard } from './_lib/check.js';
 import { exam, keepAsking, newNotes, openLesson, saveNotes } from './_lib/lesson.js';
 import { answer, hear } from './_lib/pet.js';
 import { check } from './_lib/recall.js';
-import { pickLang } from '../public/lang.js';
+import { langOf, pickLang } from '../public/lang.js';
 
 const PER_USER = 150;
 const PER_DAY = 2000; // потолок расходов на всю альфу
@@ -43,10 +44,13 @@ export const POST = handle(async (req) => {
 });
 
 async function talk(user, b) {
-  const lang = pickLang([b.lang ?? 'ru']); // приложение, открытое до обновления, язык не присылает
+  let lang = pickLang([b.lang ?? 'ru']); // приложение, открытое до обновления, язык не присылает
   if (b.exam) return exam(user, String(b.exam), lang);
   if (b.check?.ask || b.check?.skip || b.check?.held) return check(user, b.check, '', lang);
-  const text = (b.audio ? await hear(Buffer.from(String(b.audio), 'base64'), lang) : String(b.text ?? '').trim()).slice(0, 2000);
+  let text = String(b.text ?? '').trim();
+  if (b.audio) ({ text, lang } = await hear(Buffer.from(String(b.audio), 'base64'), lang));
+  else lang = langOf(text, lang);
+  text = text.slice(0, 2000);
   if (!text) return { heard: '' };
   if (b.check) return check(user, b.check, text, lang);
 
@@ -55,7 +59,7 @@ async function talk(user, b) {
   const out = await guard({ text, history, lang, out: await answer({ user, facts: facts.slice(0, 80), history, text, lang, lesson }) });
   // Проверка стирает learned, когда запись хранить нельзя: тогда не храним и записи урока.
   const notes = lesson && out.learned ? newNotes(lesson, out.notes).filter((n) => !hasContacts(n.text)) : [];
-  await saveNotes(user, lesson?.id, notes);
+  await saveNotes(user, lesson?.id, notes, lang);
   let learned = lesson ? '' : out.learned.trim().slice(0, 300);
   if (hasContacts(learned)) learned = '';
   // Одним запросом: исправленная мысль не пропадёт без замены из-за сбоя, а повтор не откроет награду.
@@ -68,7 +72,7 @@ async function talk(user, b) {
 
   const say = (lesson ? keepAsking(lesson, notes, out.text) : out.text).slice(0, 400);
   return {
-    heard: text, text: say, mood: out.mood, learned: saved ? learned : '',
+    heard: text, lang, text: say, mood: out.mood, learned: saved ? learned : '',
     facts: saved || out.forget.length ? await factsOf(user) : facts, ...(lesson && { lessons: await lessonsOf(user) }),
     voice: await voiced(user, say, lang),
   };

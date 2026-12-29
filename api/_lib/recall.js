@@ -41,10 +41,10 @@ export async function check(user, c, text, lang) {
       // Беду ребёнка проверка заметит и здесь, а личное не попадёт в запись.
       guard({ text, history: [], lang, out: { text: phrases.before, learned: text, mood: 'calm', forget: [] } }),
     ]);
-    if (out.text !== phrases.before) return { heard: text, text: out.text, mood: out.mood, stop: true, voice: await voiced(user, out.text, lang) };
+    if (out.text !== phrases.before) return { heard: text, lang, text: out.text, mood: out.mood, stop: true, voice: await voiced(user, out.text, lang) };
     ok = right.includes(id);
     keep = hasContacts(out.learned) ? '' : out.learned.slice(0, 200);
-    return { heard: text, text: phrases.sure, mood: 'surprised', held: await sign({ place, ok, keep }, 'held', '1d'), voice: await voiced(user, phrases.sure, lang) };
+    return { heard: text, lang, text: phrases.sure, mood: 'surprised', held: await sign({ place, ok, keep }, 'held', '1d'), voice: await voiced(user, phrases.sure, lang) };
   }
   const { entry, say, next } = before && old ? { entry: old, next: true } : mark(old, ok, keep, c.held ? c.sure === true : undefined);
   const add = JSON.stringify({ [id]: entry });
@@ -54,5 +54,5 @@ export async function check(user, c, text, lang) {
   const lessons = await lessonsOf(user), answered = lessons[c.lesson].checks[c.stage];
   if (c.stage === 'd14' && !old && asked.every((q) => answered[q + 1])) await notify(user, 'd14', words.title);
   const reply = before ? phrases.before : replying(lang, words, c.question, say);
-  return { heard: text, text: reply, mood: before ? 'surprised' : ok ? 'joy' : 'confused', next: before || next, lessons, voice: await voiced(user, reply, lang) };
+  return { heard: text, lang, text: reply, mood: before ? 'surprised' : ok ? 'joy' : 'confused', next: before || next, lessons, voice: await voiced(user, reply, lang) };
 }
