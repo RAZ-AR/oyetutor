@@ -235,7 +235,7 @@ function steps(paws, k) {
 /** Знакомство с ребёнком: пока он отвечает, питомцы успевают загрузиться. Вопросы звучат: младшие ещё не читают. */
 async function openIntro() {
   show('intro');
-  prepare({ pet: 'puff', outfit: me.look });
+  prepare({ pet: CATALOG.pets[0].id, outfit: me.look });
   pets.preload();
   for (const [i, q] of INTRO.entries()) {
     steps($('#intro .paws'), i / INTRO.length);
@@ -303,7 +303,7 @@ function openChoose() {
   }));
   show('choose');
   $('#choose [name=name]').value = me.name ?? T.defaultName;
-  pick(me.pet ?? 'puff');
+  pick(me.pet ?? CATALOG.pets[0].id);
 }
 
 // ---------- дом и разговор ----------

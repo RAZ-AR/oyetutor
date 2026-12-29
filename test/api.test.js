@@ -20,9 +20,9 @@ import { LANGS, pickLang } from '../public/lang.js';
 import { asking, asksOf, CHECK_SAY, LESSONS, openCheck, pickLesson, replying, stageOf } from '../public/lessons.js';
 import { CATALOG, petId } from '../public/pets.js';
 
-test('Снежный ворчун заменяет прежнего питомца, но не цвет Мята', () => {
-  assert.deepEqual(PETS, ['puff', 'ears', 'frost']);
-  assert.equal(petId('mint'), 'frost');
+test('Прежние питомцы стали монстрами, цвет Мята остался цветом', () => {
+  assert.deepEqual(PETS, ['gromych', 'zhuzha', 'pik']);
+  assert.deepEqual(['mint', 'frost', 'puff', 'ears', 'pik'].map(petId), ['gromych', 'gromych', 'zhuzha', 'pik', 'pik']);
   assert.equal(petId(null), null);
   assert.ok(!PETS.includes(petId('other')));
   assert.deepEqual(checkLook({ coat: 'mint', scene: 'night' }, 0), { coat: 'mint', scene: 'night' });
@@ -34,7 +34,7 @@ test('каталог: прежние вещи на месте, у каждой �
     for (const id of old) assert.ok(ids(part).includes(id), `${part}/${id}`);
     assert.equal(new Set(ids(part)).size, ids(part).length);
   }
-  for (const hero of 'ABC') for (const part of ['head', 'neck', 'face']) for (const id of ids(part)) assert.ok(existsSync(new URL(`../public/pet/items/${hero}/${id}.bin.gz`, import.meta.url)), `${hero}/${id}`);
+  for (const hero of 'DEF') for (const id of [...ids('head'), ...ids('neck'), ...ids('face'), 'sticker0', 'sticker1', 'sticker2']) assert.ok(existsSync(new URL(`../public/pet/items/${hero}/${id}.bin.gz`, import.meta.url)), `${hero}/${id}`);
 });
 
 const BOT = '123:test';
