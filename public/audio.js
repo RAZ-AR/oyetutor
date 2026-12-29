@@ -71,7 +71,8 @@ export function wavBase64(pcm, rate = 16000) {
 }
 
 let playing, stops = 0;
-export function stopPlaying() { stops++; playing?.stop(); }
+export function stopPlaying() { stops++; playing?.(); }
+const STUCK_MS = 3000;
 
 /**
  * Проигрывает ответ, промис завершается в конце или после stopPlaying().
@@ -83,12 +84,21 @@ export async function play(arrayBuffer, text, onStart, lang = 'ru') {
   const src = new AudioBufferSourceNode(ctx, { buffer }), an = new AnalyserNode(ctx, { fftSize: 512 }), buf = new Float32Array(an.fftSize);
   src.connect(ctx.destination);
   src.connect(an);
-  const ended = new Promise((resolve) => { src.onended = resolve; });
+  let finish, frozen = 0;
+  const ended = new Promise((resolve) => { src.onended = finish = resolve; });
+  // Телефон может приостановить звук (звонок, свёрнутое приложение), и тогда onended не придёт никогда.
+  const guard = setInterval(() => {
+    if (ctx.state === 'running' || document.hidden) return void (frozen = 0);
+    ctx.resume().catch(() => {});
+    if ((frozen += 500) >= STUCK_MS) stop();
+  }, 500);
+  const stop = () => { src.stop(); finish(); };
   const start = ctx.currentTime + 0.3;
-  playing = src;
+  playing = stop;
   src.start(start);
   onStart({ cues: buildSpeechCues(text, buffer, lang), duration: buffer.duration, level: () => Math.min(1, loudness(an, buf) * 4), time: () => ctx.currentTime - start - (ctx.outputLatency || 0) });
   await ended;
+  clearInterval(guard);
   src.disconnect();
-  if (playing === src) playing = null;
+  if (playing === stop) playing = null;
 }

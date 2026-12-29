@@ -1,6 +1,6 @@
 // POST { audio: base64 WAV } или { text } + history, lang → { heard, text, mood, learned, facts, voice, lang }
 // lang в запросе — язык разговора до этого, в ответе — на каком языке говорит ребёнок: на нём отвечает и питомец
-// + lesson: урок, тогда записи идут в урок, а не в тетрадь, и в ответе есть lessons. { exam: урок, lang } → экзамен, см. _lib/lesson.js
+// + lesson: урок, тогда записи идут в урок, а не в тетрадь, и в ответе есть lessons. { exam: урок, lang, try } → экзамен, см. _lib/lesson.js. try — номер попытки: повтор после обрыва связи не считается новой
 // { check: { lesson, stage, question } } → ребёнок поправляет питомца, см. _lib/recall.js
 // Голос и переписку не сохраняем: историю последних реплик держит сам телефон.
 import { body, currentUser, factsOf, handle, hasContacts, HttpError, lessonsOf, sql, voiced } from './_lib/server.js';
@@ -45,7 +45,7 @@ export const POST = handle(async (req) => {
 
 async function talk(user, b) {
   let lang = pickLang([b.lang ?? 'ru']); // приложение, открытое до обновления, язык не присылает
-  if (b.exam) return exam(user, String(b.exam), lang);
+  if (b.exam) return exam(user, String(b.exam), lang, b.try);
   if (b.check?.ask || b.check?.skip || b.check?.held) return check(user, b.check, '', lang);
   let text = String(b.text ?? '').trim();
   if (b.audio) ({ text, lang } = await hear(Buffer.from(String(b.audio), 'base64'), lang));

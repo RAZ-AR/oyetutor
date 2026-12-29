@@ -45,31 +45,41 @@ function tidy(o = {}) {
  * onMood(настроение) — питомец на экране сменил настроение, 'love' — его гладят.
  * onBusy(доля 0…1 или null) — питомец грузится дольше 0,3 с, null — закончил · onError(ошибка, что) — 'pet' без питомца не обойтись, 'item' не загрузилась вещь.
  */
-export function createPets(canvas, { onMood = () => {}, onBusy = () => {}, onError = () => {} } = {}) {
-  let engine, pet, outfit = tidy(), mood = 'calm', ready = false, close = false, inset = [0, 0], room = false, job = 0;
+export function createPets(canvas, { onMood = () => {}, onBusy = () => {}, onError = () => {}, load3d = () => import('./pet/monsters.js') } = {}) {
+  let engine, pet, outfit = tidy(), mood = 'calm', ready = false, close = false, inset = [0, 0], room = false, lost = 0;
+  const job = { pet: 0, item: 0 }; // отдельно: вещь не должна погасить загрузку и ошибку питомца
   const place = () => engine?.setInsets(inset[0] + (room ? canvas.clientHeight * .12 : 0), inset[1]);
   const feel = (id) => { const same = id === mood; mood = id; if (ready && !same) onMood(id); };
   const paint = () => { engine.setCoat(outfit.coat); engine.setScene(outfit.scene); };
   const clothes = () => ({ head: outfit.head, neck: outfit.neck, face: outfit.face, stickers: outfit.stickers });
   let progress = 0, visible = false, starting;
   async function load(what, work) {
-    const mine = ++job, slow = setTimeout(() => { if (what === 'pet' && mine === job) { visible = true; onBusy(progress); } }, 300);
-    progress = 0; visible = false;
-    try { await work(); } catch (e) { if (mine === job) onError(e, what); } finally { clearTimeout(slow); if (mine === job) { visible = false; onBusy(null); } }
+    const mine = ++job[what], isPet = what === 'pet', slow = setTimeout(() => { if (isPet && mine === job.pet) { visible = true; onBusy(progress); } }, 300);
+    if (isPet) { progress = 0; visible = false; }
+    try { await work(); } catch (e) { if (mine === job[what]) onError(e, what); } finally { clearTimeout(slow); if (isPet && mine === job.pet) { visible = false; onBusy(null); } }
   }
   const step = (k) => { progress = k; if (visible) onBusy(k); };
-  const wake = () => starting ??= import('./pet/monsters.js').then(({ start }) => start(canvas, '/pet/', pet.hero, (e) => onError(e, 'pet'), step)).then((e) => {
-    engine = e; e.LAB.reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const wake = () => { if (starting) return starting; const mine = starting = load3d().then(({ start }) => start(canvas, '/pet/', pet.hero, drop, step)).then((e) => {
+    if (mine !== starting) throw Error('Графика остановилась'); // пока грузились, её забрали
+    engine = e; e.onItemError = (err) => onError(err, 'item'); e.LAB.reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
     e.setClose(close); e.onPet = () => { if (mood !== 'think' && mood !== 'listen') onMood('love'); }; place(); paint(); e.settle(); e.run();
-  });
+  }); return mine; };
+  const bring = (next) => load('pet', async () => { await wake(); Object.assign(engine.look, clothes()); paint(); await engine.setHero(next.hero); if (next !== pet) return; engine.setMood(mood); ready = true; onMood(mood); });
+  /** Телефон забрал графику, например пока приложение было свёрнуто. Обычно сразу возвращает: ждём и собираем питомца заново. */
+  function drop(e) {
+    if (lost) return;
+    job.pet++; job.item++; onBusy(null); engine = starting = null; ready = false; let left = 8;
+    lost = setInterval(() => { if (!document.hidden && !--left) { clearInterval(lost); onError(e, 'pet'); } }, 1000);
+  }
+  canvas.addEventListener('webglcontextrestored', () => { clearInterval(lost); lost = 0; starting = null; if (pet) bring(pet); });
   return {
     setPet(id) {
       const next = PETS.find((p) => p.id === petId(id)); if (!next) throw RangeError('Нет питомца ' + id);
       if (next === pet) return; pet = next; ready = false;
-      load('pet', async () => { await wake(); Object.assign(engine.look, clothes()); paint(); await engine.setHero(next.hero); if (next !== pet) return; engine.setMood(mood); ready = true; onMood(mood); });
+      if (!lost) bring(next);
     },
     /** Скачать остальных питомцев заранее, по одному. */
-    async preload() { try { await wake(); for (const p of PETS) await engine.prefetch(p.hero); } catch {} },
+    async preload() { try { if (lost) return; await wake(); for (const p of PETS) await engine.prefetch(p.hero); } catch {} },
     setOutfit(o) { outfit = tidy(o); if (engine) { paint(); load('item', () => engine.wear(clothes())); } },
     setMood(id) { feel(id); engine?.setMood(id); },
     /** Речь: данные из play() и настроение, с которым питомец говорит. */

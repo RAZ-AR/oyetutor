@@ -144,6 +144,8 @@ watch.observe($('.talk'));
 watch.observe($('.controls'));
 
 // ---------- вход ----------
+/** Номер действия: повтор после обрыва связи уходит с тем же номером, и сервер не засчитает его дважды. */
+const newId = () => b64url(crypto.getRandomValues(new Uint8Array(12)));
 const b64url = (bytes) => btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=/g, '');
 
 $('#login button').onclick = async () => {
@@ -313,6 +315,9 @@ let state = 'idle', recorder, timer, retry;
 let teaching = false; // идёт урок: записи попадают в него
 let checking = null; // питомец путает, ребёнок поправляет: { stage, q — номер вопроса с нуля }
 
+/** Питомец слушает, думает или включается микрофон (open): уходить с экрана нельзя. */
+const busy = () => state !== 'idle' && state !== 'talk';
+
 function setState(s, mood) {
   state = s;
   if (s !== 'idle') $('#topics').hidden = true;
@@ -400,6 +405,11 @@ mic.onclick = async () => {
   if (state === 'listen') return finishRecording();
   if (retry) return send(retry);
   if (!me.mic) return toggleTyping(true);
+  const topics = $('#topics').hidden;
+  // Сразу, не дожидаясь микрофона: перебитая реплика не должна запустить следующий вопрос, а ребёнок — уйти с экрана.
+  turn++;
+  state = 'open';
+  $('#topics').hidden = $('button', typeForm).disabled = true;
   try {
     if (!canRecord()) throw new Error('no recorder');
     mic.disabled = true;
@@ -408,6 +418,7 @@ mic.onclick = async () => {
   } catch (e) {
     console.warn(e);
     seen('nomic');
+    $('#topics').hidden = topics;
     setState('idle');
     bubble.textContent = T.noMic;
     return toggleTyping(true);
@@ -431,7 +442,7 @@ async function finishRecording() {
 typeForm.onsubmit = (e) => {
   e.preventDefault();
   const input = $('input', typeForm), text = input.value.trim();
-  if (!text || state === 'think' || state === 'listen') return;
+  if (!text || busy()) return;
   unlock();
   stopPlaying();
   pets.hush();
@@ -443,6 +454,7 @@ typeForm.onsubmit = (e) => {
 let turn = 0;
 async function send(message) {
   const mine = ++turn, asked = checking;
+  message.try ??= newId();
   retry = null;
   $('#learned').hidden = true;
   if (message.text) showHeard(message.text);
@@ -450,7 +462,7 @@ async function send(message) {
   setState('think');
   let r;
   try {
-    r = await api('talk', { body: { ...message, lang: spoken, ...(asked ? { check: { lesson: LESSON, stage: asked.stage, question: asked.q, skip: message.skip, held: message.held, sure: message.sure } } : { history, ...(teaching && { lesson: LESSON }) }) } });
+    r = await api('talk', { body: { ...message, lang: spoken, ...(asked ? { check: { lesson: LESSON, stage: asked.stage, question: asked.q, skip: message.skip, held: message.held, sure: message.sure, try: message.try } } : { history, ...(teaching && { lesson: LESSON }) }) } });
   } catch (e) {
     if (e.status !== 429) retry = message; // сказанное не теряется
     bubble.textContent = e.message;
@@ -595,17 +607,17 @@ function openExam() {
   chips(story().questions.map((_, i) => [i + 1, () => runExam(i + 1)]));
 }
 
-async function runExam(guess) {
+async function runExam(guess, attempt = newId()) {
   const { questions } = story(), before = me.facts.length;
   bubble.textContent = T.thinking;
   setState('think', 'worried');
   let r;
   try {
-    r = await api('talk', { body: { exam: LESSON, lang } });
+    r = await api('talk', { body: { exam: LESSON, lang, try: attempt } });
   } catch (e) {
     bubble.textContent = e.message;
     setState('idle', 'confused');
-    return chips([[T.mic.retry, () => runExam(guess)], [T.lesson.home, openHome]]);
+    return chips([[T.mic.retry, () => runExam(guess, attempt)], [T.lesson.home, openHome]]);
   }
   me.facts = r.facts;
   me.lessons = r.lessons;
@@ -744,7 +756,7 @@ $('#report .main').onclick = openHome;
 // ---------- наряды ----------
 let tab = 'coat';
 $('#open-closet').onclick = () => {
-  if (state === 'listen' || state === 'think') return;
+  if (busy()) return;
   $('#home').hidden = true;
   $('#closet').hidden = false;
   drawCloset();
@@ -765,7 +777,7 @@ function drawCloset() {
   }));
   const worn = [me.look[tab] ?? { coat: 'original', scene: 'sky' }[tab] ?? []].flat();
   $('.items').replaceChildren(...CATALOG[tab].map((o) => {
-    const left = (o.reward ?? 0) - me.facts.length;
+    const left = worn.includes(o.id) ? 0 : (o.reward ?? 0) - me.facts.length; // надетое можно снять, даже если мысль потом стёрли
     const b = Object.assign(document.createElement('button'), { ariaPressed: worn.includes(o.id), disabled: left > 0 });
     b.innerHTML = `<i>${o.icon ?? ''}</i><span></span>`;
     if (o.swatch) $('i', b).style.background = o.swatch;
@@ -799,7 +811,7 @@ function saveLook() {
 // ---------- тетрадь ----------
 const notebook = $('#notebook');
 $('#open-notebook').onclick = () => {
-  if (state === 'listen' || state === 'think') return; // иначе из тетради можно уйти, а микрофон останется включён
+  if (busy()) return; // иначе из тетради можно уйти, а микрофон останется включён
   $('h2', notebook).textContent = T.notebook(me.name);
   // Пока урок не сдан, рядом с записями видны вопросы без ответа. После экзамена ответы становятся обычными мыслями.
   const lesson = row() && !row().passed_at ? story().questions.map((q, i) => [row().notes[i + 1]?.text ?? q, !row().notes[i + 1]]) : [];

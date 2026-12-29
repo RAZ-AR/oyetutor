@@ -31,6 +31,7 @@ create table if not exists lessons (
   primary key (user_id, lesson)
 );
 -- checks: { before|mix|d3|d14: { "номер вопроса": { text, ok, sure: ребёнок уверен или угадывал, hint: true, если вспомнилось только после подсказки, at } } }
+-- checks.exam: { try, answers } — итог последней попытки экзамена, чтобы повтор после обрыва связи вернул его же. try — номер попытки с телефона.
 -- Номер после последнего вопроса урока — вопрос о новой ситуации (talk в public/lessons.js).
 -- reminded: о каком этапе уже напомнили (exam, d3, d14), второй раз об одном не пишем.
 alter table lessons add column if not exists checks jsonb not null default '{}';

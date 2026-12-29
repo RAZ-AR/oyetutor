@@ -68,9 +68,11 @@ ${story.join('\n')}`,
   return asked.filter((q) => marks[`q${q}`].right);
 }
 
-/** Питомец отвечает словами ребёнка. Неверное стирается из тетради, и к этому месту можно вернуться. */
-export async function exam(user, id, lang) {
-  const row = Object.hasOwn(LESSONS, id) ? (await lessonsOf(user))[id] : null;
+/** Питомец отвечает словами ребёнка. Неверное стирается из тетради, и к этому месту можно вернуться.
+ *  attempt — номер попытки с телефона: если ответ до него не дошёл, повтор получает тот же итог из checks.exam. */
+export async function exam(user, id, lang, attempt) {
+  const row = Object.hasOwn(LESSONS, id) ? (await lessonsOf(user))[id] : null, before = row?.checks.exam;
+  if (attempt && before?.try === attempt) return result(user, before.answers);
   if (!row || row.passed_at || !Object.keys(row.notes).length) throw new HttpError(400, 'broken');
   const lesson = LESSONS[id][lang];
   // Верное на прошлом экзамене второй раз не проверяем.
@@ -83,17 +85,20 @@ export async function exam(user, id, lang) {
   const kept = JSON.stringify(Object.fromEntries(answers.flatMap((a, i) => (a.ok ? [[i + 1, a]] : []))));
   // Одним запросом: сданный урок попадает в тетрадь ровно один раз.
   await sql`with done as (
-      update lessons set notes = ${kept}::jsonb, tried_at = now(), passed_at = case when ${passed} then now() end
+      update lessons set notes = ${kept}::jsonb, checks = checks || ${JSON.stringify({ exam: { try: String(attempt ?? '').slice(0, 40), answers } })}::jsonb, tried_at = now(), passed_at = case when ${passed} then now() end
       where user_id = ${user.id} and lesson = ${id} and passed_at is null returning passed_at)
     insert into facts (user_id, text) select ${user.id}::uuid, t from done, unnest(${answers.map((a) => a.text)}::text[]) t where done.passed_at is not null`;
 
   if (passed) await notify(user, 'passed', lesson.title);
+  return result(user, answers);
+}
 
+async function result(user, answers) {
   // Билеты на озвучку по цепочке: каждый открывает следующий, поэтому любой ответ звучит один раз.
   const tickets = answers.map(() => crypto.randomUUID());
   await sql`update users set voice = ${tickets[0]} where id = ${user.id}`;
   return {
     answers: await Promise.all(answers.map(async (a, i) => ({ ...a, voice: await sign({ say: a.text, ticket: tickets[i], next: tickets[i + 1], lang: a.lang }, 'voice', '15m') }))),
-    passed, facts: await factsOf(user), lessons: await lessonsOf(user),
+    passed: answers.every((a) => a.ok), facts: await factsOf(user), lessons: await lessonsOf(user),
   };
 }
