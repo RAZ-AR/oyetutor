@@ -1,5 +1,5 @@
 // Слух и характер питомца. Модели в Cloudflare Workers AI: бесплатно 10 000 нейронов в сутки, данные не хранят и на них не учатся.
-import { LANGS } from '../../public/lang.js';
+import { LANGS, langOf } from '../../public/lang.js';
 import { env, HttpError } from './server.js';
 
 export async function run(model, input, again = true) {
@@ -25,8 +25,11 @@ export async function hear(wav, lang) {
   const listen = (language) => run('@cf/openai/whisper-large-v3-turbo', { audio: wav.toString('base64'), language, vad_filter: true, condition_on_previous_text: false });
   let r = await listen();
   const { language, language_probability: sure } = r.transcription_info ?? {};
+  const said = r.text?.match(/\p{L}+/gu) ?? [];
   if (r.text?.trim() && language !== lang) {
-    if (Object.hasOwn(LANGS, language ?? '') && sure >= SURE) lang = language;
+    // Одно короткое слово модель путает и при полной уверенности: «oui» слышит как «3», «ja» как «я». Верим ему, только если слово знакомое.
+    const clear = said.length > 1 || (said[0]?.length > 1 && langOf(said[0], '') === language);
+    if (Object.hasOwn(LANGS, language ?? '') && sure >= SURE && clear) lang = language;
     else r = await listen(lang);
   }
   return { text: r.text?.trim() ?? '', lang };

@@ -6,8 +6,8 @@ import { decide, guard, INSTEAD } from '../api/_lib/check.js';
 import { checkLook, PETS } from '../api/_lib/look.js';
 import { hear, parseReply, prompt } from '../api/_lib/pet.js';
 import { verifyInitData } from '../api/_lib/telegram.js';
-import { hasContacts } from '../api/_lib/server.js';
-import { cleanHistory } from '../api/talk.js';
+import { hasContacts, sign } from '../api/_lib/server.js';
+import { cleanHistory, POST as talk } from '../api/talk.js';
 import { wavBase64 } from '../public/audio.js';
 import { grade, keepAsking, newNotes } from '../api/_lib/lesson.js';
 import { allowed, check, mark } from '../api/_lib/recall.js';
@@ -127,17 +127,21 @@ test('неверно вставленный ключ не попадает в т
 
 test('язык речи: понятный меняет разговор, незнакомый и неясный слушаем на прежнем', async (t) => {
   Object.assign(process.env, { CLOUDFLARE_AI_TOKEN: 'k', CLOUDFLARE_ACCOUNT_ID: 'a' });
-  let info, asked;
+  let info, asked, said = 'сам говорю';
   t.mock.method(globalThis, 'fetch', async (url, { body }) => {
     const { language } = JSON.parse(body);
     asked.push(language);
-    return Response.json({ result: { text: ` ${language ?? 'сам'} `, transcription_info: info } });
+    return Response.json({ result: { text: ` ${language ?? said} `, transcription_info: info } });
   });
   const go = async (language, language_probability) => { asked = []; info = { language, language_probability }; return [await hear(Buffer.alloc(1), 'ru'), asked.length]; };
-  assert.deepEqual(await go('es', 0.9), [{ text: 'сам', lang: 'es' }, 1]);
-  assert.deepEqual(await go('ru', 0.3), [{ text: 'сам', lang: 'ru' }, 1]);
+  assert.deepEqual(await go('es', 0.9), [{ text: 'сам говорю', lang: 'es' }, 1]);
+  assert.deepEqual(await go('ru', 0.3), [{ text: 'сам говорю', lang: 'ru' }, 1]);
   assert.deepEqual(await go('es', 0.3), [{ text: 'ru', lang: 'ru' }, 2]);
   assert.deepEqual(await go('uk', 0.9), [{ text: 'ru', lang: 'ru' }, 2]);
+  for (const [word, language, n] of [['C.', 'es', 2], ['3', 'en', 2], ['Hola', 'es', 1]]) {
+    said = word;
+    assert.equal((await go(language, 0.9))[1], n, word);
+  }
   assert.deepEqual(await go(undefined, undefined), [{ text: 'ru', lang: 'ru' }, 2]);
 });
 
@@ -291,6 +295,33 @@ test('ответ записывается, только когда ребёно�
   assert.equal((await check(user, { ...c, held, sure: false }, '', 'ru')).text, CHECK_SAY.ru.solved);
   const { at, ...entry } = saved[0][5];
   assert.deepEqual(entry, { text: 'Они спят', ok: true, sure: false, hint: true });
+});
+
+test('разговор: ответ на языке ребёнка, а запись с контактами не стирает прежнюю', async (t) => {
+  Object.assign(process.env, { CLOUDFLARE_AI_TOKEN: 'k', CLOUDFLARE_ACCOUNT_ID: 'a', SESSION_SECRET: 'x'.repeat(32), DATABASE_URL: 'postgresql://u:p@db.example.com/x' });
+  const queries = [];
+  let system, learned;
+  t.mock.method(globalThis, 'fetch', async (url, { body }) => {
+    const b = JSON.parse(body);
+    if (b.questions) return Response.json({ result: { answers: Object.fromEntries(Object.keys(b.questions).map((id) => [id, { noul: 0 }])) } });
+    if (b.messages) {
+      system = b.messages[0].content;
+      return Response.json({ result: { choices: [{ message: { content: JSON.stringify({ text: '¡Hala!', mood: 'joy', learned, forget: [1] }) } }] } });
+    }
+    queries.push(b.query);
+    const row = b.query.startsWith('select *') ? { id: 'u1', consent_at: '2026-12-01', pet: 'pik', pet_name: 'Пик', age: '7-9' } : b.query.includes('as total') ? { total: 0 } : b.query.startsWith('select id') ? { id: 1, text: 'Листья синие' } : { id: 'u1' };
+    return Response.json({ command: 'SELECT', rowCount: 1, rowAsArray: true, rows: [Object.values(row)], fields: Object.entries(row).map(([name, v]) => ({ name, dataTypeID: typeof v === 'number' ? 23 : 25 })) });
+  });
+  const token = await sign({ uid: 'u1' }, 'session', '1h');
+  const say = async () => (await talk(new Request('https://x/', { method: 'POST', headers: { authorization: `Bearer ${token}` }, body: JSON.stringify({ text: 'Las hojas son verdes', lang: 'ru' }) }))).json();
+  learned = 'Escribe a a@b.es';
+  const r = await say();
+  assert.deepEqual([r.lang, r.text, r.learned], ['es', '¡Hala!', '']);
+  assert.match(system, /always answer in Spanish/);
+  assert.ok(!queries.some((q) => q.includes('delete from facts')));
+  learned = 'Las hojas son verdes';
+  await say();
+  assert.ok(queries.some((q) => q.includes('delete from facts')));
 });
 
 test('какой урок предложить: экзамен важнее нового, новый не раньше экзамена', () => {

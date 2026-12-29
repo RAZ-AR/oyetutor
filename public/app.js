@@ -364,6 +364,7 @@ function begin(topic, question) {
 
 function openHome() {
   show('home');
+  $('#closet').hidden = true; // проверка памяти может начаться, пока ребёнок наряжает питомца
   stopPlaying();
   teaching = false;
   checking = null;
@@ -376,6 +377,13 @@ function openHome() {
   offerTopics();
   stage({ pet: me.pet, outfit: me.look }, $('.controls'));
   setState('idle');
+}
+
+/** Домой, но с тем же уроком: openHome выбирает урок заново. */
+function stayInLesson() {
+  const id = LESSON;
+  openHome();
+  LESSON = id;
 }
 
 function toggleTyping(on) {
@@ -478,6 +486,13 @@ async function send(message) {
   if (covered) chips([step() === 'exam' ? [T.lesson.toExam, openExam, true] : [T.lesson.home, openHome, true]]);
 }
 
+/** Взрослый ушёл на другой экран: то, что шло после реплики, уже не продолжается. */
+function leaveTalk() {
+  turn++;
+  stopPlaying();
+  pets.hush();
+}
+
 /** Питомец говорит вслух. Без звука остаётся время прочитать. */
 async function speak(sound, text, mood, voice = spoken) {
   try {
@@ -565,14 +580,14 @@ $('#story-done').onclick = () => {
 
 function teach() {
   seen('teach', LESSON);
-  openHome();
+  stayInLesson();
   teaching = true;
   setState('idle');
   begin(story().title, row() ? story().questions[gap()] : T.lesson.start);
 }
 
 function openExam() {
-  openHome();
+  stayInLesson();
   $('#home').classList.add('exam');
   toggleTyping(false);
   bubble.textContent = T.lesson.guess;
@@ -625,9 +640,7 @@ async function runExam(guess) {
 // ---------- питомец путает, ребёнок поправляет ----------
 /** Задаёт вопрос проверки: до урока спрашивает, что ребёнок думает, потом сам вспоминает неверно. q — повторить этот вопрос. */
 async function askCheck(stage, q = stage === 'before' ? LESSONS[LESSON].before : openCheck(row(), LESSONS[LESSON], stage)) {
-  const id = LESSON;
-  openHome();
-  LESSON = id;
+  stayInLesson();
   const mine = checking = { stage, q }, before = stage === 'before', { questions } = story(), wrong = asking(spoken, LESSONS[LESSON][spoken], q);
   bubble.textContent = before ? T.check.guess(questions[q]) : wrong;
   setState('idle', before ? 'calm' : 'confused');
@@ -722,9 +735,8 @@ function openReport() {
   $('#report h1').focus();
 }
 $('#open-report').onclick = () => {
-  if (state === 'listen' || state === 'think') return;
   notebook.close();
-  stopPlaying();
+  leaveTalk();
   openReport();
 };
 $('#report .main').onclick = openHome;
@@ -787,6 +799,7 @@ function saveLook() {
 // ---------- тетрадь ----------
 const notebook = $('#notebook');
 $('#open-notebook').onclick = () => {
+  if (state === 'listen' || state === 'think') return; // иначе из тетради можно уйти, а микрофон останется включён
   $('h2', notebook).textContent = T.notebook(me.name);
   // Пока урок не сдан, рядом с записями видны вопросы без ответа. После экзамена ответы становятся обычными мыслями.
   const lesson = row() && !row().passed_at ? story().questions.map((q, i) => [row().notes[i + 1]?.text ?? q, !row().notes[i + 1]]) : [];
@@ -798,6 +811,7 @@ $('#open-notebook').onclick = () => {
 $('header button', notebook).onclick = () => notebook.close();
 $('#settings').onclick = () => {
   notebook.close();
+  leaveTalk();
   const f = $('#consent form');
   f.age.value = me.age;
   f.mic.checked = me.mic;

@@ -61,7 +61,7 @@ async function talk(user, b) {
   const notes = lesson && out.learned ? newNotes(lesson, out.notes).filter((n) => !hasContacts(n.text)) : [];
   await saveNotes(user, lesson?.id, notes, lang);
   let learned = lesson ? '' : out.learned.trim().slice(0, 300);
-  if (hasContacts(learned)) learned = '';
+  if (hasContacts(learned)) learned = '', out.forget = []; // новую мысль не храним, значит и старую, которую она исправляла, не стираем
   // Одним запросом: исправленная мысль не пропадёт без замены из-за сбоя, а повтор не откроет награду.
   const [saved] = learned || out.forget.length ? await sql`
     with gone as (delete from facts where user_id = ${user.id} and id = any(${out.forget}::bigint[]))

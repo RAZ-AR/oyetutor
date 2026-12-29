@@ -25,7 +25,7 @@ Supertonic 3 — лицензия OpenRAIL-M: коммерческое испо�
 
 ## Проверка
 
-`npm install && npm run build && npm test`
+`npm install && npm run build && npm test`. Тесты идут и в сборке Vercel: с упавшим тестом сайт не выпускается.
 
 ## Посмотреть у себя, без входа и базы
 
