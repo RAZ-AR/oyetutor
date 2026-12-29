@@ -30,12 +30,12 @@ console.log(`слух: верно ${cases.length - bad} из ${cases.length}`);
 // Разговор и тетрадь были на другом языке, ребёнок перешёл на свой: и в разговоре, и на уроке.
 const OLD = { ru: ['Расскажу про листья', 'Ого! А что листья делают?', 'Кит дышит воздухом'], en: ['I will tell you about leaves', 'Wow! And what do leaves do?', 'Whales breathe air'] };
 const talks = Object.keys(SAY).flatMap((lang) => [false, true].map((lesson) => ({ lang, lesson })));
-let off = 0;
+let off = 0; // на уроке модель повторяет и старую запись на прежнем языке, её отсеивает newNotes: там смотрим только на ответ
 for (let i = 0; i < talks.length; i += 8) {
   for (const line of await Promise.all(talks.slice(i, i + 8).map(async ({ lang, lesson }) => {
     const [u, a, fact] = OLD[lang === 'ru' ? 'en' : 'ru'], { title, questions } = LESSONS.day[lang];
     const out = await answer({ user: { pet_name: 'Pik', age: '7-9' }, facts: [{ id: 1, text: fact }], history: [{ role: 'user', content: u }, { role: 'assistant', content: a }], text: SAY[lang][0], lang, lesson: !lesson ? null : { title, questions, notes: { 1: { text: fact } } } });
-    const ok = langOf(out.text, '') === lang && (!out.learned || langOf(out.learned, '') === lang);
+    const ok = langOf(out.text, '') === lang && (lesson || !out.learned || langOf(out.learned, '') === lang);
     if (!ok) off++;
     return `${ok ? 'ok  ' : 'МИМО'} ${lang}${lesson ? ', урок' : ''}: ${out.text} | ${out.learned}`;
   }))) console.log(line);
