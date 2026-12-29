@@ -36,14 +36,14 @@ float mouthD(vec2 q){float X=q.x-uMb.w,c=abs(X)-uMa.x;vec2 e=lips(sign(X)*uMa.x+
 float outD(vec2 q){float t=uMc.w*uMk.x;vec2 c=vec2(uMb.w+.16*uMa.x,lips(uMb.w+.16*uMa.x).y-.2*t);return (length((q-c)/vec2(.46*uMa.x,max(.36*t,.001)))-1.)*.36*t;}
 `;
 const WARP = MOUTH + `
-uniform vec4 uPos,uHead;uniform vec3 uNeck;uniform vec4 uEarR4;uniform float uSpin;uniform vec4 uBrow,uPress;uniform vec3 uPressN;uniform vec2 uFace;uniform vec2 uCheek;uniform float uSide;uniform vec3 uSh,uAx;uniform float uElb;uniform mat3 uArmM[2],uForeM[2];uniform vec3 uLean,uBelly,uEarL,uEarR;
+uniform vec4 uPos,uHead;uniform vec3 uNeck;uniform vec4 uEarR4;uniform float uSpin;uniform vec4 uBrow;uniform vec2 uCheek;uniform float uSide;uniform vec3 uSh,uAx;uniform float uElb;uniform mat3 uArmM[2],uForeM[2];uniform vec3 uLean,uBelly,uEarL,uEarR;
 vec3 rz(vec3 v,float a){float c=cos(a),s=sin(a);return vec3(c*v.x-s*v.y,s*v.x+c*v.y,v.z);}vec3 rx(vec3 v,float a){float c=cos(a),s=sin(a);return vec3(v.x,c*v.y-s*v.z,s*v.y+c*v.z);}vec3 ry(vec3 v,float a){float c=cos(a),s=sin(a);return vec3(c*v.x+s*v.z,v.y,-s*v.x+c*v.z);}
 vec3 turn(vec3 v,float h){return rz(ry(rx(v,uHead.y*h),uHead.z*h),uHead.x*h);}
 float hw(float z){return smoothstep(uNeck.x,uNeck.y,z);}
 // skin and fur of the face move together: brow ledge, cheeks, jaw, pouting lips
-vec3 face(vec3 p){float f=smoothstep(.0,-.11,p.y);if(f<=0.)return p;vec3 o=p;vec2 F=vec2(p.x/uFace.x,(p.z-uMk.y)/uFace.y+.618); // место на лице в пропорциях первого героя
- for(int i=0;i<2;i++){float s=i==0?-1.:1.,b=i==0?uBrow.x:uBrow.y,X=(F.x-s*.105)/.115,Z=(F.y-.782)/.056,k=exp(-X*X*X*X-Z*Z)*f;o.z+=k*(b*.040-uBrow.z*.030*X*s);o.y+=k*(min(b,0.)*.016+max(b,0.)*.012);
-  float c=s<0.?uCheek.x:uCheek.y;vec2 d=vec2(F.x-s*.165,F.y-.655)/vec2(.075,.060);k=exp(-dot(d,d))*f*c;o+=k*vec3(s*.010,-.020,.020);}
+vec3 face(vec3 p){float f=smoothstep(.0,-.11,p.y);if(f<=0.)return p;vec3 o=p;
+ for(int i=0;i<2;i++){float s=i==0?-1.:1.,b=i==0?uBrow.x:uBrow.y,X=(p.x-s*.105)/.115,Z=(p.z-.782)/.056,k=exp(-X*X*X*X-Z*Z)*f;o.z+=k*(b*.040-uBrow.z*.030*X*s);o.y+=k*(min(b,0.)*.016+max(b,0.)*.012);
+  float c=s<0.?uCheek.x:uCheek.y;vec2 d=vec2(p.x-s*.165,p.z-.655)/vec2(.075,.060);k=exp(-dot(d,d))*f*c;o+=k*vec3(s*.010,-.020,.020);}
  float dz=p.z-uMk.y,open=uMa.w,j=smoothstep(.02,-.07,dz)*smoothstep(uMk.y-.26,uMk.y-.13,p.z)*(1.-smoothstep(.13,.25,abs(p.x)))*f;o.z-=j*open*.36;o.y+=j*open*.10;
  vec2 e=vec2(p.x,dz+.01);o.y-=uMk.z*.030*exp(-dot(e,e)/.0065)*f;
  return o;}
@@ -53,7 +53,6 @@ vec3 limb(vec3 v,bool point,vec3 at,float side){int i=side>0.?1:0;vec3 c=vec3(si
 vec3 warpS(vec3 p,float side){float h;
  if(side!=0.){p=limb(p,true,p,side);h=0.;}
  else{h=hw(p.z);p=face(p);vec3 b=p-vec3(0.,-.17,.25);p+=uBelly*exp(-dot(b,b)/.026);
-  b=p-uPress.xyz;float d2=dot(b,b);p+=uPressN*uPress.w*exp(-d2/.014)-.55*normalize(b+uPressN*.12)*uPress.w*(d2/.03)*exp(-d2/.022); // палец вдавил мягкий бок, вокруг валик
   p+=(p.x>0.?uEarR:uEarL)*smoothstep(uEarR4.x,uEarR4.y,p.z)*smoothstep(uEarR4.z,uEarR4.w,abs(p.x));}
  vec3 c=vec3(0.,.02,uNeck.z);p=turn(p-c,h)+c;
  float s=1.+uPos.w,k=1./sqrt(s);p*=vec3(k,k,s);p=rz(p,uLean.z*(.35+.65*p.z));p=rz(p,uSpin);p.xy+=uLean.xy*p.z*p.z;return p+uPos.xyz;}
@@ -83,8 +82,7 @@ export async function start(canvas, base, first = 'A', lost = () => {}, onProgre
   }
   const items = {};   // 'A/crown' → Promise<{ attach, keep, parts }>
   const fetchItem = (h, id) => items[h + '/' + id] ??= unpack(`${base}items/${h}/${id}.bin.gz`).then((f) => ({ ...f.head, parts: f.head.parts.map((m) => meshOf(f, m)) }), (e) => { delete items[h + '/' + id]; throw e; });
-  const riggedOf = (H) => { const own = H.rig.K !== undefined, muzzle = H.parts.find((p) => p.kind === 'mouth').grid;
-    const [a, b] = H.rig.arm, ax = nrm([b[0] - a[0], b[1] - a[1], b[2] - a[2]]), L = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]); return { own, sh: a, ax, elb: L * .52, muzzle, tusks: H.tusks, teeth: [1, 1], jelly: 1, flop: 1, face: [1, 1], iris: [[.012, .10, .24], [.10, .47, .78]], irisR: 1, lum: 1, exp: 1.12, two: 0, wide: H.look === 'B' ? .00098 : .00087, K: { A: .150, B: .142, C: .142 }[H.look], mouth: .618, tooth: { A: [.30, .035, .30], B: [.27, .04, .42], C: [.34, .085, .46] }[H.look], frame: { A: [[1.27, .90, .455], [.80, .62, .60]], B: [[1.40, .90, .515], [.92, .62, .64]], C: [[1.30, .98, .46], [.86, .72, .57]] }[H.look], ...H.rig }; };
+  const riggedOf = (H) => { const [a, b] = H.rig.arm, ax = nrm([b[0] - a[0], b[1] - a[1], b[2] - a[2]]), L = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]); return { ...H.rig, sh: a, ax, elb: L * .52, K: { A: .150, B: .142, C: .142 }[H.look], mouth: .618, tooth: { A: [.30, .035, .30], B: [.27, .04, .42], C: [.34, .085, .46] }[H.look], muzzle: H.parts.find((p) => p.kind === 'mouth').grid, tusks: H.tusks }; };
   const heroes = {}, loading = {}; let hero = null;
   const fetchHero = (id) => loading[id] ??= unpack(`${base}${id}.bin.gz`, (k) => { if (id === api.wanted) api.onProgress(k); }).then((f) => heroes[id] = heroOf(f), (e) => { delete loading[id]; throw e; });
   // наклейки: один атлас, белая кромка вокруг рисунка
@@ -98,7 +96,7 @@ export async function start(canvas, base, first = 'A', lost = () => {}, onProgre
     k=vec4(c.rgb,a.w);mt=b.w;{vec3 e=normalize(uEyeV-w);rv=vec3(dot(e,wdir(vec3(1,0,0),p)),dot(e,wdir(vec3(0,1,0),p)),dot(e,wdir(vec3(0,0,1),p)));}gl_Position=uVP*vec4(w,1.);}`;
   const P = {
     depth: prog(MESHV, `out vec4 o;void main(){o=vec4(1.);}`),
-    mesh: prog(MESHV, LIGHT + MOUTH + `in vec3 w,n,q;in vec4 k;in float mt;out vec4 o;uniform float uKind;uniform vec3 uTint;uniform sampler2D uAtlas;uniform vec2 uStick;uniform float uPupil,uDyed,uAlpha;uniform vec3 uTooth,uIrA,uIrB;uniform float uIrR,uTwo;uniform vec2 uOwn;in vec3 rv;
+    mesh: prog(MESHV, LIGHT + MOUTH + `in vec3 w,n,q;in vec4 k;in float mt;out vec4 o;uniform float uKind;uniform vec3 uTint;uniform sampler2D uAtlas;uniform vec2 uStick;uniform float uPupil,uDyed,uAlpha;uniform vec3 uTooth;in vec3 rv;
      float cover(float d,float aa){return 1.-smoothstep(-aa,aa,d);}
      // one row of big teeth hanging from an edge; y grows away from the gum: mask, shade
      vec2 row(float x,float y,float len,float pitch,float aa){float X=x/pitch,id=floor(X),f=(X-id-.5)*pitch,n=abs(id+.5)-.5,l=len*(1.-.05*n*n)*(n<.5?1.06:1.),r=min(uTooth.z*pitch,l*.8);
@@ -122,12 +120,12 @@ export async function start(canvas, base, first = 'A', lost = () => {}, onProgre
        vec3 ivory=vec3(.90,.83,.72)*(room*1.55+cKEY*.10*nl*sh)*(.35+.65*sd);
        vec2 lo=row(X+P*.5,p1.y-L1.y,uMc.y*K,P*.9,aa*1.3),up=row(X,L1.x-p1.y,uMc.x*K,P,aa*1.3);float ry=(L1.x-p1.y)/K;
        m=mix(m,ivory*.70*lo.y,lo.x*step(.02,uMc.y));m*=1.-.4*up.x;
-       m=mix(m,ivory*up.y*mix(.42,1.05,smoothstep(-.01,.14,ry))+vec3(.55)*smoothstep(.05,.0,abs(ry-.15)-.01)*exp(-pow(fract(X/P)-.36,2.)*70.)*.35*sd,up.x*step(.02,uMc.x)*step(abs(X)/w0,uTwo>.5?P*.995/w0:.965));
+       m=mix(m,ivory*up.y*mix(.42,1.05,smoothstep(-.01,.14,ry))+vec3(.55)*smoothstep(.05,.0,abs(ry-.15)-.01)*exp(-pow(fract(X/P)-.36,2.)*70.)*.35*sd,up.x*step(.02,uMc.x)*step(abs(X)/w0,.965));
        m*=mix(.35,1.,smoothstep(0.,.010,-d));c=mix(c,m,in_);}
       if(uMc.w>.04){float t=outD(p),k=cover(t,aa)*step(p.y,lips(uMb.w).x),z=clamp(-t/(.3*uMc.w*K),0.,1.),gx=(p.x-uMb.w-.16*w0)/(.46*w0);vec3 f=mix(vec3(.42,.05,.07),vec3(.88,.22,.24),sqrt(z))*li;f*=1.-.3*exp(-gx*gx*50.)*smoothstep(0.,.5,z);f+=vec3(.5)*exp(-pow((gx+.35)*4.,2.)-pow((z-.6)*3.,2.))*.25;f*=mix(.4,1.,smoothstep(0.,.012,abs(p.y-mid)+.001));c=mix(c,f,k);al=max(al,k);}
       return vec4(c,al);}
 
-     void main(){vec3 N=normalize(n),V=normalize(uEye-w),c=k.rgb*k.rgb*uTint;if(uKind<-.5||uKind>5.5&&uKind<6.5||uKind>.05&&uKind<.28){c=mix(c,vec3(dot(c,vec3(.34)))*1.18,uDyed);c*=mix(vec3(1.),coat(uKind>.05&&uKind<.28?.72:q.z)*1.04,.96);}if(dot(N,V)<0.&&uKind>3.5)N=-N;float ao=k.a,j=fract(sin(dot(gl_FragCoord.xy,vec2(12.9,78.2)))*43758.5);
+     void main(){vec3 N=normalize(n),V=normalize(uEye-w),c=k.rgb*k.rgb*uTint;if(uKind<-.5||uKind>5.5&&uKind<6.5||uKind>.05&&uKind<.5){c=mix(c,vec3(dot(c,vec3(.34)))*1.18,uDyed);c*=mix(vec3(1.),coat(uKind>.05&&uKind<.5?.72:q.z)*1.04,.96);}if(dot(N,V)<0.&&uKind>3.5)N=-N;float ao=k.a,j=fract(sin(dot(gl_FragCoord.xy,vec2(12.9,78.2)))*43758.5);
       if(uKind>2.5&&uKind<3.5){o=vec4(agx(vec3(3.2)),1.);return;}
       float sh=shadow(w,N,j,.018),d=dot(N,KEY);vec3 col;
       if(uKind>5.5&&uKind<6.5){vec4 m=mouth(N,V,c,sh,ao);if(m.a<.02)discard;o=vec4(agx(m.rgb),m.a);return;}
@@ -148,20 +146,20 @@ export async function start(canvas, base, first = 'A', lost = () => {}, onProgre
        if(uKind>6.5){float a=clamp(pow(uAlpha,1.7)+fr*.5,0.,1.);col=c*(cKEY*.30*wr+amb)*1.1+sky(R)*(.18+1.2*fr)+cKEY*pow(max(dot(N,h),0.),260.)*1.6;vec3 hl=normalize(V+CATCH);col+=vec3(.9)*smoothstep(.988,.994,dot(N,hl))*.35;o=vec4(agx(col),a);return;}
        o=vec4(agx(col),cov);return;}float gloss=30.,spec=.04;
       if(uKind>1.5&&uKind<2.5){ // eye: the iris sits below a clear cornea
-       vec3 L=normalize(q);float r=length(L.xz);vec3 e=c;float big=smoothstep(1.4,1.5,uIrR);
-       vec2 uv=L.xz*(1.-.10*(1.-smoothstep(.0,.7,r)))/uIrR;float R=length(uv),an=atan(uv.x,uv.y);
+       vec3 L=normalize(q);float r=length(L.xz);vec3 e=c;
+       vec2 uv=L.xz*(1.-.10*(1.-smoothstep(.0,.7,r)));float R=length(uv),an=atan(uv.x,uv.y);
        float f=.5+.5*sin(an*31.+3.*sin(an*7.))*sin(an*17.+R*9.);
-       float Rp=R/uPupil;vec3 iris=mix(uIrA,uIrB,smoothstep(.43,.56,R))*(.72+.5*f);
+       float Rp=R/uPupil;vec3 iris=mix(vec3(.012,.10,.24),vec3(.10,.47,.78),smoothstep(.43,.56,R))*(.72+.5*f);
        iris*=1.+1.15*smoothstep(.1,1.,dot(normalize(uv+1e-4),vec2(-.45,-.85)))*smoothstep(.36,.6,R); // light gathered on the far side
-       iris=mix(iris,uIrA*.2,smoothstep(.60,.665,R));
+       iris=mix(iris,vec3(.004,.022,.05),smoothstep(.60,.665,R));
        iris=mix(vec3(.0015,.002,.003),iris,smoothstep(.395,.43,Rp));
-       e=mix(iris,vec3(.86,.83,.80),smoothstep(.675,.715,R));if(L.y>0.)e=mix(vec3(.86,.83,.80),uIrA*.2,big);
+       e=mix(iris,vec3(.86,.83,.80),smoothstep(.675,.715,R));if(L.y>0.)e=vec3(.86,.83,.80);
        float lid=smoothstep(.36,-.15,L.z); // soft shadow of the lid and brow
        col=e*(cKEY*.20*smoothstep(-.35,1.,d)*mix(.35,1.,sh)*mix(.25,1.,lid)+sky(N)*1.5*mix(.42,1.,lid));
        float fr=.03+.6*pow(1.-max(dot(N,V),0.),5.);col+=sky(reflect(-V,N))*fr*.8;gloss=900.;spec=.6;
        vec3 h=normalize(V+KEY);col+=cKEY*.5*spec*pow(max(dot(N,h),0.),gloss)*lid;o=vec4(agx(col),1.);return;}
       float wrap=clamp((d+.35)/1.35,0.,1.);vec3 sss=mix(vec3(1.),vec3(1.05,.86,.82),(1.-abs(d))*.35);
-      col=c*(cKEY*.44*wrap*wrap*sss*mix(.05+.43*uOwn.x,1.,sh)+sky(N)*1.15*ao*mix(vec3(ao),vec3(1.),.4));
+      col=c*(cKEY*.44*wrap*wrap*sss*mix(.05,1.,sh)+sky(N)*1.15*ao*mix(vec3(ao),vec3(1.),.4));
       if(uKind>.5){gloss=60.;spec=.35;}
       vec3 h=normalize(V+KEY),h2=normalize(V+CATCH);col+=(cKEY*.5*sh*pow(max(dot(N,h),0.),gloss)+vec3(.6)*pow(max(dot(N,h2),0.),gloss))*spec*ao;
       float rim=pow(1.-max(dot(N,V),0.),3.);col+=rim*ao*(cL*max(dot(N,RIML),0.)+cR*max(dot(N,RIMR),0.))*.4;
@@ -170,7 +168,7 @@ export async function start(canvas, base, first = 'A', lost = () => {}, onProgre
      layout(location=0)in vec4 a4;layout(location=1)in vec4 b;layout(location=2)in vec4 e1;layout(location=3)in vec4 e2;layout(location=4)in vec4 c;layout(location=5)in uint gi;layout(location=6)in vec4 gw;
      uniform mat4 uVP;uniform sampler2D uG;uniform float uW,uPx;uniform vec4 uKeep[12];out vec4 k;
      vec3 fetch(int row){return texelFetch(uG,ivec2(int(gi&1023u),row),0).xyz*gw.x+texelFetch(uG,ivec2(int((gi>>10)&1023u),row),0).xyz*gw.y+texelFetch(uG,ivec2(int(gi>>20),row),0).xyz*gw.z;}
-     uniform float uPuffUp,uBlush,uDyed;uniform vec2 uOwn;
+     uniform float uPuffUp,uBlush;
      // no fur in the mouth; it gets shorter towards the lips, and hairs above never hang over the opening
      float lipFur(vec3 p,float len,out float near){near=0.;if(p.y>-.03)return 1.;vec2 q=vec2(p.x,p.z-uMk.y);if(abs(q.x)>.26||q.y>.12||q.y<-.20)return 1.;
       float d=mouthD(q);if(uMc.w>.1)d=min(d,outD(q));near=smoothstep(.05,.0,d);return clamp((d-.0035)*(q.y>lips(q.x).x?1.05:2.2)/max(len,.001),0.,1.);}
@@ -187,11 +185,11 @@ export async function start(canvas, base, first = 'A', lost = () => {}, onProgre
       vec3 p=a1*(4.*u*(1.-u))+b1*(u*(2.*u-1.)),T=normalize(a1*(4.-8.*u)+b1*(4.*u-1.)+1e-6),w=r+p;w.z=max(w.z,.002+.004*rnd);
       vec3 S=normalize(cross(T,V)+1e-6);float wd=uW*mix(.75,1.2,fract(rnd*7.3))*(1.-.80*pow(u,1.6)),mn=uPx*.62;w+=S*sd*max(wd,mn);
       // ---- light
-      vec3 fur=coat(a.z);{vec2 q=vec2(abs(a.x)/uFace.x-.185,(a.z-uMk.y)/uFace.y+.618-.635)/vec2(.062,.046);fur=mix(fur,vec3(1.,.25,.30),uBlush*.62*exp(-dot(q,q))*step(a.y,-.02));}vec3 own=c.rgb*c.rgb;own=mix(own,vec3(min(1.1,dot(own,vec3(.3,.5,.2))/uOwn.y)),uDyed*uOwn.x);vec3 col=own*fur;float ao=c.a*kp.y;
-      vec3 alb=mix(mix(uRoot*mix(vec3(1.),fur,.6),col*col*.35+col*.42,uOwn.x)*mix(.75,1.,ao),col,smoothstep(0.,.5,u));alb=mix(alb,min(vec3(1.),col*1.13+.03),smoothstep(.5,1.,u));
+      vec3 fur=coat(a.z);{vec2 q=vec2(abs(a.x)-.185,a.z-.635)/vec2(.062,.046);fur=mix(fur,vec3(1.,.25,.30),uBlush*.62*exp(-dot(q,q))*step(a.y,-.02));}vec3 col=c.rgb*c.rgb*fur;float ao=c.a*kp.y;
+      vec3 alb=mix(uRoot*mix(vec3(1.),fur,.6)*mix(.75,1.,ao),col,smoothstep(0.,.5,u));alb=mix(alb,min(vec3(1.),col*1.13+.03),smoothstep(.5,1.,u));
       float nl=dot(N,KEY),sh=shadow(r+N*L*.35*u,N,rnd,.05),tl=dot(T,KEY),sin1=sqrt(max(0.,1.-tl*tl));
       float dens=exp(-14.*L*(1.-u)/max(.3,nl+.15));                       // hairs above shade the ones below
-      float wrap=clamp((nl+.20)/1.20,0.,1.);vec3 key=cKEY*.56*mix(wrap*wrap,sin1*wrap,.35)*mix(.14+.34*uOwn.x,1.,sh*mix(.45,1.,kp.y))*mix(.55,1.,dens);
+      float wrap=clamp((nl+.20)/1.20,0.,1.);vec3 key=cKEY*.56*mix(wrap*wrap,sin1*wrap,.35)*mix(.14,1.,sh*mix(.45,1.,kp.y))*mix(.55,1.,dens);
       vec3 amb=sky(normalize(N+T*.25))*1.28*mix(.52,1.,pow(u,.7))*mix(ao*ao,ao,.6);
       vec3 lit=alb*(key+amb)+alb*alb*(key+amb)*.18;                              // light bouncing between white hairs
       vec3 H1=normalize(V+KEY),j=N*(fract(rnd*13.7)-.5)*.22;float t1=dot(normalize(T-N*.08+j),H1),t2=dot(normalize(T+N*.12+j),H1);
@@ -250,9 +248,9 @@ export async function start(canvas, base, first = 'A', lost = () => {}, onProgre
 
   // ---- body: one damped spring per moving thing
   const spring = (hz, z, n = 1) => ({ w: hz * 2 * Math.PI, z, x: new Float32Array(n), v: new Float32Array(n), t: new Float32Array(n) });
-  const S = { x: spring(2.1, .62), lean: spring(2.6, .34, 2), sq: spring(3.2, .30), yaw: spring(1.7, .75), spin: spring(1.5, .62), head: spring(3, .7, 3), belly: spring(3.5, .20, 3), earL: spring(4.6, .20, 3), earR: spring(4.9, .20, 3), armL: spring(2.6, .30, 2), armR: spring(2.6, .30, 2), jolt: spring(2.8, .30), cloth: spring(1.7, .28, 3), press: spring(3.4, .17), ear: spring(2.6, .42), nod: spring(3, .4, 3) };
+  const S = { x: spring(2.1, .62), lean: spring(2.6, .34, 2), sq: spring(3.2, .30), yaw: spring(1.7, .75), spin: spring(1.5, .62), head: spring(3, .7, 3), belly: spring(3.5, .20, 3), earL: spring(4.6, .20, 3), earR: spring(4.9, .20, 3), armL: spring(2.6, .30, 2), armR: spring(2.6, .30, 2), jolt: spring(2.8, .30), cloth: spring(1.7, .28, 3), nod: spring(3, .4, 3) };
   const step = (s, h) => { for (let i = 0; i < s.x.length; i++) { s.v[i] = (s.v[i] + h * s.w * s.w * (s.t[i] - s.x[i])) / (1 + 2 * h * s.z * s.w + h * h * s.w * s.w); s.x[i] += h * s.v[i]; } };
-  const B = { z: 0, vz: 0, air: false, crouch: 0, t: 0, wind: 0, windT: 0, shake: 9, drag: null, stroke: null, gaze: [0, 0], look: [0, 0], nextLook: 1.6, blink: 9, nextBlink: 2.4, pointer: [0, 0], pointerT: -9, petting: 0, voice: null, press: { p: [0, -.3, .3], n: [0, 1, 0] } };
+  const B = { z: 0, vz: 0, air: false, crouch: 0, t: 0, wind: 0, windT: 0, shake: 9, drag: null, stroke: null, gaze: [0, 0], look: [0, 0], nextLook: 1.6, blink: 9, nextBlink: 2.4, pointer: [0, 0], pointerT: -9, petting: 0, voice: null };
   const headA = [0, 0, 0];
   const armM = [new Float32Array(9), new Float32Array(9)], foreM = [new Float32Array(9), new Float32Array(9)];
   const m3 = (a, b) => { const o = new Float32Array(9); for (let c = 0; c < 3; c++) for (let r = 0; r < 3; r++) for (let k = 0; k < 3; k++) o[c * 3 + r] += a[k * 3 + r] * b[c * 3 + k]; return o; };
@@ -266,8 +264,7 @@ export async function start(canvas, base, first = 'A', lost = () => {}, onProgre
       x = side * c[0] + A[0] * qx + A[3] * qy + A[6] * qz; y = c[1] + A[1] * qx + A[4] * qy + A[7] * qz; z = c[2] + A[2] * qx + A[5] * qy + A[8] * qz; h = 0;
     } else {
       h = ss(rig.neck[0], rig.neck[1], pz); const by = py + .17, bz = pz - .25, be = Math.exp(-(px * px + by * by + bz * bz) / .026), E = px > 0 ? S.earR.x : S.earL.x, ew = ss(rig.earz[0], rig.earz[1], pz) * ss(rig.earx[0], rig.earx[1], Math.abs(px));
-      x = px + S.belly.x[0] * be + E[0] * ew; y = py + S.belly.x[1] * be + E[1] * ew; z = pz + S.belly.x[2] * be + (E[2] + S.ear.x[0]) * ew;
-      { const P = B.press, w = S.press.x[0]; if (Math.abs(w) > 1e-4) { const a = x - P.p[0], b = y - P.p[1], c = z - P.p[2], k = w * Math.exp(-(a * a + b * b + c * c) / .014); x += P.n[0] * k; y += P.n[1] * k; z += P.n[2] * k; } }
+      x = px + S.belly.x[0] * be + E[0] * ew; y = py + S.belly.x[1] * be + E[1] * ew; z = pz + S.belly.x[2] * be + E[2] * ew;
     }
     let a = headA[1] * h, c = Math.cos(a), s = Math.sin(a), Y = y - .02, Z = z - rig.neck[2]; let y1 = c * Y - s * Z, z1 = s * Y + c * Z; a = headA[2] * h; c = Math.cos(a); s = Math.sin(a); let x1 = c * x + s * z1; z1 = -s * x + c * z1; a = headA[0] * h; c = Math.cos(a); s = Math.sin(a); x = c * x1 - s * y1; y = s * x1 + c * y1 + .02; z = z1 + rig.neck[2];
     const q = 1 + S.sq.x[0], kk = 1 / Math.sqrt(q); x *= kk; y *= kk; z *= q; a = (S.yaw.x[0] + pose.twist) * (.35 + .65 * z); c = Math.cos(a); s = Math.sin(a); x1 = c * x - s * y; y = s * x + c * y; x = x1; c = Math.cos(S.spin.x[0]); s = Math.sin(S.spin.x[0]); x1 = c * x - s * y; y = s * x + c * y; x = x1 + S.lean.x[0] * z * z; y += S.lean.x[1] * z * z;
@@ -276,7 +273,7 @@ export async function start(canvas, base, first = 'A', lost = () => {}, onProgre
   const HZ = 1 / 120; let acc = 0;
   const arm0 = () => ({ out: 0, fwd: 0, bend: 0, twist: 0 });
   // everything an actor may set; missing channels keep these values
-  const REST = { browL: 0, browR: 0, browTilt: 0, lidUL: .58, lidUR: .58, lidLow: 0, lidTilt: 0, cheek: 0, gazeX: 0, gazeY: 0, pupil: 1, mouth: POSES.grump, headYaw: 0, headPitch: 0, headRoll: 0, ear: 0, lean: 0, leanSide: 0, twist: 0, squash: 0, hopV: null, armL: arm0(), armR: arm0(), puff: 0, blush: 0 };
+  const REST = { browL: 0, browR: 0, browTilt: 0, lidUL: .58, lidUR: .58, lidLow: 0, lidTilt: 0, cheek: 0, gazeX: 0, gazeY: 0, pupil: 1, mouth: POSES.grump, headYaw: 0, headPitch: 0, headRoll: 0, lean: 0, leanSide: 0, twist: 0, squash: 0, hopV: null, armL: arm0(), armR: arm0(), puff: 0, blush: 0 };
   let pose = { ...REST }, actor = null; const LAB = {};
   function sim(h) {
     B.t += h;
@@ -285,7 +282,6 @@ export async function start(canvas, base, first = 'A', lost = () => {}, onProgre
     B.petting += ((B.stroke && B.stroke.f > .05 ? 1 : 0) - B.petting) * (1 - Math.exp(-h * (B.stroke ? 5 : 1.2)));
     if (B.petting > .6 && !B.petted) { B.petted = true; api.onPet(); } else if (B.petting < .1) B.petted = false;
     if (pose.hopV != null && !B.air) { B.vz = pose.hopV; B.air = true; B.own = true; }
-    if (pose.shake) B.shake = 0;
     if (B.crouch > 0) { B.crouch -= h; S.jolt.t[0] = -.14; if (B.crouch <= 0) { B.vz = 2.5; B.air = true; B.own = false; S.jolt.t[0] = 0; S.jolt.v[0] = 1.7; } }
     const vz0 = B.vz; if (B.air) { B.vz -= GRAVITY * h; B.z += B.vz * h; if (B.z <= 0) { if (!B.own) S.jolt.v[0] += B.vz * 1.15; S.belly.v[2] += B.vz * .9; B.z = 0; B.vz = 0; B.air = false; } }
     step(S.jolt, h); S.sq.x[0] = clamp(pose.squash + S.jolt.x[0], -.26, .2);
@@ -295,9 +291,8 @@ export async function start(canvas, base, first = 'A', lost = () => {}, onProgre
     B.gaze[0] = pose.gazeX; B.gaze[1] = pose.gazeY;
     // soft parts are dragged by whatever carries them
     const az = B.air ? -GRAVITY : (B.vz - vz0) / h, hv = clamp((headA[0] - hy0) / h, -12, 12), hr = clamp((headA[2] - hr0) / h, -12, 12), hp = clamp((headA[1] - hp0) / h, -12, 12);
-    const push = (q, k, ex = 0, ey = 0, lim = .06) => { q.v[0] -= (clamp(ax, -40, 40) * k + ex) * h; q.v[1] -= ey * h; q.v[2] -= clamp(az, -30, 30) * k * h; step(q, h); for (let i = 0; i < 3; i++) q.x[i] = clamp(q.x[i], -lim, lim); };
-    const jl = rig.jelly, fl = rig.flop; S.ear.t[0] = pose.ear * .075; step(S.ear, h); step(S.press, h);
-    push(S.belly, .30 * jl, (S.yaw.v[0] * .6 + S.lean.v[0] * 3 + S.spin.v[0] * .5) * jl, 0, .06 + .02 * (jl - 1)); push(S.earL, .8 * fl, (hv * 2.5 + hr * 6 + S.lean.v[0] * 12 + tw * 40) * fl, hp * 5 * fl, .04 + .025 * fl); push(S.earR, .8 * fl, (hv * 2.5 + hr * 6 + S.lean.v[0] * 12 + tw * 36) * fl, hp * 5 * fl, .04 + .025 * fl); if (rig.earx[0] < 0) S.earL.x.set(S.earR.x);
+    const push = (q, k, ex = 0, ey = 0) => { q.v[0] -= (clamp(ax, -40, 40) * k + ex) * h; q.v[1] -= ey * h; q.v[2] -= clamp(az, -30, 30) * k * h; step(q, h); for (let i = 0; i < 3; i++) q.x[i] = clamp(q.x[i], -.06, .06); };
+    push(S.belly, .30, S.yaw.v[0] * .6 + S.lean.v[0] * 3 + S.spin.v[0] * .5); push(S.earL, .8, hv * 2.5 + hr * 6 + S.lean.v[0] * 12 + tw * 40, hp * 5); push(S.earR, .8, hv * 2.5 + hr * 6 + S.lean.v[0] * 12 + tw * 36, hp * 5); if (rig.earx[0] < 0) S.earL.x.set(S.earR.x);
     for (const [q, side] of [[S.armL, -1], [S.armR, 1]]) { q.v[0] += (-clamp(az, -30, 30) * 1.3 * h) * .5 + side * (-S.lean.v[0] * 5 + tw * 55 - S.spin.v[0] * 1.5) * h + Math.abs(S.spin.v[0]) * 2 * h; q.v[1] += (S.lean.v[1] * 8 + S.yaw.v[0] * side * 3) * h; step(q, h); q.x[0] = clamp(q.x[0], -.12, .7); q.x[1] = clamp(q.x[1], -.4, .4); }
     { const q = S.cloth, w = B.wind; q.v[0] -= (clamp(ax, -40, 40) * .6 + S.lean.v[0] * 6 + tw * 30) * h; q.t[0] = -S.spin.v[0] * .025 + w * .05 * (.6 + .4 * Math.sin(B.t * 4)); q.t[1] = .012 + Math.abs(S.spin.v[0]) * .02 + w * .05 * (1 + .5 * Math.sin(B.t * 5.3)); q.v[1] += Math.abs(tw) * 4 * h; q.v[2] -= clamp(az, -30, 30) * .55 * h; step(q, h); q.x[0] = clamp(q.x[0], -.2, .2); q.x[1] = clamp(q.x[1], -.03, .24); q.x[2] = clamp(q.x[2], -.04, .16); }
     arms();
@@ -327,7 +322,7 @@ export async function start(canvas, base, first = 'A', lost = () => {}, onProgre
   function camera() {
     const dpr = Math.min(devicePixelRatio || 1, 2) * quality.scale; width = Math.round(canvas.clientWidth * dpr); height = Math.round(canvas.clientHeight * dpr); if (canvas.width !== width || canvas.height !== height) { canvas.width = width; canvas.height = height; }
     // [высота, ширина, центр] кадра: в полный рост и крупно; снизу и сверху кадр может быть занят кнопками, высокая шляпа отодвигает камеру
-    const [far, near] = rig.frame, frame = far.map((v, i) => mix(v, near[i], now.close));
+    const [far, near] = { A: [[1.27, .90, .455], [.80, .62, .60]], B: [[1.40, .90, .515], [.92, .62, .64]], C: [[1.30, .98, .46], [.86, .72, .57]] }[hero.head.look], frame = far.map((v, i) => mix(v, near[i], now.close));
     const [over, under] = now.inset, free = Math.max(.2, 1 - (over + under) / Math.max(1, canvas.clientHeight)), a = width / height, room = Math.max(0, now.top + .07 - frame[2] - frame[0] / 2), aim = frame[2] + room / 2, H2 = Math.max((frame[0] + room) / free, frame[1] / a) / 2 / 4.6 * (quality.zoom || 1),
       n = 1, f = 14, e = [Math.sin(cam.yaw) * 4.6, -Math.cos(cam.yaw) * 4.6, .72]; eyeP.splice(0, 3, ...e);
     pixel = 2 * 4.6 * H2 / height;
@@ -349,16 +344,16 @@ export async function start(canvas, base, first = 'A', lost = () => {}, onProgre
     if (now.fx[1] !== want.scene.fx) { now.fx = [now.fx[2] > .5 ? now.fx[1] : now.fx[0], want.scene.fx, 0]; } now.fx[2] += (1 - now.fx[2]) * q;
   }
   function common(p) { const u = p.u; gl.useProgram(p.p); gl.uniformMatrix4fv(u.uVP, false, VP); gl.uniformMatrix4fv(u.uSM, false, SM); gl.uniform3fv(u.uEye, eyeP); gl.uniform1i(u.uShadow, 1); gl.uniform1i(u.uG, 0); gl.uniform1i(u.uAtlas, 2); { const c = now.scene; gl.uniform3fv(u.cKEY, c.key.map((v, i) => v + glow[i])); gl.uniform3fv(u.cL, c.rimL); gl.uniform3fv(u.cR, c.rimR); gl.uniform3fv(u.uSkyA, c.skyA); gl.uniform3fv(u.uSkyB, c.skyB); gl.uniform3fv(u.uBounce, c.bounce); gl.uniform3fv(u.uCoatA, now.coat[0]); gl.uniform3fv(u.uCoatB, now.coat[1]); gl.uniform3fv(u.uRoot, now.root); gl.uniform3fv(u.uNeck, rig.neck); gl.uniform4f(u.uEarR4, ...rig.earz, ...rig.earx); gl.uniform1f(u.uSpin, S.spin.x[0]); }
-    { const m = pose.mouth, K = rig.K, c = (i, a, b) => clamp(m[i], a, b); gl.uniform4f(u.uMa, Math.max(.12, m[0]) * K, m[1] * K, c(2, 0, 1) * K * .84, c(3, 0, 1.15) * K); gl.uniform4f(u.uMb, Math.max(1.2, m[4]), Math.max(1.2, m[5]), m[9] * K, m[10] * K); gl.uniform4f(u.uMc, c(6, 0, 1) * rig.teeth[0], c(7, 0, 1) * rig.teeth[1], c(8, 0, 1.3), c(12, 0, 1.2)); gl.uniform3f(u.uMk, K, rig.mouth, clamp(m[11], 0, 1)); gl.uniform3fv(u.uTooth, rig.tooth);
-      gl.uniform4f(u.uBrow, clamp(pose.browL, -1, 1.2), clamp(pose.browR, -1, 1.2), clamp(pose.browTilt, -1, 1), 0); gl.uniform2f(u.uCheek, pose.cheek, pose.cheek); gl.uniform1f(u.uPupil, pose.pupil); gl.uniform2fv(u.uFace, rig.face); gl.uniform2f(u.uOwn, rig.own ? 1 : 0, rig.lum); gl.uniform3fv(u.uIrA, rig.iris[0]); gl.uniform3fv(u.uIrB, rig.iris[1]); gl.uniform1f(u.uIrR, rig.irisR); gl.uniform1f(u.uTwo, rig.two);  gl.uniform4fv(u.uPress, [...B.press.p, S.press.x[0]]); gl.uniform3fv(u.uPressN, B.press.n); gl.uniform1f(u.uDyed, now.dyed); gl.uniform1f(u.uPuffUp, clamp(pose.puff, -.3, 1) * .55); gl.uniform1f(u.uBlush, pose.blush); gl.uniform3fv(u.uEyeV, eyeP);
-      gl.uniform3fv(u.uSh, rig.sh); gl.uniform3fv(u.uAx, rig.ax); gl.uniform1f(u.uElb, rig.elb); gl.uniform1f(u.uSide, 0); gl.uniformMatrix3fv(u['uArmM[0]'], false, [...armM[0], ...armM[1]]); gl.uniformMatrix3fv(u['uForeM[0]'], false, [...foreM[0], ...foreM[1]]); } gl.uniform1f(u.uExp, p === P.bg ? 1.12 : rig.exp); gl.uniform4f(u.uPos, S.x.x[0], 0, B.z, S.sq.x[0]); gl.uniform4f(u.uHead, ...headA, 0); gl.uniform3f(u.uLean, S.lean.x[0], S.lean.x[1], S.yaw.x[0] + pose.twist); gl.uniform3fv(u.uBelly, S.belly.x); gl.uniform3f(u.uEarL, S.earL.x[0] + S.ear.x[0] * .35, S.earL.x[1], S.earL.x[2] + S.ear.x[0]); gl.uniform3f(u.uEarR, S.earR.x[0] - S.ear.x[0] * .35, S.earR.x[1], S.earR.x[2] + S.ear.x[0]); return u; }
+    { const m = pose.mouth, K = rig.K, c = (i, a, b) => clamp(m[i], a, b); gl.uniform4f(u.uMa, Math.max(.12, m[0]) * K, m[1] * K, c(2, 0, 1) * K * .84, c(3, 0, 1.15) * K); gl.uniform4f(u.uMb, Math.max(1.2, m[4]), Math.max(1.2, m[5]), m[9] * K, m[10] * K); gl.uniform4f(u.uMc, c(6, 0, 1), c(7, 0, 1), c(8, 0, 1.3), c(12, 0, 1.2)); gl.uniform3f(u.uMk, K, rig.mouth, clamp(m[11], 0, 1)); gl.uniform3fv(u.uTooth, rig.tooth);
+      gl.uniform4f(u.uBrow, clamp(pose.browL, -1, 1.2), clamp(pose.browR, -1, 1.2), clamp(pose.browTilt, -1, 1), 0); gl.uniform2f(u.uCheek, pose.cheek, pose.cheek); gl.uniform1f(u.uPupil, pose.pupil); gl.uniform1f(u.uDyed, now.dyed); gl.uniform1f(u.uPuffUp, clamp(pose.puff, -.3, 1) * .55); gl.uniform1f(u.uBlush, pose.blush); gl.uniform3fv(u.uEyeV, eyeP);
+      gl.uniform3fv(u.uSh, rig.sh); gl.uniform3fv(u.uAx, rig.ax); gl.uniform1f(u.uElb, rig.elb); gl.uniform1f(u.uSide, 0); gl.uniformMatrix3fv(u['uArmM[0]'], false, [...armM[0], ...armM[1]]); gl.uniformMatrix3fv(u['uForeM[0]'], false, [...foreM[0], ...foreM[1]]); } gl.uniform1f(u.uExp, 1.12); gl.uniform4f(u.uPos, S.x.x[0], 0, B.z, S.sq.x[0]); gl.uniform4f(u.uHead, ...headA, 0); gl.uniform3f(u.uLean, S.lean.x[0], S.lean.x[1], S.yaw.x[0] + pose.twist); gl.uniform3fv(u.uBelly, S.belly.x); gl.uniform3fv(u.uEarL, S.earL.x); gl.uniform3fv(u.uEarR, S.earR.x); return u; }
   const I4 = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
   const bow = (x, k) => Math.max(1 - Math.abs(x) ** k, 0) ** (1 / k), lipLow = (X) => { const m = pose.mouth, K = rig.K, x = clamp((X - m[10] * K) / (Math.max(.12, m[0]) * K), -1, 1); return (m[1] * (x * x - .4) + m[9] * x - clamp(m[3], 0, 1.15) * bow(x, Math.max(1.2, m[5]))) * K; };
   const muzzleY = (x, z) => { const q = rig.muzzle, a = clamp((x + q.x) / (2 * q.x)) * q.nx, b = clamp((z - q.z0) / (q.z1 - q.z0)) * q.nz, i = Math.min(q.nx - 1, a | 0), j = Math.min(q.nz - 1, b | 0), f = a - i, k = b - j, w = q.nx + 1; return mix(mix(q.y[j * w + i], q.y[j * w + i + 1], f), mix(q.y[(j + 1) * w + i], q.y[(j + 1) * w + i + 1], f), k); };
   function meshes(p, u, shadowPass) {
     gl.uniform3f(u.uCloth, 0, 0, -10);
     let lid = 0, tusk = 0;
-    const tint = (k) => now.coat[0].map((v, i) => mix(1, mix(v, now.coat[1][i], .3), k)), KIND = { eye: 2, glint: 3, tusk: 1, nail: 1, nose: 1, horn: .3, clawL: 1, clawR: 1, sticker: 5, mouth: 6, lid: .25 }, SKIN = { body: 1, armL: 1, armR: 1 }; let st = 0;
+    const tint = (k) => now.coat[0].map((v, i) => mix(1, mix(v, now.coat[1][i], .3), k)), KIND = { eye: 2, glint: 3, tusk: 1, nail: 1, clawL: 1, clawR: 1, sticker: 5, mouth: 6, lid: .25 }, SKIN = { body: 1, armL: 1, armR: 1 }; let st = 0;
     gl.uniform4f(u.uRigid, 0, 0, 0, 0);
     for (const m of hero.parts) {
       const kind = m.kind; let M = I4;
@@ -390,25 +385,22 @@ export async function start(canvas, base, first = 'A', lost = () => {}, onProgre
     gl.enable(gl.DEPTH_TEST); gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.viewport(0, 0, SZ, SZ); gl.clear(gl.DEPTH_BUFFER_BIT); const vp = VP; VP = SM; let u = common(P.depth); meshes(P.depth, u, true); VP = vp;
     gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, width, height); gl.clear(gl.DEPTH_BUFFER_BIT); gl.disable(gl.DEPTH_TEST); u = common(P.bg); gl.uniformMatrix4fv(u.uIV, false, IV); gl.uniform4fv(u['uFeet[0]'], [-1, 1].flatMap((k) => [k * .115 * Math.cos(S.spin.x[0]) + .05 * Math.sin(S.spin.x[0]) + S.x.x[0], k * .115 * Math.sin(S.spin.x[0]) - .05 * Math.cos(S.spin.x[0]), B.z, 0])); { const c = now.scene; gl.uniform3fv(u['uWall[0]'], c.wall.flat()); gl.uniform3fv(u.uFloor, c.floor); gl.uniform3fv(u.uFx, now.fx); gl.uniform1f(u.uT, B.t); } gl.bindVertexArray(empty); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.enable(gl.DEPTH_TEST);
     gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE); u = common(P.mesh); meshes(P.mesh, u, false);
-    u = common(P.hair); gl.uniform1f(u.uW, rig.wide / Math.sqrt(quality.share)); gl.uniform4fv(u['uKeep[0]'], keeps); gl.uniform1f(u.uPx, pixel); gl.bindVertexArray(hero.hair); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 12, Math.floor(hero.n * quality.share)); gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE);
+    u = common(P.hair); gl.uniform1f(u.uW, (hero.head.look === 'B' ? .00098 : .00087) / Math.sqrt(quality.share)); gl.uniform4fv(u['uKeep[0]'], keeps); gl.uniform1f(u.uPx, pixel); gl.bindVertexArray(hero.hair); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 12, Math.floor(hero.n * quality.share)); gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE);
     if (worn.some((w) => w.parts.some((m) => m.alpha))) { gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); wear(common(P.mesh), true); gl.depthMask(true); gl.disable(gl.BLEND); }
   }
   // ---- touch: on the pet it combs the fur, beside it moves him
   const ndc = (ev) => { const r = canvas.getBoundingClientRect(); return [(ev.clientX - r.left) / r.width * 2 - 1, 1 - (ev.clientY - r.top) / r.height * 2]; };
-  function pick(p) { let best = null, bd = .13; for (let i = 0; i < NG; i++) { const x = g.x[i * 3], y = g.x[i * 3 + 1], z = g.x[i * 3 + 2], w = VP[3] * x + VP[7] * y + VP[11] * z + VP[15], X = (VP[0] * x + VP[4] * y + VP[8] * z + VP[12]) / w, Y = (VP[1] * x + VP[5] * y + VP[9] * z + VP[13]) / w; { const c = Math.cos(S.spin.x[0]), q = Math.sin(S.spin.x[0]); if (q * G[i * 8 + 3] + c * G[i * 8 + 4] > .1) continue; } const d = Math.hypot((X - p[0]) * width / height, Y - p[1]); if (d < bd) { bd = d; best = [x, y, z]; best.i = i; } } return best; }
-  // коротко ткнули: бок вдавился и пружинит, герой отвечает по-своему
-  function press(h) { const q = h.i * 8; B.press.p = [G[q], G[q + 1], G[q + 2]]; B.press.n = [-G[q + 3], -G[q + 4], -G[q + 5]]; if (!G[q + 7]) S.press.t[0] = .055; }
-  const zone = (h) => { const q = h.i * 8, z = G[q + 2]; return G[q + 7] ? 'hand' : z > rig.mouth + .22 || rig.earx[0] > 0 && Math.abs(G[q]) > rig.earx[1] - .1 ? 'top' : z > rig.mouth - .07 ? 'face' : 'belly'; };
-  let last = null, tap = null; const watch = (p) => { B.pointer = [clamp(p[0] * 1.1, -.9, .9), clamp(p[1] * .6 - .15, -.5, .5)]; B.pointerT = B.t; };
-  canvas.addEventListener('pointerdown', (ev) => { canvas.setPointerCapture(ev.pointerId); const p = ndc(ev), h = pick(p); last = p; watch(p); tap = null; if (h) { B.stroke = { p: h, d: [0, 0, 0], f: 0 }; press(h); tap = { h, p, t: performance.now() }; } else B.drag = { p, a: S.spin.t[0] }; });
-  canvas.addEventListener('pointermove', (ev) => { const p = ndc(ev); watch(p); if (B.stroke && last) { const h = pick(p), dx = (p[0] - last[0]) * width / height, dy = p[1] - last[1], l = Math.hypot(dx, dy); if (h) B.stroke.p = h; if (tap && Math.hypot(p[0] - tap.p[0], p[1] - tap.p[1]) > .06) S.press.t[0] = .018; if (l > .001) { B.stroke.d = [dx / l, 0, dy / l]; B.stroke.f = Math.min(1.6, B.stroke.f + l * 14); } } if (B.drag) S.spin.t[0] = B.drag.a + (p[0] - B.drag.p[0]) * 2.6 * Math.max(1, width / height * .8); last = p; });
-  const up = (ev) => { S.press.t[0] = 0; if (tap && ev?.type === 'pointerup' && performance.now() - tap.t < 350 && last && Math.hypot(last[0] - tap.p[0], last[1] - tap.p[1]) < .06) actor.poke(zone(tap.h)); tap = null; if (B.drag) { const full = Math.round(S.spin.t[0] / (2 * Math.PI)) * 2 * Math.PI; if (Math.abs(S.spin.t[0] - full) < .25) S.spin.t[0] = full; } B.stroke = B.drag = null; }; canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
+  function pick(p) { let best = null, bd = .13; for (let i = 0; i < NG; i++) { const x = g.x[i * 3], y = g.x[i * 3 + 1], z = g.x[i * 3 + 2], w = VP[3] * x + VP[7] * y + VP[11] * z + VP[15], X = (VP[0] * x + VP[4] * y + VP[8] * z + VP[12]) / w, Y = (VP[1] * x + VP[5] * y + VP[9] * z + VP[13]) / w; { const c = Math.cos(S.spin.x[0]), q = Math.sin(S.spin.x[0]); if (q * G[i * 8 + 3] + c * G[i * 8 + 4] > .1) continue; } const d = Math.hypot((X - p[0]) * width / height, Y - p[1]); if (d < bd) { bd = d; best = [x, y, z]; } } return best; }
+  let last = null; const watch = (p) => { B.pointer = [clamp(p[0] * 1.1, -.9, .9), clamp(p[1] * .6 - .15, -.5, .5)]; B.pointerT = B.t; };
+  canvas.addEventListener('pointerdown', (ev) => { canvas.setPointerCapture(ev.pointerId); const p = ndc(ev), h = pick(p); last = p; watch(p); if (h) B.stroke = { p: h, d: [0, 0, 0], f: 0 }; else B.drag = { p, a: S.spin.t[0] }; });
+  canvas.addEventListener('pointermove', (ev) => { const p = ndc(ev); watch(p); if (B.stroke && last) { const h = pick(p), dx = (p[0] - last[0]) * width / height, dy = p[1] - last[1], l = Math.hypot(dx, dy); if (h) B.stroke.p = h; if (l > .001) { B.stroke.d = [dx / l, 0, dy / l]; B.stroke.f = Math.min(1.6, B.stroke.f + l * 14); } } if (B.drag) S.spin.t[0] = B.drag.a + (p[0] - B.drag.p[0]) * 2.6 * Math.max(1, width / height * .8); last = p; });
+  const up = () => { if (B.drag) { const full = Math.round(S.spin.t[0] / (2 * Math.PI)) * 2 * Math.PI; if (Math.abs(S.spin.t[0] - full) < .25) S.spin.t[0] = full; } B.stroke = B.drag = null; }; canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
   canvas.addEventListener('webglcontextlost', (ev) => { ev.preventDefault(); if (!dead) { dead = true; lost(Error('Графика остановилась')); } });
   let mood = null, dead = false;
   /** Макушка в пикселях холста: u — рост питомца, hat — насколько выше шляпа. */
   const crown = () => { if (!hero || !VP) return null; const top = hero.crown ??= Math.max(...Array.from({ length: NG }, (_, i) => Math.abs(G[i * 8]) < .08 ? G[i * 8 + 2] : 0)), o = [0, 0, 0]; warp(0, .02, top, o, 0); const w = VP[3] * o[0] + VP[7] * o[1] + VP[11] * o[2] + VP[15], u = canvas.clientWidth / width / pixel;
     return { x: ((VP[0] * o[0] + VP[4] * o[1] + VP[8] * o[2] + VP[12]) / w * .5 + .5) * canvas.clientWidth, y: (.5 - (VP[1] * o[0] + VP[5] * o[1] + VP[9] * o[2] + VP[13]) / w * .5) * canvas.clientHeight, u, hat: Math.max(0, now.top - top) * u }; };
-  const api = { crown, glow, onPet() {}, jump() { if (!B.air && B.crouch <= 0) B.crouch = .16; }, shake() { B.shake = 0; }, wind() { B.windT = 3.2; }, turn(a) { S.spin.t[0] = a; }, look, now, LAB, get pose() { return pose; }, get actor() { return actor; }, setMood(id) { mood = id; actor?.setMood(id); }, press, zone, poke: (z) => actor.poke(z),
+  const api = { crown, glow, onPet() {}, jump() { if (!B.air && B.crouch <= 0) B.crouch = .16; }, shake() { B.shake = 0; }, wind() { B.windT = 3.2; }, turn(a) { S.spin.t[0] = a; }, look, now, LAB, get pose() { return pose; }, get actor() { return actor; }, setMood(id) { mood = id; actor?.setMood(id); },
     /** Сказать: то, что даёт play() из audio.js. Губы готовятся заранее, поэтому time() начинается до нуля. */
     say({ cues, duration, level, time, mood: how }) { if (how) mood = how; B.voice = { get level() { return level(); }, time }; actor.say({ cues, duration, mood: how }); },
     hush() { B.voice = null; actor?.stopSay(); },
