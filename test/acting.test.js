@@ -4,7 +4,7 @@ import { FIELDS } from '../public/face-acting.js';
 import { buildSpeechCues } from '../public/speech-cues.js';
 import { Actor, GRAVITY, hasMouth, MOODS, PHRASES, readSpeech, scenes } from '../public/pet/acting.js';
 
-const HEROES = ['A', 'B', 'C'];
+const HEROES = ['A', 'B', 'C', 'D', 'E', 'F'];
 const seeded = (a) => () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 const flat = (p) => { const { mouth, armL, armR, hopV, ...o } = p; mouth.forEach((v, i) => { o['m.' + FIELDS[i]] = v; }); for (const [n, a] of [['L', armL], ['R', armR]]) for (const k in a) o[n + '.' + k] = a[k]; return o; };
 const each = (fn) => { for (const h of HEROES) for (const m of MOODS) fn(h, m, `${h} ${m}`); };
@@ -23,7 +23,7 @@ function voice(text) {
 }
 
 test('сцены заполнены: у каждого героя свои позы, ключи идут по порядку', () => {
-  const known = new Set('b bL bR bt u uL uR l lt ck gx gy pu M hy hp hr ln ls tw sq A L R pf bl hop k still'.split(' '));
+  const known = new Set('b bL bR bt u uL uR l lt ck gx gy pu M hy hp hr ln ls tw sq A L R pf bl hop k still er shk'.split(' '));
   each((h, m, name) => {
     const s = scenes(h)[m]; assert.ok(s && s.loops.length >= 2, name); assert.ok(m === 'calm' || s.antic[0] > 0, name);
     const all = [s.hold, s.antic?.[1] ?? {}, ...[s.intro ?? [], ...s.loops.map((l) => l.slice(1))].flatMap((keys) => { keys.forEach(([t], i) => assert.ok(!i || t > keys[i - 1][0], `${name} ${t}`)); return keys.map((k) => k[1]); })];

@@ -6,6 +6,7 @@
 //
 // Знаки. gx > 0 и headYaw > 0 — вправо на экране, gy > 0 — вверх, headPitch > 0 — вниз,
 // headRoll, leanSide > 0 — макушка к правому краю экрана. armL — рука слева на экране.
+import { cast } from './cast.js';
 import { FIELDS, POSES, speechPose, MOUTH_SPRING } from '../face-acting.js';
 
 export const MOODS = ['calm', 'joy', 'laugh', 'surprised', 'sad', 'angry', 'shy', 'think', 'confused', 'gotit', 'listen', 'sleepy', 'worried', 'love', 'proud', 'wave'];
@@ -36,9 +37,9 @@ const MOUTHS = {
 // gx, gy куда смотрит (в комнате, а не в глазнице) · pu зрачок · M рот · hy, hp, hr голова
 // ln, ls, tw корпус · sq сжатие · A, L, R руки [вбок, вперёд, локоть, поворот] · pf шерсть · bl румянец
 // hop толчок вверх · k во сколько раз быстрее обычного · still затаил дыхание
-const ZERO = { bL: 0, bR: 0, bt: 0, uL: .58, uR: .58, l: .1, lt: 0, ck: 0, gx: 0, gy: 0, pu: 1, M: 'rest', hy: 0, hp: 0, hr: 0, ln: 0, ls: 0, tw: 0, sq: 0, L: [.1, 0, .15, 0], R: [.1, 0, .15, 0], pf: 0, bl: 0, hop: 0, k: 1, still: 0 };
+const ZERO = { bL: 0, bR: 0, bt: 0, uL: .58, uR: .58, l: .1, lt: 0, ck: 0, gx: 0, gy: 0, pu: 1, M: 'rest', hy: 0, hp: 0, hr: 0, ln: 0, ls: 0, tw: 0, sq: 0, L: [.1, 0, .15, 0], R: [.1, 0, .15, 0], pf: 0, bl: 0, er: 0, hop: 0, shk: 0, k: 1, still: 0 };
 const over = (base, p) => {
-  const { b, u, A, ...rest } = p, o = { ...base, hop: 0, k: 1, still: 0, ...rest };
+  const { b, u, A, ...rest } = p, o = { ...base, hop: 0, shk: 0, k: 1, still: 0, ...rest };
   if (b !== undefined) { o.bL = p.bL ?? b; o.bR = p.bR ?? b; }
   if (u !== undefined) { o.uL = p.uL ?? u; o.uR = p.uR ?? u; }
   if (A) { o.L = p.L ?? A; o.R = p.R ?? A; }
@@ -226,6 +227,7 @@ const HEROES = {
 
 // ---- речь
 // чем окрашен рот: [уголки, ширина, перекос]; рот между словами
+Object.assign(HEROES, cast(pulse)); // новые герои
 const TINT = {
   joy: [.26, 1.1, 0, 'smile'], laugh: [.3, 1.12, 0, 'smile'], love: [.2, 1.02, 0, 'warm'], proud: [.14, 1.05, .07, 'almost'], wave: [.18, 1.05, 0, 'content'], gotit: [.16, 1.04, 0, 'content'],
   surprised: [-.03, .92, 0, 'smallO'], sad: [-.25, .88, 0, 'frown'], worried: [-.17, .95, .03, 'wobble'], angry: [-.2, 1.05, 0, 'grump'], shy: [.1, .85, .07, 'content'], sleepy: [-.06, .88, 0, 'droop'],
@@ -285,12 +287,12 @@ export function readSpeech(cues, duration) {
 const CH = [
   ['bL', 'brow', .035, -1, 1], ['bR', 'brow', .045, -1, 1], ['bt', 'brow', .035, -1, 1], ['uL', 'lid', .03, 0, 1], ['uR', 'lid', .035, 0, 1], ['l', 'lid', .04, 0, 1], ['lt', 'lid', .035, -1, 1], ['ck', 'brow', .05, 0, 1],
   ['pu', 'eye', 0, .7, 1.3], ['hy', 'head', .07, -.7, .7], ['hp', 'head', .07, -.5, .5], ['hr', 'head', .085, -.4, .4], ['ln', 'body', .1, -.3, .3], ['ls', 'body', .1, -.2, .2], ['tw', 'body', .11, -.3, .3], ['sq', 'sq', .1, -.2, .15],
-  ['pf', 'fur', .02, -.3, 1], ['bl', 'slow', .15, 0, 1],
+  ['pf', 'fur', .02, -.3, 1], ['bl', 'slow', .15, 0, 1], ['er', 'ear', .12, -1, 1],
 ];
 const LIMIT = Object.fromEntries(CH.map(([k, , , lo, hi]) => [k, [lo, hi]]));
 const ARM = [['L', .125], ['R', .16]], ARM_LIMIT = [[0, 2.4], [-.4, 1.8], [0, 1.6], [-1.2, 1.2]];
 const MOUTH_LAG = .05, SUB = 1 / 120, HEAD_FOLLOW = .30;
-const LOOSE = { eye: 1, brow: .5, lid: .8, head: .25, body: .25, sq: .25, arm: .25, fur: .3, slow: 1 }; // сколько игры остаётся при reduced
+const LOOSE = { eye: 1, brow: .5, lid: .8, head: .25, body: .25, sq: .25, arm: .25, fur: .3, ear: .3, slow: 1 }; // сколько игры остаётся при reduced
 const spring = (x) => ({ x, v: 0 });
 const pull = (s, to, hz, z, h) => { const w = hz * 2 * Math.PI; s.v = (s.v + h * w * w * (to - s.x)) / (1 + 2 * h * z * w + h * h * w * w); s.x += h * s.v; };
 
@@ -314,7 +316,7 @@ export class Actor {
     this.blinkT = 9; this.blinkIn = this.between(...this.H.blinkEvery); this.sinceTurn = 9; this.turnFrom = [0, 0];
     this.dartIn = this.between(...this.H.dart); this.dart = [0, 0]; this.shiftIn = this.between(...this.H.shift); this.shift = [0, 0, 0];
     this.pet = 0; this.petT = 0; this.speech = null; this.look = null; this.lookFrom = null; this.lookT = 0; this.level = 0;
-    this.pose = { browL: 0, browR: 0, browTilt: 0, lidUL: 0, lidUR: 0, lidLow: 0, lidTilt: 0, cheek: 0, gazeX: 0, gazeY: 0, pupil: 1, mouth: new Float32Array(FIELDS.length), headYaw: 0, headPitch: 0, headRoll: 0, lean: 0, leanSide: 0, twist: 0, squash: 0, hopV: null,
+    this.pose = { browL: 0, browR: 0, browTilt: 0, lidUL: 0, lidUR: 0, lidLow: 0, lidTilt: 0, cheek: 0, gazeX: 0, gazeY: 0, pupil: 1, mouth: new Float32Array(FIELDS.length), headYaw: 0, headPitch: 0, headRoll: 0, lean: 0, leanSide: 0, twist: 0, squash: 0, hopV: null, shake: 0, ear: 0,
       armL: { out: 0, fwd: 0, bend: 0, twist: 0 }, armR: { out: 0, fwd: 0, bend: 0, twist: 0 }, puff: 0, blush: 0 };
   }
 
@@ -325,7 +327,7 @@ export class Actor {
   // последнее событие, которое уже дошло до группы
   at(t) { const q = this.track; let i = q.length - 1; while (i > 0 && q[i].at > t) i--; return q[i]; }
 
-  add(at, pose) { const prev = this.track.at(-1); this.track.push({ at, pose, from: prev.pose, fired: !pose.hop }); }
+  add(at, pose) { const prev = this.track.at(-1); this.track.push({ at, pose, from: prev.pose, fired: !pose.hop && !pose.shk }); }
 
   setMood(id, antic = 1) {
     if (!Object.hasOwn(this.H.moods, id)) throw RangeError('Нет настроения ' + id);
@@ -359,7 +361,7 @@ export class Actor {
     const plan = typeof cues === 'function' ? readSpeech(cues, duration) : { syllables: [], pauses: [], phrases: [], stresses: [], end: duration };
     let last = Math.floor(this.random() * 3);
     // жест на фразу: удар попадает в главный ударный слог
-    const gestures = plan.phrases.filter((p) => p.to - p.from > .45).map((p) => { last = (last + 1 + Math.floor(this.random() * 2)) % 3; return { at: p.stress, keys: GESTURES[this.hero][last] }; });
+    const gestures = plan.phrases.filter((p) => p.to - p.from > .45).map((p) => { last = (last + 1 + Math.floor(this.random() * 2)) % 3; return { at: p.stress, keys: (GESTURES[{ D: 'B', E: 'A', F: 'C' }[this.hero] ?? this.hero])[last] }; });
     const glances = plan.pauses.filter((p) => p.len > .24).filter((_, i) => this.mood === 'think' || (i % 2 === 0 && this.random() < .6)).map((p) => ({ from: p.t + .03, to: p.t + p.len - .08, x: this.random() < .5 ? -.5 : .5, y: this.mood === 'sad' || this.mood === 'shy' ? -.35 : .38 }));
     this.speech = { cues, duration, plan, gestures, glances, t: null, started: false, wait: 0, seal: 0 };
   }
@@ -367,6 +369,14 @@ export class Actor {
   stopSay() {
     if (this.speech?.started) this.settle();
     this.speech = null;
+  }
+
+  /** Тронули пальцем: face, belly, top, hand. Прыжок и речь важнее. */
+  poke(zone) {
+    const keys = this.H.poke?.[zone]; if (!keys || this.speech || this.air) return false;
+    while (this.track.length > 1 && this.track.at(-1).at > this.now) this.track.pop();
+    let end = this.now; for (const [t, p] of keys) { end = this.now + t; this.add(end, over(this.hold, p)); }
+    this.lastLoop = -1; this.busyUntil = end + .8; return true;
   }
 
   settle() { // договорил: губы сошлись, выдох, короткая пауза и обратно к себе
@@ -396,7 +406,7 @@ export class Actor {
       } else if (sp.started) this.stopSay();
     }
     const L = look && [look[0] ?? look.x, look[1] ?? look.y]; this.look = L && L.every(Number.isFinite) ? [clamp(L[0], -1, 1), clamp(L[1], -1, 1)] : null;
-    this.hopV = null; const n = Math.max(1, Math.ceil(dt / SUB - 1e-6));
+    this.hopV = null; this.shake = false; const n = Math.max(1, Math.ceil(dt / SUB - 1e-6));
     if (dt > 0) for (let i = 0; i < n; i++) this.tick(dt / n, level, petting, reduced, this.talking ? sp.t - dt + dt * (i + 1) / n : null);
     return this.write();
   }
@@ -438,7 +448,7 @@ export class Actor {
     if (this.dartIn < 0) {
       const wide = this.random() < .55 && !talking, r = wide ? H.dart[2] * free : .05; // мелкая дрожь взгляда — жизнь, крупная — интерес
       this.dart = Math.hypot(...this.dart) > .2 ? [0, 0] : [(this.random() * 2 - 1) * r, (this.random() * 2 - 1.1) * r * .5];
-      this.dartIn = Math.hypot(...this.dart) > .2 ? this.between(.42, 1.1) * (this.hero === 'B' ? 1.6 : 1) : this.between(H.dart[0], H.dart[1]);
+      this.dartIn = Math.hypot(...this.dart) > .2 ? this.between(.42, 1.1) * ('BD'.includes(this.hero) ? 1.6 : 1) : this.between(H.dart[0], H.dart[1]);
     }
     let gaze = [E.gx + this.dart[0], E.gy + this.dart[1]];
     if (talking || waiting) {
@@ -460,7 +470,7 @@ export class Actor {
 
     // ---- все каналы: цель из сценки + добавки, дальше пружина
     const body = this.at(now - .1 * lag);
-    if (!body.fired) { body.fired = true; if (!reduced && !this.air) { this.hopV = body.pose.hop; this.air = 2 * body.pose.hop / GRAVITY; this.fall = body.pose.hop; } }
+    if (!body.fired) { body.fired = true; if (!reduced && body.pose.shk) this.shake = true; if (!reduced && body.pose.hop && !this.air) { this.hopV = body.pose.hop; this.air = 2 * body.pose.hop / GRAVITY; this.fall = body.pose.hop; } }
     const [period, inhale, depth] = H.breath, calmAir = body.pose.still || this.air > 0 ? 0 : 1; this.breathing += (calmAir - this.breathing) * (1 - Math.exp(-h * 6));
     this.phase = (this.phase + h / (period * (talking ? .8 : 1)) * (.15 + .85 * this.breathing)) % 1;
     const breath = (this.phase < inhale ? ss(0, 1, this.phase / inhale) : 1 - ss(0, 1, (this.phase - inhale) / (1 - inhale))) * 2 - 1;
@@ -468,7 +478,7 @@ export class Actor {
     const target = (ev, v, was) => v + (v - was) * .055 * (1 - Math.exp(-(now - ev.at) / .8));
     for (const [k, g, wait, lo, hi] of CH) {
       const ev = this.at(now - wait * lag), p = ev.pose; let to = target(ev, p[k], ev.from[k]);
-      if (talking && (k === 'uL' || k === 'uR')) to = Math.min(to, this.hero === 'B' ? .62 : .54);
+      if (talking && (k === 'uL' || k === 'uR')) to = Math.min(to, this.hero === 'B' ? .62 : this.hero > 'C' ? .4 : .54);
       if (talking && ['hp', 'hy', 'hr', 'ln', 'ls', 'tw'].includes(k)) to *= .55;
       if (k === 'bL' || k === 'bR') to += talk.b * (k === 'bL' && this.hero === 'C' ? 1.4 : 1);
       if (talk[k] && typeof talk[k] === 'number') to += talk[k];
@@ -501,13 +511,17 @@ export class Actor {
     const r = this.rest[k];
     if (this.hero === 'A') return { bL: .2 - start * .3, bR: .2 - start * .3, bt: .1, uL: .5 + .38 * (1 - start), uR: .5 + .38 * (1 - start), l: .35, ck: .4, hr: .07, hp: .06, sq: -.03, pf: -.2, bl: .35 }[k] ?? r; // терпит, потом сдаётся
     if (this.hero === 'B') return { bL: .4, bR: .4, bt: .35, uL: .98, uR: .98, l: .6, ck: .95, hr: .22, hp: .1, ls: .06, sq: -.085, pf: -.28, bl: .6 }[k] ?? r; // растёкся
+    if (this.hero > 'C') { // новые тают: сначала замер от неожиданности, потом глаза закрылись и он потянулся к руке
+      const s = this.hero === 'D' ? 0 : start; return s > .1 ? { bL: .7, bR: .7, uL: .05, uR: .05, pf: .5, sq: .04, er: .8 }[k] ?? r
+        : { bL: .4, bR: .4, bt: .3, uL: 1, uR: 1, l: .55, ck: .95, hr: (this.hero === 'E' ? -.16 : .2) + .05 * Math.sin(this.now * 2.2), hp: this.hero === 'F' ? -.08 : .06, ls: .05 * Math.sin(this.now * 2.2), sq: this.hero === 'D' ? -.1 : -.05, pf: -.25, bl: .7, er: -.6 + .3 * Math.sin(this.now * 4) }[k] ?? r;
+    }
     return start > .1 ? { bL: .8, bR: .8, uL: .05, uR: .05, pf: 1, sq: .06, pu: .78 }[k] ?? r : { bL: .3, bR: .45, uL: .84, uR: .74, l: .5, ck: .75, hr: -.18, hp: -.05, pf: -.3, bl: .55, tw: .06 }[k] ?? r; // ощетинился — и замурчал
   }
 
   speak(h, talking, waiting, st, pet, lag) {
     const ev = this.at(this.now - MOUTH_LAG * lag), tint = TINT[this.mood], name = ev.pose.M;
     let to = MOUTHS[name], seal = 0;
-    if (pet > .35) to = MOUTHS[{ A: 'almost', B: 'smile', C: this.petT < .45 ? 'grimace' : 'smile' }[this.hero]];
+    if (pet > .35) to = MOUTHS[{ A: 'almost', B: 'smile', C: this.petT < .45 ? 'grimace' : 'smile' }[this.hero] ?? 'smile'];
     if (waiting) to = MOUTHS[tint[3] ?? (this.mood === 'calm' ? this.hold : this.rest).M];
     if (talking) {
       const { cues } = this.speech, T = this.H.talk, closed = this.mood === 'surprised' ? 'hush' : tint[3] ?? (this.mood === 'calm' ? this.hold : this.rest).M;
@@ -521,7 +535,7 @@ export class Actor {
         to[F.up] *= T.open;
       } else to = raw;
     }
-    for (let k = 0; k < 2; k++) to.forEach((v, i) => { const s = this.mouth[i], [w, z] = MOUTH_SPRING[i], q = h / 2, f = talking ? 1 : this.hero === 'B' ? .5 : this.hero === 'A' ? .8 : 1.05; pull(s, v, w * f / (2 * Math.PI), z, q); });
+    for (let k = 0; k < 2; k++) to.forEach((v, i) => { const s = this.mouth[i], [w, z] = MOUTH_SPRING[i], q = h / 2, f = talking ? 1 : { A: .8, B: .5, C: 1.05, D: .65, E: .9, F: 1.05 }[this.hero]; pull(s, v, w * f / (2 * Math.PI), z, q); });
     // М, Б, П: губы обязаны сомкнуться, даже если челюсть не успевает
     if (seal > .3) { const cap = 1.1 * (1 - ss(.3, .85, seal)); for (const f of ['up', 'dn']) { const s = this.mouth[F[f]]; if (s.x > cap) { s.x = cap; s.v = Math.min(0, s.v); } } }
   }
@@ -533,7 +547,7 @@ export class Actor {
     o.headYaw = clamp(c('hy') + this.follow[0].x, -.7, .7); o.headPitch = clamp(c('hp') - this.follow[1].x + shut * .012, -.5, .5); o.headRoll = c('hr');
     // взгляд задан в комнате: поворот головы и корпуса глаза отыгрывают назад
     o.gazeX = near(clamp(this.eye[0].x - (o.headYaw + c('tw')) * 1.15, -1, 1)); o.gazeY = near(clamp(this.eye[1].x + (o.headPitch + c('ln') * .5) * 1.0, -1, 1));
-    o.lean = c('ln'); o.leanSide = c('ls'); o.twist = c('tw'); o.squash = clamp(S.sq.x + this.breath, -.2, .15); o.puff = clamp(S.pf.x + this.breath * 1.2, -.3, 1); o.blush = c('bl'); o.hopV = this.hopV;
+    o.lean = c('ln'); o.leanSide = c('ls'); o.twist = c('tw'); o.squash = clamp(S.sq.x + this.breath, -.2, .15); o.puff = clamp(S.pf.x + this.breath * 1.2, -.3, 1); o.blush = c('bl'); o.hopV = this.hopV; o.shake = +this.shake; o.ear = c('er');
     for (const [side, out] of [['L', o.armL], ['R', o.armR]]) ['out', 'fwd', 'bend', 'twist'].forEach((k, i) => { out[k] = clamp(this.arms[side][i].x, ...ARM_LIMIT[i]); });
     this.mouth.forEach((s, i) => { o.mouth[i] = 'bend sk sx'.includes(FIELDS[i]) ? s.x : Math.max(0, s.x); });
     return o;
@@ -542,6 +556,30 @@ export class Actor {
 
 /** Пробы голоса и характера. then — в каком настроении остаться после фразы. */
 export const PHRASES = {
+  D: [
+    { id: 'hello', title: 'Здоровается', mood: 'wave', then: 'listen', text: 'Привет! Я так рад тебя видеть. Иди обниму!' },
+    { id: 'ask', title: 'Спрашивает', mood: 'listen', then: 'listen', text: 'Садись поближе. Что нового ты сегодня узнал?' },
+    { id: 'wow', title: 'Удивляется', mood: 'surprised', then: 'joy', text: 'Ого! Вот это новость, прямо мурашки!' },
+    { id: 'unclear', title: 'Не понял', mood: 'confused', then: 'listen', text: 'Ой, я запутался. Расскажи ещё разок, пожалуйста.' },
+    { id: 'gotit', title: 'Понял и записал', mood: 'gotit', then: 'calm', text: 'Понял! Как тепло стало в голове. Записываю.' },
+    { id: 'bye', title: 'Прощается', mood: 'wave', then: 'calm', text: 'До завтра! Я буду скучать и тебя ждать.' },
+  ],
+  E: [
+    { id: 'hello', title: 'Здоровается', mood: 'wave', then: 'listen', text: 'Привет! Ты не бойся, я только с виду большой.' },
+    { id: 'ask', title: 'Спрашивает', mood: 'listen', then: 'listen', text: 'Расскажи, что было самым интересным? Я весь внимание.' },
+    { id: 'wow', title: 'Удивляется', mood: 'surprised', then: 'joy', text: 'Ух ты! У меня аж шерсть встала дыбом!' },
+    { id: 'unclear', title: 'Не понял', mood: 'confused', then: 'listen', text: 'Погоди. Почесал голову, не помогло. Ещё раз?' },
+    { id: 'gotit', title: 'Понял и записал', mood: 'gotit', then: 'calm', text: 'Понял! Ой, чуть не подпрыгнул. Скорее записываю!' },
+    { id: 'bye', title: 'Прощается', mood: 'wave', then: 'calm', text: 'Пока! Обнял бы, да ты весь утонешь в шерсти.' },
+  ],
+  F: [
+    { id: 'hello', title: 'Здоровается', mood: 'wave', then: 'listen', text: 'Привет-привет! Я весь превратился в уши!' },
+    { id: 'ask', title: 'Спрашивает', mood: 'listen', then: 'listen', text: 'А что ты сегодня узнал? А почему? А как?' },
+    { id: 'wow', title: 'Удивляется', mood: 'surprised', then: 'joy', text: 'Ничего себе! Уши сами подпрыгнули!' },
+    { id: 'unclear', title: 'Не понял', mood: 'confused', then: 'listen', text: 'Стоп-стоп! Одно ухо поняло, а второе нет. Повтори!' },
+    { id: 'gotit', title: 'Понял и записал', mood: 'gotit', then: 'calm', text: 'Есть! Понял! Записываю обоими ушами!' },
+    { id: 'bye', title: 'Прощается', mood: 'wave', then: 'calm', text: 'Пока! Прыгай ко мне завтра, договорились?' },
+  ],
   A: [
     { id: 'hello', title: 'Здоровается', mood: 'wave', then: 'listen', text: 'Вот и ты. Садись рядом, тут тепло.' },
     { id: 'ask', title: 'Спрашивает', mood: 'listen', then: 'listen', text: 'Скажи-ка, что сегодня было самым трудным?' },
