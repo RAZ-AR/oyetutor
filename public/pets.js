@@ -26,8 +26,7 @@ const PETS = [
 const WAS = new Map([['mint', 'gromych'], ['frost', 'gromych'], ['puff', 'zhuzha'], ['ears', 'pik']]);
 export const petId = (id) => WAS.get(id) ?? id;
 
-const REWARDS = { medal: 3, crown: 10, cap: 25 }; // столько мыслей должен понять питомец
-const wear = (slot) => ITEMS.filter((o) => o.slot === slot).map(({ id, name, icon }) => ({ id, name, icon: svg(icon), ...(REWARDS[id] && { reward: REWARDS[id] }) }));
+const wear = (slot) => ITEMS.filter((o) => o.slot === slot).map(({ id, name, icon }) => ({ id, name, icon: svg(icon) }));
 export const CATALOG = {
   pets: PETS.map(({ id, name }) => ({ id, name, image: `/pet/${id}.jpg` })),
   coat: [{ id: 'original', name: 'Свой цвет', swatch: 'conic-gradient(#ff7a1c,#ff3f8f,#7a3cf0,#1f7bff,#ff7a1c)' }, ...COATS].map(({ id, name, swatch, c }) => ({ id, name, swatch: swatch ?? `linear-gradient(${c})` })),

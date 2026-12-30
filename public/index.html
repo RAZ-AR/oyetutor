@@ -45,6 +45,10 @@
     </fieldset>
     <label class="check"><input type="checkbox" name="mic"><span data-t="micOk"></span></label>
     <label class="check"><input type="checkbox" name="remind"><span data-t="remindOk"></span></label>
+    <fieldset id="plan" hidden>
+      <legend data-t="plan"></legend>
+      <div class="days"></div>
+    </fieldset>
     <label class="check"><input type="checkbox" name="agree" required><span data-t="agree"></span></label>
     <p class="ai" data-t="ai"></p>
     <details>
@@ -89,7 +93,7 @@
 <main id="home" hidden>
   <header>
     <button class="round" id="open-closet" data-label="dress"><svg viewBox="0 0 24 24"><path d="M10 9 4 5.5v8L10 11M14 9l6-3.500v8L14 11M10.500 12.500 7 20M13.500 12.500 17 20"/><rect x="10" y="7.500" width="4" height="5" rx="1.500"/></svg></button>
-    <h1></h1>
+    <div class="name"><h1></h1><div class="paws" id="week" role="img"></div></div>
     <button class="round" id="open-notebook" data-label="notebookOpen"><svg viewBox="0 0 24 24"><path d="M4 5c3-1 6-1 8 1 2-2 5-2 8-1v14c-3-1-6-1-8 1-2-2-5-2-8-1zM12 6v14"/></svg></button>
   </header>
   <div class="talk" aria-live="polite">

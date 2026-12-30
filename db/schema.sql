@@ -55,3 +55,15 @@ alter table events add column if not exists ms integer;
 -- pet_at: когда ребёнок последний раз сменил питомца, чаще раза в месяц нельзя. pet_free: для этой семьи ограничения нет, ставится только вручную в базе.
 alter table users add column if not exists pet_at timestamptz;
 alter table users add column if not exists pet_free boolean not null default false;
+-- Занятия: в день засчитывается одно, day — по часам семьи. kind: lesson, exam, d3, d14 или talk (рассказ о своём).
+create table if not exists sessions (
+  user_id uuid not null references users (id) on delete cascade,
+  day date not null,
+  kind text not null,
+  primary key (user_id, day)
+);
+-- plan: дни, в которые питомец пишет, 1 — понедельник.
+alter table users add column if not exists plan jsonb not null default '[2, 5]';
+-- gifts: какие закрытые вещи получены. У тех, кто пришёл до наград, всё открытое остаётся открытым: столбец добавляется со всем списком, новые начинают с пустого.
+alter table users add column if not exists gifts jsonb not null default '["head/wizard", "neck/cape", "scene/night", "face/goggles", "head/headphones", "neck/camera", "scene/snow", "face/pixel", "head/pirate", "neck/scarf", "face/mask", "scene/party", "head/detective", "neck/amulet", "face/aviator", "head/adventurer", "scene/sunset", "face/visor", "neck/chain", "head/bucket", "face/cinema3d", "face/monocle", "neck/medal", "head/crown", "head/cap"]';
+alter table users alter column gifts set default '[]';

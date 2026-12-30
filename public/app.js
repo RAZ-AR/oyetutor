@@ -1,6 +1,7 @@
 import { CATALOG, createPets, STICKERS } from './pets.js';
 import { LANGS, pickLang } from './lang.js';
 import { asking, gapOf, LESSONS, openCheck, partOf, pickLesson, stageOf } from './lessons.js';
+import { inWeek, lockOf, offerOf, PER_WEEK, TROPHIES } from './rewards.js';
 import { createSigns } from './signs.js';
 import { canRecord, play, record, stopPlaying, unlock } from './audio.js';
 
@@ -46,6 +47,12 @@ async function setLang(id) {
     for (const e of document.querySelectorAll(`[data-${attr}]`)) set(e, T.ui[e.dataset[attr]]);
   }
   for (const s of document.querySelectorAll('.lang select')) s.value = id;
+  const day = new Intl.DateTimeFormat(id, { weekday: 'short', timeZone: 'UTC' }), full = new Intl.DateTimeFormat(id, { weekday: 'long', timeZone: 'UTC' });
+  $('#plan .days').replaceChildren(...[1, 2, 3, 4, 5, 6, 7].map((n) => { // 1 января 2024 — понедельник
+    const date = Date.UTC(2024, 0, n), box = document.createElement('label'), input = Object.assign(document.createElement('input'), { type: 'checkbox', name: 'plan', value: n, checked: planned().includes(n), ariaLabel: full.format(date) });
+    box.append(input, el('span', day.format(date)));
+    return box;
+  }));
 }
 for (const s of document.querySelectorAll('.lang select')) {
   s.append(...Object.entries(LANGS).map(([id, name]) => new Option(name, id)));
@@ -60,6 +67,12 @@ for (const s of document.querySelectorAll('.lang select')) {
     }
   };
 }
+/** Дни занятий: отмеченные на экране, а до него сохранённые. */
+const planned = () => {
+  const boxes = [...document.querySelectorAll('[name=plan]')];
+  return boxes.length ? boxes.filter((b) => b.checked).map((b) => +b.value) : me?.plan ?? [2, 5];
+};
+$('[name=remind]').onchange = (e) => { $('#plan').hidden = !e.target.checked; };
 /** Название вещи, цвета или питомца. Русские названия лежат в самом каталоге. */
 const nameOf = (part, o) => T.names?.[part][o.id] ?? o.name;
 
@@ -227,12 +240,12 @@ function onSubmit(form, send, then) {
 onSubmit($('#consent form'), (f) => {
   // Без этого разрешения бот не может написать первым.
   if (f.has('remind') && tg?.isVersionAtLeast('6.9')) tg.requestWriteAccess();
-  return { consent: true, age: f.get('age'), mic: f.has('mic'), remind: f.has('remind'), lang, tz: Intl.DateTimeFormat().resolvedOptions().timeZone };
+  return { consent: true, age: f.get('age'), mic: f.has('mic'), remind: f.has('remind'), plan: planned(), lang, tz: Intl.DateTimeFormat().resolvedOptions().timeZone };
 }, openChoose);
 
 /** Дорожка следов. Закрашенных столько, сколько уже пройдено (0…1). */
 const PAWS = 6;
-for (const p of document.querySelectorAll('.paws')) p.innerHTML = `<svg viewBox="0 0 100 100"><path d="${STICKERS.paw[0][0]}"/></svg>`.repeat(PAWS);
+for (const p of document.querySelectorAll('.paws')) p.innerHTML = `<svg viewBox="0 0 100 100"><path d="${STICKERS.paw[0][0]}"/></svg>`.repeat(p.id === 'week' ? PER_WEEK : PAWS);
 function steps(paws, k) {
   [...paws.children].forEach((p, i) => p.classList.toggle('on', i < 1 + k * (PAWS - 1)));
 }
@@ -284,6 +297,7 @@ function openChoose() {
 // ---------- дом и разговор ----------
 const bubble = $('#bubble'), mic = $('#mic'), typeForm = $('#type');
 let state = 'idle', recorder, timer, retry;
+let praise = null; // занятие только что засчитано: дома питомец поблагодарит
 let teaching = null; // идёт урок, записи попадают в него: { part — до какого абзаца ребёнок узнал историю }
 let checking = null; // питомец путает, ребёнок поправляет: { stage, q — номер вопроса с нуля }
 
@@ -321,7 +335,7 @@ function chips(list) {
 
 /** Темы на выбор: есть чем заняться, пока питомец бежит, и с чего начать, когда он прибежал. */
 function offerTopics() {
-  const now = lessonChips();
+  const now = [...(offerOf(me).length ? [[T.week.open, openGift, true]] : []), ...lessonChips()];
   if (me.name === T.defaultName && Object.values(me.lessons).some((r) => Object.keys(r.notes).length)) now.push([T.nameMe, openChoose]);
   const some = T.topics.map((t) => [Math.random(), t]).sort((a, b) => a[0] - b[0]).slice(0, now.length ? 2 : 3).map(([, t]) => t);
   chips([...now, ...some.map(([name, question]) => [name, () => {
@@ -350,7 +364,9 @@ function openHome() {
   $('#home').classList.remove('exam');
   $('#learned').hidden = $('#heard').hidden = $('#question').hidden = true;
   $('#home h1').textContent = me.name;
-  bubble.textContent = lessonGreeting() ?? T.greet(me.facts.length);
+  bubble.textContent = praise ?? lessonGreeting() ?? T.greet(me.facts.length);
+  praise = null;
+  drawWeek();
   retry = null;
   offerTopics();
   stage({ pet: me.pet, outfit: me.look }, $('.controls'));
@@ -448,8 +464,8 @@ async function send(message) {
     return setState('idle', 'confused');
   }
   history = [...history, { role: 'user', content: r.heard }, { role: 'assistant', content: r.text }].slice(-8);
-  const before = me.facts.length;
   me.facts = r.facts;
+  const counted = count(r);
   const noted = r.lessons && JSON.stringify(r.lessons) !== JSON.stringify(me.lessons);
   if (r.lessons) me.lessons = r.lessons;
   // Ответ показываем вместе с голосом. Если озвучка не удалась, остаётся текст.
@@ -458,19 +474,20 @@ async function send(message) {
   answered();
   showHeard(r.heard);
   bubble.textContent = r.text;
-  const prize = prizeSince(before), covered = teaching && gap() < 0;
+  const covered = teaching && gap() < 0;
   if (r.learned) {
-    note(prize ? T.prize(nameOf(prize.part, prize)) : T.learned);
+    note(counted ? T.week.counted : T.learned);
   } else if (noted) note(covered ? T.lesson[step() === 'exam' ? 'coveredNow' : 'covered'] : T.lesson.noted(Object.keys(row().notes).length, story().questions.length));
   setState('talk', r.mood);
   await speak(sound, r.text, r.mood);
   if (mine !== turn || state !== 'talk') return; // ребёнок уже начал говорить снова
   pets.hush();
   if (covered) teaching = null;
-  setState('idle', prize || covered ? 'joy' : r.mood);
+  setState('idle', counted || covered ? 'joy' : r.mood);
   if (covered && !row().tried_at && openCheck(row(), LESSONS[LESSON], 'mix') >= 0) return askCheck('mix'); // питомец сразу пробует повторить и путает
   if (teaching && LESSONS[LESSON].where[gap()] > teaching.part) return chips([[T.lesson.further, () => openStory(), true], [T.lesson.later, openHome]]);
-  if (covered) chips([step() === 'exam' ? [T.lesson.toExam, openExam, true] : [T.lesson.home, openHome, true]]);
+  if (covered) return chips([step() === 'exam' ? [T.lesson.toExam, openExam, true] : [T.lesson.home, openHome, true]]);
+  if (counted) chips([offerOf(me).length ? [T.week.open, openGift, true] : [T.lesson.home, openHome, true]]);
 }
 
 /** Взрослый ушёл на другой экран: то, что шло после реплики, уже не продолжается. */
@@ -490,7 +507,64 @@ async function speak(sound, text, mood, voice = spoken) {
   }
 }
 
-const prizeSince = (before) => PARTS.flatMap((part) => CATALOG[part].map((o) => ({ part, ...o }))).find((o) => o.reward > before && o.reward <= me.facts.length);
+// ---------- неделя и награды ----------
+/** Вещь каталога по ключу «часть/id». */
+const thing = (key) => {
+  const [part, id] = key.split('/');
+  return { part, ...CATALOG[part].find((o) => o.id === id) };
+};
+const today = () => new Date().toLocaleDateString('sv');
+
+/** Сервер засчитал занятие: r.days есть только тогда. */
+function count(r) {
+  if (!r.days) return false;
+  me.days = r.days;
+  const n = inWeek(me.days, me.days.at(-1));
+  praise = offerOf(me).length ? T.week.gift : n < PER_WEEK ? T.week.more : T.week.thanks;
+  drawWeek();
+  return true;
+}
+
+function drawWeek() {
+  const n = Math.min(inWeek(me.days, today()), PER_WEEK), paws = $('#week');
+  [...paws.children].forEach((p, i) => p.classList.toggle('on', i < n));
+  paws.ariaLabel = T.week.label(n, PER_WEEK);
+}
+
+/** Награды за уроки: какая появилась после before — прежних уроков. */
+const trophySince = (before) => Object.keys(TROPHIES).find((k) => TROPHIES[k](me.lessons) && !TROPHIES[k](before) && !me.gifts.includes(k));
+
+function openGift() {
+  stopPlaying();
+  bubble.textContent = T.week.choose;
+  $('#learned').hidden = $('#heard').hidden = true;
+  setState('idle', 'joy');
+  const offer = offerOf(me).map(thing);
+  chips(offer.map((o) => [nameOf(o.part, o), () => takeGift(o)]));
+  [...$('#topics').children].forEach((b, i) => {
+    const icon = Object.assign(document.createElement('i'), { innerHTML: offer[i].icon ?? '' });
+    if (offer[i].swatch) icon.style.background = offer[i].swatch;
+    b.className = 'gift';
+    b.prepend(icon);
+  });
+}
+
+/** Подарок сразу на питомце. */
+async function takeGift(o) {
+  const key = `${o.part}/${o.id}`, look = { ...me.look, [o.part]: o.id };
+  for (const b of $('#topics').children) b.disabled = true;
+  try {
+    await saving; // прежний наряд не должен сохраниться поверх нового
+    me = await api('me', { method: 'PATCH', body: { gift: key, look } });
+  } catch (e) {
+    openGift();
+    bubble.textContent = e.message;
+    return;
+  }
+  praise = T.week.worn;
+  openHome();
+  pets.setMood('proud');
+}
 
 function note(text) {
   $('#learned').textContent = text;
@@ -586,7 +660,7 @@ function openExam() {
 }
 
 async function runExam(guess, attempt = newId()) {
-  const { questions } = story(), before = me.facts.length;
+  const { questions } = story(), before = me.lessons;
   bubble.textContent = T.thinking;
   setState('think', 'worried');
   let r;
@@ -599,6 +673,7 @@ async function runExam(guess, attempt = newId()) {
   }
   me.facts = r.facts;
   me.lessons = r.lessons;
+  count(r);
   // Билеты на озвучку действуют по очереди, поэтому и загружаем друг за другом.
   let last = Promise.resolve();
   const sounds = r.answers.map((a) => (last = last.then(() => api('voice', { body: { voice: a.voice }, raw: true })).catch(() => null)));
@@ -618,10 +693,10 @@ async function runExam(guess, attempt = newId()) {
     note(a.ok ? T.lesson.right : T.lesson.wrong);
     await new Promise((ok) => chips([[T.lesson.next, ok, true]]));
   }
-  const right = r.answers.filter((a) => a.ok).length, prize = prizeSince(before);
+  const right = r.answers.filter((a) => a.ok).length, prize = trophySince(before);
   $('#question').hidden = $('#learned').hidden = true;
   bubble.textContent = r.passed ? T.lesson.passed : T.lesson.failed(right, questions.length);
-  if (prize) note(T.prize(nameOf(prize.part, prize)));
+  if (prize) note(T.prize(nameOf(prize.split('/')[0], thing(prize))));
   else if (right === guess) note(T.lesson.guessed);
   setState('idle', r.passed ? 'proud' : 'shy');
   chips(r.passed ? [[T.lesson.home, openHome, true]] : [[T.lesson.explain, teach, true], [T.lesson.together, () => openStory(gap())], [T.lesson.later, openHome]]);
@@ -646,13 +721,17 @@ async function askCheck(stage, q = stage === 'before' ? LESSONS[LESSON].before :
   } catch (e) { console.warn(e); } // текст на экране уже есть
 }
 
+let prize; // награда за проверку: о ней говорим в конце
 /** Ответ на вопрос проверки: дальше следующий вопрос, история или домой. */
 async function checked(r, asked, mine, answered) {
   if (!r.text) { // ничего не разобрали
     bubble.textContent = T.unclear;
     return setState('idle', 'confused');
   }
+  const was = me.lessons;
   if (r.lessons) me.lessons = r.lessons;
+  count(r);
+  prize = trophySince(was) ?? prize;
   const sound = await api('voice', { body: { voice: r.voice }, raw: true }).catch(() => null);
   if (mine !== turn || state !== 'think') return;
   answered();
@@ -679,6 +758,8 @@ function nextCheck(stage) {
   bubble.textContent = T.check.done;
   setState('idle', 'joy');
   if (stage === 'mix') note(T.lesson[step() === 'exam' ? 'coveredNow' : 'covered']);
+  else if (prize) note(T.prize(nameOf(prize.split('/')[0], thing(prize))));
+  prize = undefined;
   chips([stage === 'mix' && step() === 'exam' ? [T.lesson.toExam, openExam, true] : [T.lesson.home, openHome, true]]);
 }
 
@@ -756,11 +837,11 @@ function drawCloset() {
   }));
   const worn = [me.look[tab] ?? { coat: 'original', scene: 'sky' }[tab] ?? []].flat();
   $('.items').replaceChildren(...CATALOG[tab].map((o) => {
-    const left = worn.includes(o.id) ? 0 : (o.reward ?? 0) - me.facts.length; // надетое можно снять, даже если мысль потом стёрли
-    const b = Object.assign(document.createElement('button'), { ariaPressed: worn.includes(o.id), disabled: left > 0 });
+    const lock = worn.includes(o.id) ? null : lockOf(tab, o.id, me); // надетое можно снять
+    const b = Object.assign(document.createElement('button'), { ariaPressed: worn.includes(o.id), disabled: !!lock });
     b.innerHTML = `<i>${o.icon ?? ''}</i><span></span>`;
     if (o.swatch) $('i', b).style.background = o.swatch;
-    $('span', b).textContent = left > 0 ? T.left(left) : nameOf(tab, o);
+    $('span', b).textContent = lock ? T.locks[lock] : nameOf(tab, o);
     b.onclick = () => wear(o.id, worn);
     return b;
   }));
@@ -814,6 +895,8 @@ $('#settings').onclick = () => {
   f.age.value = me.age;
   f.mic.checked = me.mic;
   f.remind.checked = me.remind;
+  $('#plan').hidden = !me.remind;
+  for (const b of document.querySelectorAll('[name=plan]')) b.checked = me.plan.includes(+b.value);
   show('consent');
 };
 $('#delete').onclick = async (e) => {

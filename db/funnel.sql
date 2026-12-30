@@ -33,3 +33,13 @@ from first where choose is not null;
 select date_trunc('day', created_at)::date as "день", count(*) as "реплик",
   round((percentile_cont(0.5) within group (order by ms) / 1000)::numeric, 1) as "обычно", round((percentile_cont(0.9) within group (order by ms) / 1000)::numeric, 1) as "долго"
 from events where name = 'reply' and ms is not null group by 1 order by 1 desc;
+
+-- Возвращаются ли дети: у скольких на каждой неделе после первого занятия было два занятия. Считаем только тех, у кого эта неделя уже закончилась. Выполнять отдельно.
+with first as (select user_id, date_trunc('week', min(day))::date as start from sessions group by 1),
+  weeks as (select f.user_id, n, (select count(*) from sessions s where s.user_id = f.user_id and s.day >= f.start + n * 7 and s.day < f.start + n * 7 + 7) as had
+    from first f cross join generate_series(0, 7) n where f.start + n * 7 + 7 <= current_date)
+select n + 1 as "неделя", count(*) as "детей", count(*) filter (where had >= 1) as "хоть одно занятие", count(*) filter (where had >= 2) as "два занятия" from weeks group by 1 order by 1;
+
+-- Не гонятся ли за подарком: сколько занятий каждого вида и насколько коротки рассказы о своём. Выполнять отдельно.
+select kind as "занятие", count(*) as "сколько" from sessions group by 1 order by 2 desc;
+select date_trunc('week', created_at)::date as "неделя", count(*) as "мыслей", round(avg(length(text))) as "букв в мысли" from facts group by 1 order by 1;

@@ -6,17 +6,18 @@ import { decide, guard, INSTEAD } from '../api/_lib/check.js';
 import { checkLook, PETS } from '../api/_lib/look.js';
 import { hear, parseReply, prompt } from '../api/_lib/pet.js';
 import { verifyInitData } from '../api/_lib/telegram.js';
-import { hasContacts, sign } from '../api/_lib/server.js';
+import { done, hasContacts, sign } from '../api/_lib/server.js';
 import { cleanHistory, POST as talk } from '../api/talk.js';
 import { wavBase64 } from '../public/audio.js';
 import { exam, grade, keepAsking, newNotes } from '../api/_lib/lesson.js';
 import { allowed, check, mark } from '../api/_lib/recall.js';
 import { NOTES } from '../api/_lib/telegram.js';
 import { due, pick } from '../api/remind.js';
-import { PATCH, zone } from '../api/me.js';
+import { PATCH, planOf, zone } from '../api/me.js';
 import { POST as webhook } from '../api/telegram-webhook.js';
 import { LANGS, langOf, pickLang } from '../public/lang.js';
 import { asking, asksOf, CHECK_SAY, gapOf, LESSONS, openCheck, partOf, pickLesson, replying, stageOf } from '../public/lessons.js';
+import { GIFTS, inWeek, lockOf, offerOf, TROPHIES, weeksOf } from '../public/rewards.js';
 import { CATALOG, petId } from '../public/pets.js';
 
 test('Прежние питомцы стали монстрами, цвет Мята остался цветом', () => {
@@ -24,7 +25,7 @@ test('Прежние питомцы стали монстрами, цвет Мя
   assert.deepEqual(['mint', 'frost', 'puff', 'ears', 'pik', 'mila'].map(petId), ['gromych', 'gromych', 'zhuzha', 'pik', 'pik', 'mila']);
   assert.equal(petId(null), null);
   assert.ok(!PETS.includes(petId('other')));
-  assert.deepEqual(checkLook({ coat: 'mint', scene: 'night' }, 0), { coat: 'mint', scene: 'night' });
+  assert.deepEqual(checkLook({ coat: 'mint', scene: 'studio' }, { gifts: [], lessons: {} }), { coat: 'mint', scene: 'studio' });
 });
 
 test('каталог: прежние вещи на месте, у каждой есть модель для каждого питомца', () => {
@@ -68,19 +69,47 @@ test('контакты не попадают в тетрадь, а числа и
   for (const s of ['7 умножить на 8 будет 56', 'Гагарин полетел в космос 12 апреля 1961 года', 'Война шла в 1941-1945 годах']) assert.ok(!hasContacts(s), s);
 });
 
-test('наряд: награды закрыты, пока питомец не понял достаточно', () => {
-  assert.equal(checkLook({ neck: 'medal' }, 2), null);
-  assert.deepEqual(checkLook({ neck: 'medal', head: null }, 3), { neck: 'medal' });
-  assert.deepEqual(checkLook({ stickers: ['star', 'heart'] }, 0), { stickers: ['star', 'heart'] });
-  for (const bad of [{ stickers: ['star', 'star', 'star', 'star'] }, { stickers: 'star' }, { head: 'nope' }, { moods: 'calm' }, { constructor: 'x' }]) {
-    assert.equal(checkLook(bad, 99), null);
-  }
+const passedRow = { checks: {}, notes: {}, passed_at: '2026-12-02' }, NONE = { gifts: [], lessons: {} };
+const recalled = (id) => { const L = LESSONS[id]; return { ...passedRow, checks: { d14: Object.fromEntries(asksOf(passedRow, L, 'd14').map((q) => [q + 1, { ok: true }])) } }; };
+
+test('наряд: подарки и награды закрыты, пока не заработаны', () => {
+  assert.equal(checkLook({ neck: 'medal' }, NONE), null);
+  assert.equal(checkLook({ head: 'wizard' }, NONE), null);
+  assert.equal(checkLook({ scene: 'night' }, NONE), null);
+  assert.deepEqual(checkLook({ coat: 'night', head: 'flower' }, NONE), { coat: 'night', head: 'flower' });
+  assert.deepEqual(checkLook({ head: 'wizard' }, { ...NONE, gifts: ['head/wizard'] }), { head: 'wizard' });
+  assert.deepEqual(checkLook({ neck: 'medal', head: null }, { ...NONE, lessons: { day: passedRow } }), { neck: 'medal' });
+  assert.equal(checkLook({ head: 'crown' }, { ...NONE, lessons: { day: passedRow } }), null);
+  assert.deepEqual(checkLook({ head: 'crown' }, { ...NONE, lessons: { day: recalled('day') } }), { head: 'crown' });
+  assert.equal(checkLook({ head: 'cap' }, { ...NONE, lessons: { day: recalled('day'), hedgehog: recalled('hedgehog') } }), null);
+  assert.deepEqual(checkLook({ stickers: ['star', 'heart'] }, NONE), { stickers: ['star', 'heart'] });
+  for (const bad of [{ stickers: ['star', 'star', 'star', 'star'] }, { stickers: 'star' }, { head: 'nope' }, { moods: 'calm' }, { constructor: 'x' }]) assert.equal(checkLook(bad, NONE), null);
 });
 
-test('наряд: надетая награда остаётся и снимается, даже если мысль стёрли', () => {
-  assert.deepEqual(checkLook({ head: 'crown', coat: 'mint' }, 9, { head: 'crown' }), { head: 'crown', coat: 'mint' });
-  assert.deepEqual(checkLook({ head: null, coat: 'mint' }, 9, { head: 'crown' }), { coat: 'mint' });
-  assert.equal(checkLook({ head: 'cap' }, 9, { head: 'crown' }), null);
+test('наряд: надетое остаётся и снимается, даже если вещь закрыта', () => {
+  assert.deepEqual(checkLook({ head: 'crown', coat: 'mint' }, NONE, { head: 'crown' }), { head: 'crown', coat: 'mint' });
+  assert.deepEqual(checkLook({ head: null, coat: 'mint' }, NONE, { head: 'crown' }), { coat: 'mint' });
+  assert.equal(checkLook({ head: 'cap' }, NONE, { head: 'crown' }), null);
+});
+
+test('недели: с понедельника, нужно два занятия, пропуск ничего не отнимает', () => {
+  assert.equal(weeksOf(['2026-12-21', '2026-12-27']), 1); // понедельник и воскресенье
+  assert.equal(weeksOf(['2026-12-27', '2026-12-28']), 0); // соседние дни разных недель
+  assert.equal(weeksOf(['2026-12-01', '2026-12-04', '2026-12-29', '2027-01-01', '2027-01-02']), 2); // через Новый год и после пропуска
+  assert.equal(inWeek(['2026-12-27', '2026-12-28', '2026-12-30'], '2027-01-03'), 2);
+});
+
+test('подарок: один за неделю, невыбранный приходит снова, у всех вещей есть место в каталоге и в базе', () => {
+  const days = ['2026-12-21', '2026-12-22'], more = [...days, '2026-12-28', '2026-12-30'];
+  assert.deepEqual(offerOf({ days: ['2026-12-21'], gifts: [] }), []);
+  assert.deepEqual(offerOf({ days, gifts: [] }), GIFTS.slice(0, 2));
+  assert.deepEqual(offerOf({ days, gifts: [GIFTS[1]] }), []);
+  assert.deepEqual(offerOf({ days: more, gifts: [GIFTS[1]] }), [GIFTS[0], GIFTS[2]]);
+  const all = [...GIFTS, ...Object.keys(TROPHIES)];
+  for (const key of all) { const [part, id] = key.split('/'); assert.ok(CATALOG[part].some((o) => o.id === id), key); }
+  assert.deepEqual(JSON.parse(readFileSync(new URL('../db/schema.sql', import.meta.url), 'utf8').match(/gifts jsonb not null default '(\[.+\])'/)[1]).sort(), all.sort());
+  for (const [part, open] of Object.entries({ head: 5, neck: 4, face: 3, scene: 3 })) assert.equal(CATALOG[part].filter((o) => !lockOf(part, o.id, NONE)).length, open, part);
+  assert.deepEqual([planOf([7, 1, 9, 'x']), planOf([]), planOf(undefined)], [[1, 7], [2, 5], [2, 5]]);
 });
 
 test('языки: у всех одинаковый набор текстов, ничего не забыто', async () => {
@@ -89,7 +118,8 @@ test('языки: у всех одинаковый набор текстов, н
   for (const l of Object.keys(LANGS)) {
     const { names, ...rest } = await load(l);
     assert.deepEqual(shape(rest), shape(ru), l);
-    for (const n of [0, 1, 2, 5, 21]) for (const f of [rest.greet, rest.left]) assert.doesNotMatch(f(n), /undefined|NaN/);
+    for (const n of [0, 1, 2, 5, 21]) for (const f of [rest.greet, (k) => rest.week.label(k, 2)]) assert.doesNotMatch(f(n), /undefined|NaN/);
+    assert.deepEqual(Object.keys(rest.locks).sort(), ['cap', 'crown', 'gift', 'medal']);
     if (l !== 'ru') for (const part of ['pets', 'coat', 'scene', 'head', 'neck', 'face', 'stickers']) assert.deepEqual(Object.keys(names[part]).sort(), CATALOG[part].map((o) => o.id).sort(), `${l} ${part}`);
   }
   const html = readFileSync(new URL('../public/index.html', import.meta.url), 'utf8');
@@ -432,16 +462,19 @@ test('напоминание: одно в день и об одном этапе
   }
 });
 
-test('питомец пишет в 17 часов по часам семьи, реже и реже, и сначала по делу', () => {
-  const day = (n, h = 14) => new Date(Date.UTC(2026, 11, n, h)), quiet = { tz: 'Europe/Moscow', opened: day(1), consent_at: day(1), lesson: null };
-  assert.deepEqual([...Array(40)].flatMap((_, i) => pick([quiet], day(1 + i))?.kind ?? []), ['hi', 'how', 'news']);
-  assert.equal(pick([quiet], day(3, 13)), undefined);
-  assert.equal(pick([{ ...quiet, tz: 'America/Los_Angeles' }], day(4, 1)).kind, 'hi'); // там ещё 3-е число
+test('питомец пишет в дни занятий, в 17 часов по часам семьи, через две недели молчит, и сначала по делу', () => {
+  // 1 декабря 2026 — вторник
+  const day = (n, h = 14) => new Date(Date.UTC(2026, 11, n, h)), quiet = { tz: 'Europe/Moscow', plan: [2, 5], opened: day(1), consent_at: day(1), lesson: null };
+  assert.deepEqual([...Array(31)].flatMap((_, i) => (pick([quiet], day(1 + i)) ? [[1 + i, pick([quiet], day(1 + i)).kind]] : [])), [[4, 'news'], [8, 'how'], [11, 'hi'], [15, 'hi']]);
+  assert.equal(pick([{ ...quiet, plan: [7] }], day(6)).kind, 'how');
+  assert.equal(pick([quiet], day(4, 13)), undefined);
+  assert.equal(pick([{ ...quiet, tz: 'America/Los_Angeles' }], day(5, 1)).kind, 'news'); // там ещё пятница, 4-е
   const row = { ...quiet, lesson: 'day', notes: { 1: {}, 2: {}, 3: {}, 4: {} }, checks: {}, started_at: day(2), tried_at: null, passed_at: null, reminded: null };
-  assert.deepEqual([pick([row], day(3)).kind, pick([row], day(3)).lesson], ['exam', 'day']);
-  assert.equal(pick([{ ...row, reminded: 'exam' }], day(3)).kind, 'hi');
+  assert.deepEqual([pick([row], day(4)).kind, pick([row], day(4)).lesson], ['exam', 'day']);
+  assert.equal(pick([row], day(3)), undefined); // четверг не выбран
+  assert.equal(pick([{ ...row, reminded: 'exam' }], day(4)).kind, 'news');
   // Урок был сегодня утром по местному времени, хотя по UTC уже завтра: экзамен ещё закрыт.
-  assert.equal(pick([{ ...row, tz: 'America/Los_Angeles', opened: day(2, 18), started_at: day(2, 18) }], day(3, 1)), undefined);
+  assert.equal(pick([{ ...row, tz: 'America/Los_Angeles', opened: day(4, 18), started_at: day(4, 18) }], day(5, 1)), undefined);
   assert.deepEqual([zone('Europe/Moscow'), zone('Луна'), zone(undefined)], ['Europe/Moscow', 'UTC', 'UTC']);
 });
 
@@ -462,6 +495,26 @@ test('бот: /stop выключает сообщения, на остально
   await send({ write_access_allowed: {} });
   await send({ text: 'x', chat: { id: -1, type: 'group' } });
   assert.equal(calls.length, 3);
+});
+
+test('занятие: одно в день, за рассказ о своём нужны две мысли за этот день', async (t) => {
+  process.env.DATABASE_URL = 'postgresql://u:p@db.example.com/x';
+  let made = [], days = [];
+  t.mock.method(globalThis, 'fetch', async (url, { body }) => {
+    const { query, params: p } = JSON.parse(body);
+    let name = 'day', rows = [];
+    if (query.startsWith('select created_at')) name = 'created_at', rows = made.map((d) => [d]);
+    else if (query.startsWith('insert into sessions')) { if (!days.includes(p[1])) days.push(p[1]), rows = [[p[1]]]; }
+    else rows = days.map((d) => [d]);
+    return Response.json({ command: 'SELECT', rowCount: rows.length, rowAsArray: true, rows, fields: [{ name, dataTypeID: 25 }] });
+  });
+  t.mock.timers.enable({ apis: ['Date'], now: Date.UTC(2026, 11, 30, 22) }); // в Москве уже 31-е
+  const user = { id: 'u1', tz: 'Europe/Moscow' };
+  made = ['2026-12-30T20:00:00Z', '2026-12-30T21:30:00Z'];
+  assert.deepEqual(await done(user, 'talk'), {}); // первая мысль ещё вчерашняя
+  made.push('2026-12-30T21:50:00Z');
+  assert.deepEqual(await done(user, 'talk'), { days: ['2026-12-31'] });
+  assert.deepEqual(await done(user, 'exam'), {});
 });
 
 test('смена питомца: раз в месяц, имя можно всегда, наряд не трогаем, pet_free без ограничения', async (t) => {
