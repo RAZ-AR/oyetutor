@@ -69,7 +69,7 @@ const jobs = [
     line(right.includes(q + 1) === !!want, 'проверка', lang, `q${q + 1}`, `ждали ${want}:`, text);
   }),
   ...(process.argv[2] === 'grade' ? [] : TEACH).map(([lang, want, text]) => async () => {
-    const { title, questions } = L[lang], out = await answer({ user: { pet_name: 'Puff', age: '7-9' }, facts: [], history: [], text, lang, lesson: { id: 'fireflies', title, questions, notes: {} } });
+    const { title, questions } = L[lang], out = await answer({ user: { pet_name: 'Puff', age: '7-9' }, facts: [], history: [], text, lang, lesson: { id: 'fireflies', title, questions, notes: {}, reached: questions.map(() => true) } });
     const got = (out.notes ?? []).map((n) => n.question).sort().join('');
     line(got === want, 'урок', lang, `ждали «${want}», вышло «${got}»:`, text, '→', out.text);
   }),

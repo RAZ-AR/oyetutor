@@ -4,7 +4,7 @@ import { FIELDS } from '../public/face-acting.js';
 import { buildSpeechCues } from '../public/speech-cues.js';
 import { Actor, GRAVITY, hasMouth, MOODS, PHRASES, readSpeech, scenes } from '../public/pet/acting.js';
 
-const HEROES = ['A', 'B', 'C'];
+const HEROES = ['D', 'E', 'F'];
 const seeded = (a) => () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 const flat = (p) => { const { mouth, armL, armR, hopV, ...o } = p; mouth.forEach((v, i) => { o['m.' + FIELDS[i]] = v; }); for (const [n, a] of [['L', armL], ['R', armR]]) for (const k in a) o[n + '.' + k] = a[k]; return o; };
 const each = (fn) => { for (const h of HEROES) for (const m of MOODS) fn(h, m, `${h} ${m}`); };
@@ -23,7 +23,7 @@ function voice(text) {
 }
 
 test('сцены заполнены: у каждого героя свои позы, ключи идут по порядку', () => {
-  const known = new Set('b bL bR bt u uL uR l lt ck gx gy pu M hy hp hr ln ls tw sq A L R pf bl hop k still'.split(' '));
+  const known = new Set('b bL bR bt u uL uR l lt ck gx gy pu M hy hp hr ln ls tw sq A L R pf bl hop k still er shk'.split(' '));
   each((h, m, name) => {
     const s = scenes(h)[m]; assert.ok(s && s.loops.length >= 2, name); assert.ok(m === 'calm' || s.antic[0] > 0, name);
     const all = [s.hold, s.antic?.[1] ?? {}, ...[s.intro ?? [], ...s.loops.map((l) => l.slice(1))].flatMap((keys) => { keys.forEach(([t], i) => assert.ok(!i || t > keys[i - 1][0], `${name} ${t}`)); return keys.map((k) => k[1]); })];
@@ -58,7 +58,7 @@ test('глаза приходят раньше головы, голова ран
     for (let i = 0; i < 50; i++) log.push(flat(a.step(1 / 60)));
     const half = (k) => { const end = log.at(-1)[k] - from[k]; return log.findIndex((o) => Math.abs(o[k] - from[k]) > Math.abs(end) * .5); };
     assert.ok(half('gazeX') <= half('headYaw'), `${h} ${half('gazeX')} ${half('headYaw')}`);
-    assert.ok(half('headYaw') <= half(h === 'A' ? 'L.fwd' : 'R.fwd'), h);
+    assert.ok(half('headYaw') <= half('R.fwd'), h);
   }
 });
 
@@ -86,7 +86,7 @@ test('речь: губы смыкаются на М/Б/П, раскрывают�
       const gap = p.mouth[2] + p.mouth[3]; wide = Math.max(wide, gap); if (cues(t)?.seal > .9) { sealed++; assert.ok(gap < .15, `${h} ${id} ${t.toFixed(2)} ${gap}`); }
     }
     assert.ok(sealed > 0 && wide > .3, `${h} ${id} ${sealed} ${wide}`);
-    a.setMood('calm'); for (let i = 0; i < 90; i++) p = a.step(1 / 60); assert.ok(p.mouth[3] < .15 || h === 'B', h);
+    a.setMood('calm'); for (let i = 0; i < 90; i++) p = a.step(1 / 60); assert.ok(p.mouth[3] < .15, h);
   }
 });
 
@@ -99,7 +99,7 @@ test('разбор речи: паузы, фразы, ударные; без ме
   const text = 'Стоп. Давай ещё раз, не спеша', b = voice(text), r = readSpeech(buildSpeechCues(text, b), b.duration);
   assert.equal(r.phrases.length, 3); assert.equal(r.pauses.length, 2); assert.ok(r.syllables.length >= 5 && r.stresses.length >= 3);
   assert.deepEqual(readSpeech(() => null, 3).phrases, []);
-  const a = new Actor('A'); a.say({ duration: 1 }); let open = 0; for (let i = 0; i < 30; i++) open = Math.max(open, a.step(1 / 60, { speechTime: i / 60, level: .8 }).mouth[3]); assert.ok(open > .3);
+  const a = new Actor('D'); a.say({ duration: 1 }); let open = 0; for (let i = 0; i < 30; i++) open = Math.max(open, a.step(1 / 60, { speechTime: i / 60, level: .8 }).mouth[3]); assert.ok(open > .3);
 });
 
 test('одно зерно — одна и та же игра', () => {
@@ -113,7 +113,7 @@ test('рывки времени, мусор на входе, ласка, взг�
     for (let i = 0; i < 400; i++) { const p = a.step(1 / 60, { reduced: true, petting: i > 200 ? 1 : 0 }); inRange(flat(p), name); if (p.hopV) hops++; }
     assert.equal(hops, 0, name);
   });
-  const c = new Actor('C', { random: seeded(8) }); let early = 0, p; for (let i = 0; i < 180; i++) { p = c.step(1 / 60, { petting: 1 }); if (i < 30) early = Math.max(early, p.puff); } assert.ok(early > .4 && p.puff < 0, 'сначала щетинится, потом гладкий');
+  const c = new Actor('F', { random: seeded(8) }); let early = 0, p; for (let i = 0; i < 180; i++) { p = c.step(1 / 60, { petting: 1 }); if (i < 30) early = Math.max(early, p.puff); } assert.ok(early > .4 && p.puff < 0, 'сначала щетинится, потом гладкий');
   assert.throws(() => new Actor('Z'), RangeError); assert.throws(() => c.setMood('toString'), RangeError);
 });
 

@@ -17,3 +17,19 @@ select lesson,
   count(*) filter (where jsonb_path_exists(d14 - '5', '$.* ? (@.ok == true && !exists(@.hint))')) as "через 14 дней что-то вспомнили сами",
   count(*) filter (where d14 @> '{"5": {"ok": true}}' and not d14 -> '5' ? 'hint') as "сами разобрались в новой ситуации"
 from steps group by lesson;
+
+-- Первый вход, шаг за шагом, и сколько минут прошло от выбора питомца до первого ответа. Выполнять отдельно.
+with first as (
+  select u.id, u.consent_at, min(e.created_at) filter (where e.name = 'choose') as choose, min(e.created_at) filter (where e.name = 'meet') as meet,
+    min(e.created_at) filter (where e.name = 'guess') as guess, min(e.created_at) filter (where e.name = 'reply') as reply,
+    min(e.created_at) filter (where e.name = 'story') as story, min(e.created_at) filter (where e.name = 'teach') as teach
+  from users u left join events e on e.user_id = u.id where u.consent_at is not null group by u.id)
+select count(*) as "согласились", count(choose) as "увидели питомцев", count(meet) as "выбрали питомца", count(guess) as "услышали ошибку", count(reply) as "ответили питомцу",
+  count(story) as "открыли историю", count(teach) as "начали объяснять",
+  round((percentile_cont(0.5) within group (order by extract(epoch from reply - choose)) / 60)::numeric, 1) as "минут до первого ответа, медиана"
+from first where choose is not null;
+
+-- Сколько ребёнок ждёт питомца, секунды: медиана и худшие 10 %. Выполнять отдельно.
+select date_trunc('day', created_at)::date as "день", count(*) as "реплик",
+  round((percentile_cont(0.5) within group (order by ms) / 1000)::numeric, 1) as "обычно", round((percentile_cont(0.9) within group (order by ms) / 1000)::numeric, 1) as "долго"
+from events where name = 'reply' and ms is not null group by 1 order by 1 desc;

@@ -18,14 +18,14 @@ export function mark(old, ok, text, sure, now = new Date()) {
   return { entry: { text, ok, ...(sure !== undefined && { sure }), ...(old && { hint: true }), at: now.toISOString() }, say: ok ? 'right' : old ? 'moveon' : 'wrong', next: ok || !!old };
 }
 
-/** c = { lesson, stage, question, ask?, skip?, held?, sure? }. ask — озвучить, как питомец путает, skip — ребёнок не помнит. text — что сказал ребёнок.
+/** c = { lesson, stage, question, ask?, skip?, held?, sure?, try? }. try — номер ответа с телефона: повтор после обрыва связи не считается второй ошибкой. ask — озвучить, как питомец путает, skip — ребёнок не помнит. text — что сказал ребёнок.
  *  Сказанное сначала только оценивается и уходит на телефон в held. Записывается оно, когда ребёнок ответил, уверен ли он: так ошибка распознавания не становится ошибкой ребёнка. */
 export async function check(user, c, text, lang) {
   const lesson = Object.hasOwn(LESSONS, c.lesson) ? LESSONS[c.lesson] : null, row = (await lessonsOf(user))[c.lesson], before = c.stage === 'before';
   const asked = !lesson ? [] : before ? [lesson.before] : Object.hasOwn(lesson.checks, c.stage) ? asksOf(row, lesson, c.stage) : [];
   if (!Number.isInteger(c.question) || !asked.includes(c.question)) throw new HttpError(400, 'broken');
   const { [lang]: words } = lesson, fresh = c.question === words.questions.length;
-  if (c.ask) return { voice: await voiced(user, before ? words.questions[c.question] : asking(lang, words, c.question), lang) };
+  if (c.ask) return { voice: await voiced(user, before ? words.guess : asking(lang, words, c.question), lang) };
 
   const id = c.question + 1;
   if (!allowed(row, c.stage)) throw new HttpError(400, 'broken');
@@ -41,18 +41,21 @@ export async function check(user, c, text, lang) {
       // Беду ребёнка проверка заметит и здесь, а личное не попадёт в запись.
       guard({ text, history: [], lang, out: { text: phrases.before, learned: text, mood: 'calm', forget: [] } }),
     ]);
-    if (out.text !== phrases.before) return { heard: text, text: out.text, mood: out.mood, stop: true, voice: await voiced(user, out.text, lang) };
+    if (out.text !== phrases.before) return { heard: text, lang, text: out.text, mood: out.mood, stop: true, voice: await voiced(user, out.text, lang) };
     ok = right.includes(id);
     keep = hasContacts(out.learned) ? '' : out.learned.slice(0, 200);
-    return { heard: text, text: phrases.sure, mood: 'surprised', held: await sign({ place, ok, keep }, 'held', '1d'), voice: await voiced(user, phrases.sure, lang) };
+    // До урока отвечают наугад, поэтому об уверенности не спрашиваем и записываем сразу.
+    if (!before) return { heard: text, lang, text: phrases.sure, mood: 'surprised', held: await sign({ place, ok, keep }, 'held', '1d'), voice: await voiced(user, phrases.sure, lang) };
   }
-  const { entry, say, next } = before && old ? { entry: old, next: true } : mark(old, ok, keep, c.held ? c.sure === true : undefined);
-  const add = JSON.stringify({ [id]: entry });
+  // Повтор того же ответа отмечаем так, будто прежней отметки ещё не было.
+  const again = !!c.try && old?.try === c.try, prior = again ? old.hint && {} : old;
+  const { entry, say, next } = mark(before ? undefined : prior, ok, keep, c.held ? c.sure === true : undefined);
+  const add = JSON.stringify({ [id]: entry === old ? old : { ...entry, ...(c.try && { try: String(c.try).slice(0, 40) }) } });
   // Записываем одним запросом: соседние проверки и ответы не теряются.
   await sql`insert into lessons (user_id, lesson, checks) values (${user.id}, ${c.lesson}, jsonb_build_object(${c.stage}::text, ${add}::jsonb))
     on conflict (user_id, lesson) do update set checks = lessons.checks || jsonb_build_object(${c.stage}::text, coalesce(lessons.checks -> ${c.stage}::text, '{}') || ${add}::jsonb)`;
   const lessons = await lessonsOf(user), answered = lessons[c.lesson].checks[c.stage];
   if (c.stage === 'd14' && !old && asked.every((q) => answered[q + 1])) await notify(user, 'd14', words.title);
-  const reply = before ? phrases.before : replying(lang, words, c.question, say);
-  return { heard: text, text: reply, mood: before ? 'surprised' : ok ? 'joy' : 'confused', next: before || next, lessons, voice: await voiced(user, reply, lang) };
+  const reply = before ? phrases[c.skip ? 'unknown' : 'before'] : replying(lang, words, c.question, say);
+  return { heard: text, lang, text: reply, mood: before ? 'surprised' : ok ? 'joy' : 'confused', next: before || next, lessons, voice: await voiced(user, reply, lang) };
 }

@@ -6,8 +6,8 @@ import { createServer } from 'node:http';
 import { extname } from 'node:path';
 import { checkLook } from '../api/_lib/look.js';
 import { speak } from '../api/_lib/voice.js';
-import { pickLang } from '../public/lang.js';
-import { asking, CHECK_SAY, LESSONS, replying } from '../public/lessons.js';
+import { langOf, pickLang } from '../public/lang.js';
+import { asking, CHECK_SAY, gapOf, LESSONS, replying } from '../public/lessons.js';
 import { mark } from '../api/_lib/recall.js';
 
 const HOST = process.env.HOST ?? '127.0.0.1';
@@ -34,35 +34,35 @@ async function api(path, method, body) {
   if (path === 'me') return me;
   // Проверка: с первого раза ответ неверный, если ребёнок написал «не так» или не помнит. AGO=3 или 14 — экзамен сдан столько дней назад.
   if (path === 'talk' && body.check) {
-    const { lesson: id, stage, question: q, ask, skip, held, sure } = body.check, lang = pickLang([body.lang]), say = (text) => ({ text, lang });
-    if (ask) return { voice: say(asking(lang, LESSONS[id][lang], q)) };
-    if (!skip && !held) return { heard: body.text ?? '…', text: CHECK_SAY[lang].sure, mood: 'surprised', held: body.text ?? '…', voice: say(CHECK_SAY[lang].sure) };
+    const { lesson: id, stage, question: q, ask, skip, held, sure } = body.check, lang = langOf(body.text ?? '', pickLang([body.lang])), say = (text) => ({ text, lang });
+    if (ask) return { voice: say(stage === 'before' ? LESSONS[id][lang].guess : asking(lang, LESSONS[id][lang], q)) };
+    if (!skip && !held && stage !== 'before') return { lang, heard: body.text ?? '…', text: CHECK_SAY[lang].sure, mood: 'surprised', held: body.text ?? '…', voice: say(CHECK_SAY[lang].sure) };
     const row = me.lessons[id] ??= { notes: {}, checks: {}, started_at: new Date(Date.now() - 864e5), tried_at: null, passed_at: null }, before = stage === 'before';
-    const { entry, say: phrase, next } = mark(row.checks[stage]?.[q + 1], !skip && held !== 'не так', held ?? '', sure);
+    const { entry, say: phrase, next } = mark(before ? undefined : row.checks[stage]?.[q + 1], !skip && held !== 'не так', held ?? body.text ?? '', sure);
     me.lessons = { ...me.lessons, [id]: { ...row, checks: { ...row.checks, [stage]: { ...row.checks[stage], [q + 1]: entry } } } };
-    const text = before ? CHECK_SAY[lang].before : replying(lang, LESSONS[id][lang], q, phrase);
-    return { heard: '', text, mood: before ? 'surprised' : entry.ok ? 'joy' : 'confused', next: before || next, lessons: me.lessons, voice: say(text) };
+    const text = before ? CHECK_SAY[lang][skip ? 'unknown' : 'before'] : replying(lang, LESSONS[id][lang], q, phrase);
+    return { lang, heard: before && !skip ? body.text ?? '…' : '', text, mood: before ? 'surprised' : entry.ok ? 'joy' : 'confused', next: before || next, lessons: me.lessons, voice: say(text) };
   }
   if (path === 'event') return { ok: true };
   // Урок: каждая реплика отвечает на следующий вопрос словами из истории. Экзамен открыт сразу: урок как будто был вчера. Последний ответ с первого раза неверный.
   if (path === 'talk' && (body.lesson || body.exam)) {
-    const id = body.lesson ?? body.exam, lang = pickLang([body.lang]), { story, questions, dunno } = LESSONS[id][lang];
-    const row = me.lessons[id] ??= { notes: {}, checks: {}, started_at: new Date(Date.now() - 864e5), tried_at: null, passed_at: null }, open = questions.findIndex((_, i) => !row.notes[i + 1]);
+    const id = body.lesson ?? body.exam, lang = langOf(body.text ?? '', pickLang([body.lang])), { story, questions, dunno } = LESSONS[id][lang];
+    const row = me.lessons[id] ??= { notes: {}, checks: {}, started_at: new Date(Date.now() - 864e5), tried_at: null, passed_at: null }, open = gapOf(row, LESSONS[id]);
     const say = (text) => ({ text, lang });
     if (body.lesson) {
-      if (open >= 0) me.lessons = { ...me.lessons, [id]: { ...row, notes: { ...row.notes, [open + 1]: { text: body.text ?? story[LESSONS[id].where[open]] } } } };
-      const text = questions[open + 1] ?? REPLIES[lang][1][0];
-      return { heard: body.text ?? '…', text, mood: 'gotit', learned: '', facts: me.facts, lessons: me.lessons, voice: say(text) };
+      if (open >= 0) me.lessons = { ...me.lessons, [id]: { ...row, notes: { ...row.notes, [open + 1]: { text: body.text ?? story[LESSONS[id].where[open]], lang } } } };
+      const next = gapOf(me.lessons[id], LESSONS[id]), text = next < 0 || LESSONS[id].where[next] > body.part ? REPLIES[lang][1][0] : questions[next];
+      return { lang, heard: body.text ?? '…', text, mood: 'gotit', learned: '', facts: me.facts, lessons: me.lessons, voice: say(text) };
     }
-    const answers = questions.map((_, i) => { const n = row.notes[i + 1]; return { text: n?.text ?? dunno, ok: !!n && (!!row.tried_at || i < 3) }; }).map((a) => ({ ...a, voice: say(a.text) })), passed = answers.every((a) => a.ok), now = new Date();
+    const answers = questions.map((_, i) => { const n = row.notes[i + 1]; return { text: n?.text ?? dunno, lang: n?.lang ?? lang, ok: !!n && (!!row.tried_at || i < 3) }; }).map((a) => ({ ...a, voice: { text: a.text, lang: a.lang } })), passed = answers.every((a) => a.ok), now = new Date();
     me.lessons = { ...me.lessons, [id]: { ...row, tried_at: now, passed_at: passed ? new Date(now - (process.env.AGO ?? 0) * 864e5) : null, notes: Object.fromEntries(answers.flatMap(({ text, ok }, i) => (ok ? [[i + 1, { text, ok }]] : []))) } };
     if (passed) me.facts = [...me.facts, ...answers.map((a, i) => ({ id: 1000 + i, text: a.text }))];
     return { answers, passed, facts: me.facts, lessons: me.lessons };
   }
   if (path === 'talk') {
-    const lang = pickLang([body.lang]), n = turn++ % MOODS.length, [text, learned] = REPLIES[lang][n];
+    const lang = langOf(body.text ?? '', pickLang([body.lang])), n = turn++ % MOODS.length, [text, learned] = REPLIES[lang][n];
     if (learned) me.facts = [...me.facts, { id: turn, text: learned }];
-    return { heard: body.text ?? '…', text, mood: MOODS[n], learned, facts: me.facts, voice: { text, lang } };
+    return { lang, heard: body.text ?? '…', text, mood: MOODS[n], learned, facts: me.facts, voice: { text, lang } };
   }
 }
 

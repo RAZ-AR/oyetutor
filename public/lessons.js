@@ -1,5 +1,5 @@
-// Уроки: текст один для телефона и сервера. Записи истории и вопросов — lesson/<урок>/<код>/, их собирает scripts/intro-voice.mjs.
-// Первым идёт урок о настоящем знании: по нему видно, что изменилось. before — вопрос, который питомец задаёт до урока.
+// Уроки: текст один для телефона и сервера. Записи истории и вопросов — lesson/<урок>/<код>/, их собирает scripts/lesson-voice.mjs.
+// Первым идёт урок о настоящем знании: по нему видно, что изменилось. before — вопрос, с которого начинается знакомство, guess — как питомец его задаёт: сам смешно ошибается.
 // checks: какие вопросы питомец путает сразу после урока (mix), через 3 и 14 дней после экзамена. mixed — как он путает.
 // talk — вопрос о новой ситуации: его видит взрослый, а на 14-й день задаёт питомец. answers — верные ответы, последний на talk; питомец говорит их после второй ошибки.
 // where: в каком абзаце истории ответ на каждый вопрос, talkAt — на talk. Вопросы видит нейросеть-питомец, поэтому ответов в них быть не должно.
@@ -12,6 +12,7 @@ export const LESSONS = {
     checks: { mix: [1], d3: [0, 3], d14: [2, 1] },
     ru: {
       title: 'Почему бывают день и ночь',
+      guess: 'Привет! Я думаю, ночь наступает, потому что Солнце прячется под кроватью! А ты как думаешь: почему наступает ночь?',
       story: [
         'Вечером Мышонок смотрел в окно и грустил. «Солнце устало и ушло спать», — вздохнул он.',
         'Мама взяла мяч и фонарик. «Мяч — это Земля, фонарик — Солнце. Земля всё время вертится, как волчок. Когда наша сторона повёрнута к Солнцу, у нас день. А когда она отворачивается, наступает ночь».',
@@ -26,6 +27,7 @@ export const LESSONS = {
     },
     en: {
       title: 'Why We Have Day and Night',
+      guess: 'Hi! I think night comes because the Sun hides under the bed! What do you think: why does night come?',
       story: [
         'One evening Little Mouse looked out of the window and felt sad. “The Sun got tired and went to bed,” he sighed.',
         'Mum took a ball and a torch. “The ball is the Earth and the torch is the Sun. The Earth spins all the time, like a top. When our side is turned to the Sun, we have day. When it turns away, night comes.”',
@@ -40,6 +42,7 @@ export const LESSONS = {
     },
     fr: {
       title: 'Pourquoi il y a le jour et la nuit',
+      guess: 'Salut ! Je crois que la nuit arrive parce que le Soleil se cache sous le lit ! Et toi, à ton avis, pourquoi la nuit arrive-t-elle ?',
       story: [
         'Un soir, Petite Souris regarde tristement par la fenêtre. « Le Soleil est fatigué, il est parti dormir », soupire-t-elle.',
         'Maman prend un ballon et une lampe. « Le ballon, c’est la Terre, et la lampe, c’est le Soleil. La Terre tourne tout le temps, comme une toupie. Quand notre côté est face au Soleil, il fait jour. Quand il se détourne, la nuit arrive. »',
@@ -54,6 +57,7 @@ export const LESSONS = {
     },
     es: {
       title: 'Por qué hay día y noche',
+      guess: '¡Hola! ¡Creo que llega la noche porque el Sol se esconde debajo de la cama! ¿Y tú qué crees? ¿Por qué llega la noche?',
       story: [
         'Una noche, Ratoncito miraba triste por la ventana. «El Sol se ha cansado y se ha ido a dormir», suspiró.',
         'Mamá cogió una pelota y una linterna. «La pelota es la Tierra y la linterna es el Sol. La Tierra gira todo el tiempo, como una peonza. Cuando nuestro lado mira al Sol, es de día. Cuando se aparta, llega la noche».',
@@ -68,6 +72,7 @@ export const LESSONS = {
     },
     de: {
       title: 'Warum es Tag und Nacht gibt',
+      guess: 'Hallo! Ich glaube, es wird Nacht, weil sich die Sonne unter dem Bett versteckt! Und was glaubst du: Warum wird es Nacht?',
       story: [
         'Eines Abends schaute Mäuschen traurig aus dem Fenster. „Die Sonne ist müde und schlafen gegangen“, seufzte es.',
         'Mama nahm einen Ball und eine Taschenlampe. „Der Ball ist die Erde, die Lampe ist die Sonne. Die Erde dreht sich die ganze Zeit, wie ein Kreisel. Wenn unsere Seite zur Sonne zeigt, ist es Tag. Wenn sie sich wegdreht, wird es Nacht.“',
@@ -100,6 +105,7 @@ export const LESSONS = {
       mixed: ['Я помню! У светлячка внутри маленькая батарейка.', 'Я помню! Светлячки мигают друг другу, чтобы согреться.', 'Я помню! Кошка не стала есть светлячка, потому что обожглась.', 'Я помню! Ещё умеют светиться кошки и собаки.'],
       answers: ['Свет рождается у светлячка в животе, когда особое вещество встречается с воздухом.', 'Светлячки мигают, чтобы найти друг друга в темноте.', 'Кошка не стала есть светлячка, потому что он очень невкусный.', 'Ещё светятся медузы и рыбы глубоко в море.', 'Фонари светят ярче, и огоньки светлячков рядом с ними не видно.'],
       talk: 'Почему рядом с яркими фонарями светлячкам трудно найти друг друга?',
+      guess: 'Я думаю, светлячок светится, потому что проглотил фонарик! А ты как думаешь: откуда у светлячка берётся свет?',
       dunno: 'Ой… А этого я пока не знаю.',
     },
     en: {
@@ -115,6 +121,7 @@ export const LESSONS = {
       mixed: ['I remember! A firefly has a little battery inside.', 'I remember! Fireflies flash at each other to keep warm.', 'I remember! The cat didn’t eat the firefly because she got burned.', 'I remember! Cats and dogs can glow too.'],
       answers: ['The light is made in the firefly’s belly when a special substance meets air.', 'Fireflies flash to find each other in the dark.', 'The cat didn’t eat the firefly because it tastes awful.', 'Jellyfish and fish deep in the sea can glow too.', 'The street lamps are brighter, so the fireflies’ little lights can’t be seen next to them.'],
       talk: 'Why is it hard for fireflies to find each other near bright street lamps?',
+      guess: 'I think a firefly glows because it swallowed a torch! What do you think: where does its light come from?',
       dunno: 'Oh… I don’t know that one yet.',
     },
     fr: {
@@ -130,6 +137,7 @@ export const LESSONS = {
       mixed: ['Je me souviens ! La luciole a une petite pile à l’intérieur.', 'Je me souviens ! Les lucioles se font des signaux pour se réchauffer.', 'Je me souviens ! La chatte n’a pas mangé la luciole parce qu’elle s’est brûlée.', 'Je me souviens ! Les chats et les chiens savent briller aussi.'],
       answers: ['La lumière naît dans le ventre de la luciole, quand une substance spéciale rencontre l’air.', 'Les lucioles clignotent pour se retrouver dans le noir.', 'La chatte n’a pas mangé la luciole parce qu’elle a très mauvais goût.', 'Des méduses et des poissons brillent aussi, tout au fond de la mer.', 'Les lampadaires éclairent plus fort, et on ne voit plus les petites lumières des lucioles.'],
       talk: 'Pourquoi les lucioles ont-elles du mal à se retrouver près des lampadaires ?',
+      guess: 'Je crois que la luciole brille parce qu’elle a avalé une lampe de poche ! Et toi, à ton avis, d’où vient sa lumière ?',
       dunno: 'Oh… Ça, je ne le sais pas encore.',
     },
     es: {
@@ -145,6 +153,7 @@ export const LESSONS = {
       mixed: ['¡Me acuerdo! La luciérnaga tiene una pila pequeña dentro.', '¡Me acuerdo! Las luciérnagas se hacen señales para calentarse.', '¡Me acuerdo! La gata no se comió la luciérnaga porque se quemó.', '¡Me acuerdo! Los gatos y los perros también saben brillar.'],
       answers: ['La luz nace en la barriga de la luciérnaga cuando una sustancia especial se junta con el aire.', 'Las luciérnagas parpadean para encontrarse en la oscuridad.', 'La gata no se comió la luciérnaga porque sabe fatal.', 'También brillan las medusas y los peces del fondo del mar.', 'Las farolas brillan más que las luciérnagas, y a su lado no se ven sus lucecitas.'],
       talk: '¿Por qué a las luciérnagas les cuesta encontrarse cerca de las farolas?',
+      guess: '¡Creo que la luciérnaga brilla porque se ha tragado una linterna! ¿Y tú qué crees? ¿De dónde sale su luz?',
       dunno: 'Uy… Eso todavía no lo sé.',
     },
     de: {
@@ -160,6 +169,7 @@ export const LESSONS = {
       mixed: ['Ich weiß es noch! Glühwürmchen haben eine kleine Batterie im Bauch.', 'Ich weiß es noch! Glühwürmchen geben einander Lichtzeichen, um sich zu wärmen.', 'Ich weiß es noch! Die Katze hat das Glühwürmchen nicht gefressen, weil sie sich verbrannt hat.', 'Ich weiß es noch! Katzen und Hunde können auch leuchten.'],
       answers: ['Das Licht entsteht im Bauch der Glühwürmchen, wenn ein besonderer Stoff auf Luft trifft.', 'Glühwürmchen leuchten, um sich im Dunkeln zu finden.', 'Die Katze hat das Glühwürmchen nicht gefressen, weil es scheußlich schmeckt.', 'Auch Quallen und Fische tief im Meer können leuchten.', 'Die Laternen sind heller, und neben ihnen sieht man die kleinen Lichter der Glühwürmchen nicht.'],
       talk: 'Warum finden sich Glühwürmchen neben hellen Straßenlaternen so schwer?',
+      guess: 'Ich glaube, Glühwürmchen leuchten, weil sie eine Taschenlampe verschluckt haben! Und was glaubst du: Woher kommt ihr Licht?',
       dunno: 'Oh… Das weiß ich noch nicht.',
     },
   },
@@ -240,14 +250,24 @@ export const LESSONS = {
   },
 };
 
-/** Что питомец отвечает, когда ребёнок его поправляет. isIt — чем кончается путаница, right — вспомнилось, wrong — смотрим вместе, moveon — и со второго раза не вышло, дальше звучит верный ответ, sure — прежде чем сказать, верно ли, fresh и solved — вопрос о новой ситуации, before — ответ до урока, его не оцениваем. */
+/** Что питомец отвечает, когда ребёнок его поправляет. isIt — чем кончается путаница, right — вспомнилось, wrong — смотрим вместе, moveon — и со второго раза не вышло, дальше звучит верный ответ, sure — прежде чем сказать, верно ли, fresh и solved — вопрос о новой ситуации, before — ответ до урока, его не оцениваем, unknown — до урока ребёнок сказал «не знаю», further и ready — объяснена часть истории или вся. */
 export const CHECK_SAY = {
-  ru: { isIt: 'Или не так? Расскажи, как на самом деле!', right: 'Точно, теперь вспоминаю! Хорошо, что ты меня поправляешь.', wrong: 'Хм, кажется, что-то не сходится. Посмотрим вместе?', moveon: 'Это трудное место. Давай запомним вместе!', sure: 'Точно знаешь или угадываешь?', fresh: 'А вот загадка, такого в истории не было!', solved: 'Точно! Вот это да, загадка решена!', before: 'Интересная мысль! Давай узнаем, как на самом деле.' },
-  en: { isIt: 'Or is that wrong? Tell me how it really is!', right: 'That’s it, now I remember! It’s good that you correct me.', wrong: 'Hmm, something doesn’t fit. Shall we look together?', moveon: 'This is a tricky one. Let’s remember it together!', sure: 'Do you know it for sure, or are you guessing?', fresh: 'And here is a riddle, it was not in the story!', solved: 'That’s it! Wow, the riddle is solved!', before: 'What an interesting idea! Let’s find out how it really is.' },
-  fr: { isIt: 'Ou bien je me trompe ? Raconte-moi comment c’est en vrai !', right: 'Mais oui, ça me revient ! Heureusement que tu me corriges.', wrong: 'Hum, quelque chose ne va pas. On regarde ensemble ?', moveon: 'Ce passage est difficile. Retenons-le ensemble !', sure: 'Tu le sais vraiment, ou tu devines ?', fresh: 'Et voici une devinette, elle n’était pas dans l’histoire !', solved: 'C’est ça ! Bravo, la devinette est résolue !', before: 'Quelle idée intéressante ! Voyons comment c’est en vrai.' },
-  es: { isIt: '¿O no es así? ¡Cuéntame cómo es de verdad!', right: '¡Eso es, ahora me acuerdo! Menos mal que me corriges.', wrong: 'Mmm, algo no encaja. ¿Lo miramos juntos?', moveon: 'Esta parte es difícil. ¡Vamos a recordarla juntos!', sure: '¿Lo sabes seguro o lo adivinas?', fresh: 'Y ahora una adivinanza, ¡esto no salía en la historia!', solved: '¡Eso es! ¡Hala, adivinanza resuelta!', before: '¡Qué idea tan interesante! Vamos a ver cómo es de verdad.' },
-  de: { isIt: 'Oder stimmt das nicht? Erzähl mir, wie es wirklich ist!', right: 'Genau, jetzt fällt es mir wieder ein! Gut, dass du mich verbesserst.', wrong: 'Hm, da passt etwas nicht. Schauen wir zusammen nach?', moveon: 'Das ist eine schwierige Stelle. Merken wir sie uns zusammen!', sure: 'Weißt du es genau oder rätst du?', fresh: 'Und jetzt ein Rätsel, das kam in der Geschichte nicht vor!', solved: 'Genau! Toll, das Rätsel ist gelöst!', before: 'Eine spannende Idee! Finden wir heraus, wie es wirklich ist.' },
+  ru: { isIt: 'Или не так? Расскажи, как на самом деле!', right: 'Точно, теперь вспоминаю! Хорошо, что ты меня поправляешь.', wrong: 'Хм, кажется, что-то не сходится. Посмотрим вместе?', moveon: 'Это трудное место. Давай запомним вместе!', sure: 'Точно знаешь или угадываешь?', fresh: 'А вот загадка, такого в истории не было!', solved: 'Точно! Вот это да, загадка решена!', before: 'Интересная мысль! Давай узнаем, как на самом деле.', unknown: 'И я пока не знаю! Давай узнаем вместе.', further: 'Хочется узнать, что было дальше!', ready: 'Теперь экзамен мне не страшен!' },
+  en: { isIt: 'Or is that wrong? Tell me how it really is!', right: 'That’s it, now I remember! It’s good that you correct me.', wrong: 'Hmm, something doesn’t fit. Shall we look together?', moveon: 'This is a tricky one. Let’s remember it together!', sure: 'Do you know it for sure, or are you guessing?', fresh: 'And here is a riddle, it was not in the story!', solved: 'That’s it! Wow, the riddle is solved!', before: 'What an interesting idea! Let’s find out how it really is.', unknown: 'I don’t know yet either! Let’s find out together.', further: 'I can’t wait to hear what happened next!', ready: 'Now the exam is not scary at all!' },
+  fr: { isIt: 'Ou bien je me trompe ? Raconte-moi comment c’est en vrai !', right: 'Mais oui, ça me revient ! Heureusement que tu me corriges.', wrong: 'Hum, quelque chose ne va pas. On regarde ensemble ?', moveon: 'Ce passage est difficile. Retenons-le ensemble !', sure: 'Tu le sais vraiment, ou tu devines ?', fresh: 'Et voici une devinette, elle n’était pas dans l’histoire !', solved: 'C’est ça ! Bravo, la devinette est résolue !', before: 'Quelle idée intéressante ! Voyons comment c’est en vrai.', unknown: 'Moi non plus, je ne sais pas encore ! Découvrons-le ensemble.', further: 'J’ai hâte de savoir la suite !', ready: 'Maintenant, l’examen ne me fait plus peur !' },
+  es: { isIt: '¿O no es así? ¡Cuéntame cómo es de verdad!', right: '¡Eso es, ahora me acuerdo! Menos mal que me corriges.', wrong: 'Mmm, algo no encaja. ¿Lo miramos juntos?', moveon: 'Esta parte es difícil. ¡Vamos a recordarla juntos!', sure: '¿Lo sabes seguro o lo adivinas?', fresh: 'Y ahora una adivinanza, ¡esto no salía en la historia!', solved: '¡Eso es! ¡Hala, adivinanza resuelta!', before: '¡Qué idea tan interesante! Vamos a ver cómo es de verdad.', unknown: '¡Yo tampoco lo sé todavía! Vamos a descubrirlo juntos.', further: '¡Qué ganas de saber cómo sigue!', ready: '¡Ahora el examen ya no me da miedo!' },
+  de: { isIt: 'Oder stimmt das nicht? Erzähl mir, wie es wirklich ist!', right: 'Genau, jetzt fällt es mir wieder ein! Gut, dass du mich verbesserst.', wrong: 'Hm, da passt etwas nicht. Schauen wir zusammen nach?', moveon: 'Das ist eine schwierige Stelle. Merken wir sie uns zusammen!', sure: 'Weißt du es genau oder rätst du?', fresh: 'Und jetzt ein Rätsel, das kam in der Geschichte nicht vor!', solved: 'Genau! Toll, das Rätsel ist gelöst!', before: 'Eine spannende Idee! Finden wir heraus, wie es wirklich ist.', unknown: 'Ich weiß es auch noch nicht! Finden wir es zusammen heraus.', further: 'Ich bin so gespannt, wie es weitergeht!', ready: 'Jetzt macht mir die Prüfung keine Angst mehr!' },
 };
+
+/** Историю ребёнок узнаёт частями: прочитал — объяснил. Часть кончается абзацем, в котором есть ответ. Первый вопрос без ответа по порядку истории, -1 — ответы есть на все. */
+export function gapOf(row, { where }) {
+  const open = where.map((p, i) => [p, i]).filter(([, i]) => !row?.notes?.[i + 1]).sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  return open[0]?.[1] ?? -1;
+}
+/** Абзацы [с какого, до какого] в части, которая кончается абзацем last. После последнего вопроса — всё до конца. */
+export function partOf({ where }, total, last) {
+  return [Math.max(-1, ...where.filter((p) => p < last)) + 1, last === Math.max(...where) ? total : last + 1];
+}
 
 const midnight = (d) => new Date(d).setHours(0, 0, 0, 0);
 export const daysSince = (from, now = new Date()) => Math.round((midnight(now) - midnight(from)) / 864e5);
@@ -267,7 +287,7 @@ export const asking = (lang, { mixed, talk }, q) => (mixed[q] ? `${mixed[q]} ${C
 export const replying = (lang, { mixed, answers }, q, say) =>
   (say === 'moveon' ? `${CHECK_SAY[lang].moveon} ${answers[q]}` : CHECK_SAY[lang][say === 'right' && !mixed[q] ? 'solved' : say]);
 
-/** Что делать с уроком сейчас: learn — узнать и объяснять, wait — всё объяснено, экзамен завтра, exam — пора сдавать, d3 и d14 — питомец всё путает, ребёнок вспоминает, done — пока ничего. */
+/** Что делать с уроком сейчас: learn — узнать и объяснять, wait — всё объяснено, экзамен завтра, exam — пора сдавать (на следующий день, когда объяснено всё), d3 и d14 — питомец всё путает, ребёнок вспоминает, done — пока ничего. */
 export function stageOf(row, lesson, now = new Date()) {
   const total = lesson.where.length;
   if (row?.passed_at) {
@@ -275,9 +295,8 @@ export function stageOf(row, lesson, now = new Date()) {
     return stage && openCheck(row, lesson, stage) >= 0 ? stage : 'done';
   }
   const known = Object.keys(row?.notes ?? {}).length;
-  if (row?.tried_at) return known === total ? 'exam' : 'learn'; // пересдача в тот же день, но сначала объяснить непонятое
-  if (known && midnight(row.started_at) !== midnight(now)) return 'exam';
-  return known === total ? 'wait' : 'learn';
+  if (known < total) return 'learn';
+  return row.tried_at || midnight(row.started_at) !== midnight(now) ? 'exam' : 'wait'; // пересдавать можно в тот же день
 }
 
 const ORDER = ['exam', 'd14', 'd3', 'wait', 'learn', 'done'];

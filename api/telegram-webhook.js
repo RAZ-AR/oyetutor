@@ -40,7 +40,7 @@ export const POST = handle(async (req) => {
       chat_id: message.chat.id,
       text: TEXTS[lang][stop ? 2 : message.text?.startsWith('/start') ? 1 : 3],
       reply_markup: { inline_keyboard: [[button(lang)]] },
-    });
+    }).catch((e) => console.warn(e.message)); // бота закрыли: иначе Telegram присылал бы это сообщение снова и снова
   }
   return Response.json({ ok: true });
 });

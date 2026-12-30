@@ -40,7 +40,8 @@
 </div>
 <div class="panel"><div role="tablist" aria-label="Что поменять"></div><div role="tabpanel" id="options"></div></div>
 <script type="module">
-  import { COATS, SCENES, start } from '../../public/pet/pet3d.js';
+  import { start } from '../../public/pet/monsters.js';
+  import { SCENES } from '../../public/pet/themes.js';
   import { PHRASES } from '../../public/pet/acting.js';
   import { CATALOG } from '../../public/pets.js';
   import { ITEMS } from '../../public/pet/items.js';
@@ -50,17 +51,17 @@
   const wear = (slot) => [none, ...ITEMS.filter((g) => g.slot === slot).map((g) => ({ ...g, icon: svg(g.icon) }))];
   const MOODS = { calm: 'Спокоен', joy: 'Радуется', laugh: 'Хохочет', surprised: 'Удивлён', wave: 'Машет', gotit: 'Понял!', confused: 'Не понял', think: 'Думает', listen: 'Слушает', proud: 'Гордится', love: 'Любит', shy: 'Стесняется', sad: 'Грустит', worried: 'Волнуется', angry: 'Сердится', sleepy: 'Хочет спать' };
   const TABS = [
-    { id: 'hero', name: 'Герой', list: () => [['A', 'Глыба'], ['B', 'Сугроб'], ['C', 'Колючка']].map(([id, name]) => ({ id, name, icon: `<img src="look-${id.toLowerCase()}.jpg" alt="">` })) },
+    { id: 'hero', name: 'Герой', list: () => [['D', 'Громыч'], ['E', 'Жужа'], ['F', 'Пик']].map(([id, name]) => ({ id, name, icon: `<img src="look-${id.toLowerCase()}.jpg" alt="">` })) },
     { id: 'phrase', name: 'Говорит', pills: true, list: () => PHRASES[me.hero].map((p) => ({ id: p.id, name: p.title })) },
     { id: 'mood', name: 'Эмоции', pills: true, list: () => Object.entries(MOODS).map(([id, name]) => ({ id, name })) },
-    { id: 'coat', name: 'Цвет', own: true, list: () => COATS.map((c) => ({ ...c, bg: `linear-gradient(${c.c})` })) },
+    { id: 'coat', name: 'Цвет', own: true, list: () => CATALOG.coat.map((c) => ({ ...c, bg: c.swatch })) },
     { id: 'scene', name: 'Фон', list: () => SCENES.map((c) => ({ ...c, bg: c.swatch })) },
     { id: 'head', name: 'На голову', list: () => wear('head') },
     { id: 'neck', name: 'На шею', list: () => wear('neck') },
     { id: 'face', name: 'Очки', list: () => wear('face') },
     { id: 'stickers', name: 'Наклейки', list: () => CATALOG.stickers },
   ];
-  const START = { hero: 'A', coat: 'original', scene: 'studio', head: null, neck: null, face: null, stickers: [] }, of = (id) => TABS.find((t) => t.id === id).list();
+  const START = { hero: 'D', coat: 'original', scene: 'studio', head: null, neck: null, face: null, stickers: [] }, of = (id) => TABS.find((t) => t.id === id).list();
   const valid = (k, v) => k === 'stickers' ? Array.isArray(v) && v.length <= 3 && v.every((id) => of(k).some((o) => o.id === id)) : of(k).some((o) => o.id === v) || k === 'coat' && /^#[0-9a-f]{6}$/i.test(v);
   let me = { ...START }, tab = 'hero', pet, mood = 'calm', saying = null, items = [];
   try { const old = JSON.parse(localStorage.labLook ?? '{}'); for (const k in START) if (k in old && valid(k, old[k])) me[k] = old[k]; } catch {}
