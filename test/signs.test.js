@@ -1,6 +1,5 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { INTRO } from '../public/intro.js';
 import { MOODS } from '../public/pet/acting.js';
 
 // Без браузера: рисовать некуда, проверяем только время жизни знаков.
@@ -26,4 +25,3 @@ test('знак сам уходит за 6 секунд, думает и спит
   }
 });
 test('экран закрыли — знак не крутится впустую', () => { const sign = make(); sign('think'); run(1); crown = null; run(1); assert.equal(busy, false); assert.equal(next, null); });
-test('у каждого ответа знакомства есть знак', () => { for (const a of INTRO.flatMap((q) => q.answers)) { const sign = make(); sign(a.sign); assert.equal(busy, true, a.id); } });

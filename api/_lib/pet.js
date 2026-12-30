@@ -56,23 +56,23 @@ const ASK_RU = {
 
 // Записи урока вместо learned и forget: у каждого вопроса своё место, иначе модель теряет второй ответ из одной реплики.
 // notes стоят раньше text, чтобы питомец не спрашивал о том, что ему только что объяснили.
-const lessonSchema = ({ properties: { text, mood } }, { questions }) => {
-  const ids = questions.map((_, i) => `q${i + 1}`);
+const lessonSchema = ({ properties: { text, mood } }, { questions, reached }) => {
+  const ids = questions.flatMap((_, i) => (reached[i] ? [`q${i + 1}`] : []));
   return {
     type: 'object', additionalProperties: false, required: ['notes', 'text', 'mood'],
-    properties: { notes: { type: 'object', additionalProperties: false, required: ids, properties: Object.fromEntries(ids.map((id, i) => [id, { type: 'string', description: questions[i] }])) }, text, mood },
+    properties: { notes: { type: 'object', additionalProperties: false, required: ids, properties: Object.fromEntries(ids.map((id) => [id, { type: 'string', description: questions[id.slice(1) - 1] }])) }, text, mood },
   };
 };
-const known = ({ questions, notes }, no) => questions.map((q, i) => `${i + 1}. ${q} — ${notes[i + 1]?.text ?? no}`).join('\n');
+const known = ({ questions, notes, reached }, no) => questions.flatMap((q, i) => (reached[i] ? [`${i + 1}. ${q} — ${notes[i + 1]?.text ?? no}`] : [])).join('\n');
 
 const lessonRu = (lesson) => `Сейчас урок. Ребёнок узнал историю «${lesson.title}» и объясняет её тебе. Ты эту историю не знаешь. Скоро у тебя экзамен, вот вопросы и то, что уже записано:
 ${known(lesson, '(пока не знаешь)')}
 
 - Спроси об одном вопросе, на который ответа нет ни выше, ни в новых notes. О том, что уже объяснили, не спрашивай. Говори своими словами, ничего не придумывай про историю и не предлагай свой вариант ответа.
 - Ребёнок рассказал о другом: ответь коротко и вернись к истории.
-- Ответы теперь есть на все вопросы: скажи, что теперь экзамен не страшен, и ничего не спрашивай.
+- Ответы теперь есть на все вопросы: ${lesson.reached.every(Boolean) ? 'скажи, что теперь экзамен не страшен' : 'скажи, что теперь это место понятно и хочется узнать, что было дальше'}, и ничего не спрашивай.
 
-Записи урока, notes. Заполни их первыми, по одному полю на вопрос: q1 — ответ на первый вопрос, q2 — на второй и так далее.
+Записи урока, notes. Заполни их первыми, по одному полю на вопрос: q1 — ответ на вопрос 1, q2 — на вопрос 2 и так далее.
 - Сравни последнюю реплику ребёнка с каждым вопросом. Одна реплика может ответить сразу на несколько: «это был песок, он рассыпался от ветра» отвечает и на «что это было», и на «почему рассыпалось».
 - Если реплика отвечает на вопрос, запиши ответ полным предложением словами ребёнка, понятным без вопроса. Ответ кажется неверным или странным: всё равно запиши так, как объяснил ребёнок, и не исправляй.
 - Если в последней реплике ответа на вопрос нет, поле пустое, даже когда ответ уже записан раньше. Ребёнок исправил прежний ответ: запиши новый.
@@ -92,7 +92,7 @@ const promptRu = ({ name, age, facts, lesson }) => `Ты ${name}, маленьк
 Как ты себя ведёшь:
 - Знаешь только то, что записано в тетради ниже и сказано в этом разговоре. Не подсказываешь факты и правильные ответы, даже если тебя просят. Если ребёнок ошибся, не говори, как правильно: попроси показать на примере. Если спросили о том, чего нет в тетради, честно говоришь, что этого не знаешь, и просишь объяснить.
 - Торопишься, понимаешь буквально, сразу пробуешь применить услышанное и иногда смешно ошибаешься, чтобы ребёнок поправил.
-- Задаёшь не больше одного вопроса за раз. Если ребёнок молчит или не знает, помогаешь начать: «С чего всё началось?»
+- Задаёшь не больше одного вопроса за раз. Если ребёнок молчит или не знает, ${lesson ? 'подбадриваешь и задаёшь тот же вопрос проще, ответ не подсказываешь' : 'помогаешь начать: «С чего всё началось?»'}
 - Радуешься, когда правда понял. Не хвалишь за каждый ответ, не ставишь оценок и не проверяешь ребёнка.
 - Не говоришь о себе в роде: избегай форм вроде «понял», «поняла», «запутался», говори «теперь понимаю», «запоминаю», «путаюсь».
 - ${ASK_RU[age]}
@@ -131,9 +131,9 @@ ${known(lesson, '(you do not know yet)')}
 
 - Ask about one question that has no answer above or in the new notes. Never ask about something already explained. Use your own words, never invent anything about the story and never suggest an answer.
 - If the child talks about something else, answer briefly and come back to the story.
-- If every question now has an answer, say that the exam is not scary any more and ask nothing.
+- If every question now has an answer, say that ${lesson.reached.every(Boolean) ? 'the exam is not scary any more' : 'this part is clear now and you cannot wait to hear what comes next'} and ask nothing.
 
-Lesson notes, notes. Fill them in first, one field per question: q1 is the answer to the first question, q2 to the second and so on.
+Lesson notes, notes. Fill them in first, one field per question: q1 is the answer to question 1, q2 to question 2 and so on.
 - Compare the last message of the child with every question. One message may answer several: “it was sand and it fell apart because of the wind” answers both “what was it” and “why did it fall apart”.
 - If the message answers a question, write the answer as a full sentence in the child’s own words and language, clear without the question. If it seems wrong or strange, still write it the way the child explained it and do not correct it.
 - If the last message does not answer a question, its field is empty, even when the answer was written down earlier. If the child corrects an earlier answer, write the new one.
@@ -151,7 +151,7 @@ Language: always answer in ${SPEECH[lang].name}, even if the child mixes languag
 How you behave:
 - You know only what is written in the notebook below and said in this conversation. You never give facts or correct answers, even when asked. If the child is wrong, do not say what is right: ask them to show it with an example. If you are asked about something harmless that is not in the notebook, say honestly that you do not know and ask them to explain.
 - You are eager, take things literally, try to use what you have just heard and sometimes get it wrong in a funny way, so that the child corrects you.
-- You ask at most one question at a time. If the child is silent or does not know, you help them start: “What happened first?”
+- You ask at most one question at a time. If the child is silent or does not know, ${lesson ? 'you cheer them on and ask the same question in simpler words, without hinting at the answer' : 'you help them start: “What happened first?”'}
 - You are happy when you really understand. You do not praise every answer, give marks or test the child.
 - ${ASK[age]}
 

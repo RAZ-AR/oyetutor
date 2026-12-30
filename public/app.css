@@ -11,7 +11,6 @@ body{overflow:hidden;background:var(--page);color:var(--ink);font:400 18px/1.35 
 /* Небо под питомцем тает в серый там, где начинаются кнопки. */
 #pet{position:fixed;inset:0;width:100%;height:100%;touch-action:none;--fade:calc(100% - var(--panel));-webkit-mask:linear-gradient(#000 calc(var(--fade) - 34px),transparent calc(var(--fade) + 40px));mask:linear-gradient(#000 calc(var(--fade) - 34px),transparent calc(var(--fade) + 40px))}
 #signs{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}
-body:has(#intro:not([hidden])) #signs{z-index:1}
 #coming{position:fixed;z-index:1;inset:46% 24px auto;margin:auto;display:grid;gap:14px;justify-items:center;text-align:center;pointer-events:none}
 /* Следы лап: сколько закрашено, столько питомец уже пробежал. */
 .paws{display:flex;gap:10px}
@@ -52,12 +51,6 @@ svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:1.7;stroke
 #login{text-align:center;font-size:20px;background:radial-gradient(circle at 50% 24%,var(--green) 0 14%,transparent 46%),radial-gradient(circle at 88% 53%,var(--orange),transparent 27%),radial-gradient(circle at 24% 63%,var(--pink),transparent 27%),radial-gradient(circle at 74% 80%,var(--blue),transparent 25%)}
 #login h1{margin-top:6vh}
 #consent{background:radial-gradient(circle at 12% 4%,var(--sky) 0 8%,transparent 48%),radial-gradient(circle at 96% 76%,var(--pink),transparent 32%)}
-#intro{justify-content:center;align-items:center;gap:36px;text-align:center;background:radial-gradient(circle at 50% 18%,var(--sky) 0 12%,transparent 52%),radial-gradient(circle at 8% 78%,var(--pink),transparent 30%),radial-gradient(circle at 94% 88%,var(--green),transparent 30%)}
-#intro h1{font-size:29px;outline:0;min-height:4.5em;display:grid;align-content:center}
-.answers{width:100%;display:grid;gap:12px;min-height:148px;align-content:start}
-.answers.things{grid-template-columns:repeat(3,1fr)}
-.answers.things button{min-height:132px;padding:12px 6px;border-radius:36px;display:grid;justify-items:center;align-content:center;gap:10px;background:#ffffffa6;box-shadow:var(--edge);font-size:16px;line-height:1.15}
-.answers.things svg{width:64px;height:64px;stroke:none}
 .exam :is(.row,#type,#heard,header .round){display:none}
 #home.exam header{justify-content:center;min-height:calc(var(--top) + 56px)}
 #question{text-align:center;font-size:20px;text-wrap:balance}

@@ -1,7 +1,6 @@
 import { CATALOG, createPets, STICKERS } from './pets.js';
-import { INTRO } from './intro.js';
 import { LANGS, pickLang } from './lang.js';
-import { asking, LESSONS, openCheck, pickLesson, stageOf } from './lessons.js';
+import { asking, gapOf, LESSONS, openCheck, partOf, pickLesson, stageOf } from './lessons.js';
 import { createSigns } from './signs.js';
 import { canRecord, play, record, stopPlaying, unlock } from './audio.js';
 
@@ -37,7 +36,7 @@ async function api(path, opts = {}) {
 }
 
 /** Где ребёнок остановился: только название экрана. Сбой никому не мешает. */
-const seen = (name, lesson) => api('event', { body: { name, lesson } }).catch(() => {});
+const seen = (name, lesson, ms) => api('event', { body: { name, lesson, ms } }).catch(() => {});
 
 // ---------- язык ----------
 async function setLang(id) {
@@ -65,13 +64,12 @@ for (const s of document.querySelectorAll('.lang select')) {
 const nameOf = (part, o) => T.names?.[part][o.id] ?? o.name;
 
 // ---------- экраны ----------
-const screens = ['loading', 'error', 'login', 'consent', 'intro', 'choose', 'story', 'report', 'home'];
+const screens = ['loading', 'error', 'login', 'consent', 'choose', 'story', 'report', 'home'];
 function show(id) {
   for (const s of screens) $('#' + s).hidden = s !== id;
   const sky = id === 'choose' || id === 'home';
   $('#pet').hidden = !sky;
-  $('#signs').hidden = !sky && id !== 'intro';
-  spot = null;
+  $('#signs').hidden = !sky;
   theme(sky);
 }
 
@@ -90,21 +88,24 @@ function fail(message) {
 $('#error button').onclick = () => location.replace('/');
 
 function next() {
+  if (!me.pet) { // пока взрослый читает, питомцы загружаются
+    prepare({ pet: CATALOG.pets[0].id, outfit: me.look });
+    pets.preload();
+  }
   if (!me.consent) return show('consent');
-  if (!me.pet) return openIntro();
+  if (!me.pet) return openChoose();
   seen('open');
   if (new URLSearchParams(location.search).has('report')) return openReport();
   openHome();
 }
 
-/** Знаки эмоций над головой питомца, а в знакомстве — в точке spot, на месте кнопок. */
-let spot = null;
-const sign = createSigns($('#signs'), { crown: () => spot ?? pets?.crown(), onGlow: (k) => pets?.setGlow(k), onBusy: (on) => pets?.setRoom(on) });
+/** Знаки эмоций над головой питомца. */
+const sign = createSigns($('#signs'), { crown: () => pets?.crown(), onGlow: (k) => pets?.setGlow(k), onBusy: (on) => pets?.setRoom(on) });
 
 /** Питомец один на всё приложение, создаётся при первой надобности. */
 function prepare(opts) {
   pets ??= createPets($('#pet'), {
-    onMood: (mood) => { if (!spot) sign(mood); },
+    onMood: (mood) => sign(mood),
     onBusy(k) {
       $('#coming').hidden = k === null;
       steps($('#coming .paws'), k ?? 0);
@@ -226,55 +227,13 @@ onSubmit($('#consent form'), (f) => {
   // Без этого разрешения бот не может написать первым.
   if (f.has('remind') && tg?.isVersionAtLeast('6.9')) tg.requestWriteAccess();
   return { consent: true, age: f.get('age'), mic: f.has('mic'), remind: f.has('remind'), lang, tz: Intl.DateTimeFormat().resolvedOptions().timeZone };
-}, () => (me.pet ? openChoose() : openIntro()));
+}, openChoose);
 
 /** Дорожка следов. Закрашенных столько, сколько уже пройдено (0…1). */
 const PAWS = 6;
 for (const p of document.querySelectorAll('.paws')) p.innerHTML = `<svg viewBox="0 0 100 100"><path d="${STICKERS.paw[0][0]}"/></svg>`.repeat(PAWS);
 function steps(paws, k) {
   [...paws.children].forEach((p, i) => p.classList.toggle('on', i < 1 + k * (PAWS - 1)));
-}
-
-/** Знакомство с ребёнком: пока он отвечает, питомцы успевают загрузиться. Вопросы звучат: младшие ещё не читают. */
-async function openIntro() {
-  show('intro');
-  prepare({ pet: CATALOG.pets[0].id, outfit: me.look });
-  pets.preload();
-  for (const [i, q] of INTRO.entries()) {
-    steps($('#intro .paws'), i / INTRO.length);
-    const pick = await ask(q), box = $('#intro .answers').getBoundingClientRect();
-    spot = { x: box.left + box.width / 2, y: box.top + 118, u: 330, hat: 0, top: box.top - 40 };
-    sign(pick.sign);
-    if (pick.wear) me.look = { ...me.look, head: pick.wear };
-    steps($('#intro .paws'), (i + 1) / INTRO.length);
-    await Promise.all([tell(T.intro[pick.id][1], pick.id), new Promise((ok) => setTimeout(ok, pick.sign === 'laugh' ? 4200 : 3000))]);
-  }
-  if (me.look.head) saveLook();
-  openChoose();
-}
-
-function ask(q) {
-  const answers = $('#intro .answers');
-  answers.classList.toggle('things', q.answers.some((a) => a.wear));
-  tell(T.intro[q.id], q.id);
-  return new Promise((ok) => {
-    answers.replaceChildren(...q.answers.map((a) => {
-      const b = Object.assign(document.createElement('button'), { className: a.wear ? '' : 'main' });
-      if (a.wear) b.innerHTML = CATALOG.head.find((o) => o.id === a.wear).icon;
-      b.append(T.intro[a.id][0]);
-      b.onclick = () => { unlock(); answers.replaceChildren(); ok(a); };
-      return b;
-    }));
-  });
-}
-
-/** Показывает и произносит. Без звука остаётся текст. */
-async function tell(text, id) {
-  stopPlaying();
-  const h = $('#intro h1');
-  h.textContent = text;
-  h.focus();
-  await clip(`/intro/${lang}/${id}.mp3`, text, () => h.textContent === text);
 }
 
 /** Готовая запись. fresh — нужна ли она ещё, когда загрузилась. */
@@ -286,7 +245,11 @@ async function clip(url, text, fresh) {
 }
 
 let chosen;
-onSubmit($('#choose form'), (f) => ({ pet: chosen, name: f.get('name') }), openHome);
+let first; // питомца ещё не было: сразу после выбора он начинает урок, а имя и наряды потом
+onSubmit($('#choose form'), (f) => ({ pet: chosen, name: f.get('name') }), () => {
+  openHome();
+  if (first) seen('meet'), startLesson();
+});
 
 function pick(id) {
   chosen = id;
@@ -304,6 +267,9 @@ function openChoose() {
     b.dataset.pet = o.id;
     return b;
   }));
+  first = !me.pet;
+  if (first) seen('choose');
+  $('#choose .field').hidden = first;
   show('choose');
   $('#choose [name=name]').value = me.name ?? T.defaultName;
   pick(me.pet ?? CATALOG.pets[0].id);
@@ -312,7 +278,7 @@ function openChoose() {
 // ---------- дом и разговор ----------
 const bubble = $('#bubble'), mic = $('#mic'), typeForm = $('#type');
 let state = 'idle', recorder, timer, retry;
-let teaching = false; // идёт урок: записи попадают в него
+let teaching = null; // идёт урок, записи попадают в него: { part — до какого абзаца ребёнок узнал историю }
 let checking = null; // питомец путает, ребёнок поправляет: { stage, q — номер вопроса с нуля }
 
 /** Питомец слушает, думает или включается микрофон (open): уходить с экрана нельзя. */
@@ -349,9 +315,10 @@ function chips(list) {
 
 /** Темы на выбор: есть чем заняться, пока питомец бежит, и с чего начать, когда он прибежал. */
 function offerTopics() {
-  const first = lessonChips();
-  const some = T.topics.map((t) => [Math.random(), t]).sort((a, b) => a[0] - b[0]).slice(0, first.length ? 2 : 3).map(([, t]) => t);
-  chips([...first, ...some.map(([name, question]) => [name, () => {
+  const now = lessonChips();
+  if (me.name === T.defaultName && Object.values(me.lessons).some((r) => Object.keys(r.notes).length)) now.push([T.nameMe, openChoose]);
+  const some = T.topics.map((t) => [Math.random(), t]).sort((a, b) => a[0] - b[0]).slice(0, now.length ? 2 : 3).map(([, t]) => t);
+  chips([...now, ...some.map(([name, question]) => [name, () => {
     $('#topics').hidden = true;
     begin(name, question);
   }])]);
@@ -371,7 +338,7 @@ function openHome() {
   show('home');
   $('#closet').hidden = true; // проверка памяти может начаться, пока ребёнок наряжает питомца
   stopPlaying();
-  teaching = false;
+  teaching = null;
   checking = null;
   LESSON = pickLesson(me.lessons);
   $('#home').classList.remove('exam');
@@ -453,7 +420,7 @@ typeForm.onsubmit = (e) => {
 
 let turn = 0;
 async function send(message) {
-  const mine = ++turn, asked = checking;
+  const mine = ++turn, asked = checking, sent = performance.now(), answered = () => seen('reply', asked || teaching ? LESSON : undefined, Math.round(performance.now() - sent));
   message.try ??= newId();
   retry = null;
   $('#learned').hidden = true;
@@ -462,14 +429,14 @@ async function send(message) {
   setState('think');
   let r;
   try {
-    r = await api('talk', { body: { ...message, lang: spoken, ...(asked ? { check: { lesson: LESSON, stage: asked.stage, question: asked.q, skip: message.skip, held: message.held, sure: message.sure, try: message.try } } : { history, ...(teaching && { lesson: LESSON }) }) } });
+    r = await api('talk', { body: { ...message, lang: spoken, ...(asked ? { check: { lesson: LESSON, stage: asked.stage, question: asked.q, skip: message.skip, held: message.held, sure: message.sure, try: message.try } } : { history, ...(teaching && { lesson: LESSON, ...teaching }) }) } });
   } catch (e) {
     if (e.status !== 429) retry = message; // сказанное не теряется
     bubble.textContent = e.message;
     return setState('idle', e.status === 429 ? 'sleepy' : 'confused');
   }
   spoken = r.lang ?? spoken;
-  if (asked) return checked(r, asked, mine);
+  if (asked) return checked(r, asked, mine, answered);
   if (!r.heard) {
     bubble.textContent = T.unclear;
     return setState('idle', 'confused');
@@ -482,6 +449,7 @@ async function send(message) {
   // Ответ показываем вместе с голосом. Если озвучка не удалась, остаётся текст.
   const sound = await api('voice', { body: { voice: r.voice }, raw: true }).catch(() => null);
   if (mine !== turn || state !== 'think') return;
+  answered();
   showHeard(r.heard);
   bubble.textContent = r.text;
   const prize = prizeSince(before), covered = teaching && gap() < 0;
@@ -492,9 +460,10 @@ async function send(message) {
   await speak(sound, r.text, r.mood);
   if (mine !== turn || state !== 'talk') return; // ребёнок уже начал говорить снова
   pets.hush();
-  if (covered) teaching = false;
+  if (covered) teaching = null;
   setState('idle', prize || covered ? 'joy' : r.mood);
   if (covered && !row().tried_at && openCheck(row(), LESSONS[LESSON], 'mix') >= 0) return askCheck('mix'); // питомец сразу пробует повторить и путает
+  if (teaching && LESSONS[LESSON].where[gap()] > teaching.part) return chips([[T.lesson.further, () => openStory(), true], [T.lesson.later, openHome]]);
   if (covered) chips([step() === 'exam' ? [T.lesson.toExam, openExam, true] : [T.lesson.home, openHome, true]]);
 }
 
@@ -524,16 +493,17 @@ function note(text) {
 
 function showHeard(text) {
   $('#heard').textContent = text;
-  $('#heard').hidden = false;
+  $('#heard').hidden = !typeForm.hidden; // напечатанное ребёнок и так знает, а место на экране занимает лицо питомца
 }
 
 // ---------- урок и экзамен ----------
 let LESSON; // выбирается каждый раз, когда ребёнок возвращается домой
-let reading = false;
+let reading = null, shown; // reading — какое чтение вслух идёт, shown — [с какого, до какого] абзаца видно
 const story = () => LESSONS[LESSON][lang], row = () => me.lessons[LESSON];
 const step = () => stageOf(row(), LESSONS[LESSON]);
-/** Первый вопрос без ответа, -1 — ответы есть на все. */
-const gap = () => story().questions.findIndex((_, i) => !row()?.notes[i + 1]);
+const gap = () => gapOf(row(), LESSONS[LESSON]);
+/** До экзамена история идёт частями, после него ребёнок знает её всю. */
+const inParts = () => !row()?.tried_at && gap() >= 0;
 
 const known = () => Object.keys(row()?.notes ?? {}).length;
 
@@ -543,27 +513,28 @@ function lessonGreeting() {
 }
 
 function lessonChips() {
-  const explain = [T.lesson.go, teach], recall = [[T.check.go, () => askCheck(step()), true]];
+  const recall = [[T.check.go, () => askCheck(step()), true]];
   return {
-    learn: [known() ? [...explain, true] : [T.lesson.read, startLesson, true]],
+    learn: [known() ? [T.lesson.go, () => (inParts() ? openStory() : teach()), true] : [T.lesson.read, startLesson, true]],
     d3: recall, d14: recall,
-    exam: [[T.lesson.toExam, openExam, true], ...(gap() < 0 ? [] : [explain])],
+    exam: [[T.lesson.toExam, openExam, true]],
   }[step()] ?? [];
 }
 
-/** Перед уроком о настоящем знании питомец спрашивает, что ребёнок думает сейчас: потом видно, что изменилось. */
+/** Урок о настоящем знании начинается с ошибки питомца: ребёнок сразу учит, а потом видно, что изменилось. */
 const startLesson = () => (LESSONS[LESSON].before !== undefined && !row()?.checks.before ? askCheck('before') : openStory());
 
-/** История. peek — номер вопроса, на который надо подсмотреть ответ: его абзац выделен. */
+/** История или её очередная часть. peek — номер вопроса, на который надо подсмотреть ответ: его абзац выделен. */
 function openStory(peek = -1) {
   if (peek < 0) seen('story', LESSON);
   stopPlaying();
   pets.hush();
   const { title, story: text } = story(), { where, talkAt } = LESSONS[LESSON], here = [...where, talkAt][peek] ?? -1;
+  shown = inParts() ? partOf(LESSONS[LESSON], text.length, where[gap()]) : [0, text.length];
   $('#story h1').textContent = title;
-  $('#story-text').replaceChildren(...text.map((t, i) => {
+  $('#story-text').replaceChildren(...text.slice(...shown).map((t, i) => {
     const p = document.createElement('p');
-    p.append(i === here ? Object.assign(document.createElement('mark'), { textContent: t }) : t);
+    p.append(i + shown[0] === here ? Object.assign(document.createElement('mark'), { textContent: t }) : t);
     return p;
   }));
   $('#story-done').textContent = peek >= 0 ? T.lesson.back : T.lesson.know;
@@ -576,16 +547,17 @@ function openStory(peek = -1) {
 $('#listen').onclick = async () => {
   unlock();
   stopPlaying();
-  reading = !reading;
-  if (!reading) return;
+  const mine = reading = reading ? null : {};
+  if (!mine) return;
   $('#listen').textContent = T.lesson.stop;
-  await clip(`/lesson/${LESSON}/${lang}/story.mp3`, '', () => reading);
-  reading = false;
+  for (let i = shown[0]; i < shown[1] && reading === mine; i++) await clip(`/lesson/${LESSON}/${lang}/p${i + 1}.mp3`, '', () => reading === mine);
+  if (reading !== mine) return;
+  reading = null;
   $('#listen').textContent = T.ui.listen;
 };
 $('#story-done').onclick = () => {
   unlock();
-  reading = false;
+  reading = null;
   if (checking) askCheck(checking.stage, checking.q);
   else teach();
 };
@@ -593,9 +565,9 @@ $('#story-done').onclick = () => {
 function teach() {
   seen('teach', LESSON);
   stayInLesson();
-  teaching = true;
+  teaching = { part: inParts() ? LESSONS[LESSON].where[gap()] : undefined };
   setState('idle');
-  begin(story().title, row() ? story().questions[gap()] : T.lesson.start);
+  begin(story().title, story().questions[gap()]);
 }
 
 function openExam() {
@@ -650,26 +622,26 @@ async function runExam(guess, attempt = newId()) {
 }
 
 // ---------- питомец путает, ребёнок поправляет ----------
-/** Задаёт вопрос проверки: до урока спрашивает, что ребёнок думает, потом сам вспоминает неверно. q — повторить этот вопрос. */
+/** Питомец ошибается вслух: до урока придумывает, потом вспоминает неверно. q — повторить этот вопрос. */
 async function askCheck(stage, q = stage === 'before' ? LESSONS[LESSON].before : openCheck(row(), LESSONS[LESSON], stage)) {
   stayInLesson();
-  const mine = checking = { stage, q }, before = stage === 'before', { questions } = story(), wrong = asking(spoken, LESSONS[LESSON][spoken], q);
-  bubble.textContent = before ? T.check.guess(questions[q]) : wrong;
-  setState('idle', before ? 'calm' : 'confused');
+  const mine = checking = { stage, q }, before = stage === 'before', wrong = before ? LESSONS[LESSON][spoken].guess : asking(spoken, LESSONS[LESSON][spoken], q);
+  if (before) seen('guess', LESSON);
+  bubble.textContent = wrong;
+  const mood = before ? 'gotit' : 'confused';
+  setState('idle', mood);
   closeUp(true);
   if (!me.mic) toggleTyping(true);
-  // Если ребёнок уже отвечает, питомец молчит.
-  if (before) return clip(`/lesson/${LESSON}/${lang}/q${q + 1}.mp3`, '', () => checking === mine && state === 'idle');
   try {
     const { voice } = await api('talk', { body: { lang: spoken, check: { lesson: LESSON, stage, question: q, ask: true } } });
     const sound = await api('voice', { body: { voice }, raw: true });
-    if (checking !== mine || state !== 'idle') return;
-    await play(sound, wrong, (speech) => pets.say({ ...speech, mood: 'confused' }), spoken);
+    if (checking !== mine || state !== 'idle') return; // ребёнок уже отвечает
+    await play(sound, wrong, (speech) => pets.say({ ...speech, mood }), spoken);
   } catch (e) { console.warn(e); } // текст на экране уже есть
 }
 
 /** Ответ на вопрос проверки: дальше следующий вопрос, история или домой. */
-async function checked(r, asked, mine) {
+async function checked(r, asked, mine, answered) {
   if (!r.text) { // ничего не разобрали
     bubble.textContent = T.unclear;
     return setState('idle', 'confused');
@@ -677,6 +649,7 @@ async function checked(r, asked, mine) {
   if (r.lessons) me.lessons = r.lessons;
   const sound = await api('voice', { body: { voice: r.voice }, raw: true }).catch(() => null);
   if (mine !== turn || state !== 'think') return;
+  answered();
   if (r.heard) showHeard(r.heard);
   bubble.textContent = r.text;
   setState('talk', r.mood);
@@ -688,7 +661,7 @@ async function checked(r, asked, mine) {
   // Приговора ещё нет: вдруг ребёнка не так расслышали. Можно и просто сказать заново в микрофон.
   if (r.held) return chips([[T.check.sure, () => send({ held: r.held, sure: true })], [T.check.guessed, () => send({ held: r.held, sure: false })], [T.check.redo, () => askCheck(stage, q)]]);
   if (r.stop) return chips([[T.lesson.home, openHome, true]]);
-  if (stage === 'before') return chips([[T.check.toStory, () => { checking = null; openStory(); }, true]]);
+  if (stage === 'before') return chips([[T.check.toStory, () => { checking = null; openStory(); }, true], ...(r.heard ? [[T.check.redo, () => askCheck(stage, q)]] : [])]);
   if (!r.next) return chips([[T.lesson.together, () => openStory(q), true], [T.lesson.later, openHome]]);
   if (!row().checks[stage][q + 1].ok) return chips([[T.lesson.next, () => nextCheck(stage), true]]); // верный ответ надо успеть прочитать
   nextCheck(stage);

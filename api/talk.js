@@ -1,6 +1,6 @@
 // POST { audio: base64 WAV } или { text } + history, lang → { heard, text, mood, learned, facts, voice, lang }
 // lang в запросе — язык разговора до этого, в ответе — на каком языке говорит ребёнок: на нём отвечает и питомец
-// + lesson: урок, тогда записи идут в урок, а не в тетрадь, и в ответе есть lessons. { exam: урок, lang, try } → экзамен, см. _lib/lesson.js. try — номер попытки: повтор после обрыва связи не считается новой
+// + lesson: урок, part: до какого абзаца ребёнок его узнал, тогда записи идут в урок, а не в тетрадь, и в ответе есть lessons. { exam: урок, lang, try } → экзамен, см. _lib/lesson.js. try — номер попытки: повтор после обрыва связи не считается новой
 // { check: { lesson, stage, question } } → ребёнок поправляет питомца, см. _lib/recall.js
 // Голос и переписку не сохраняем: историю последних реплик держит сам телефон.
 import { body, currentUser, factsOf, handle, hasContacts, HttpError, lessonsOf, sql, voiced } from './_lib/server.js';
@@ -54,7 +54,7 @@ async function talk(user, b) {
   if (!text) return { heard: '' };
   if (b.check) return check(user, b.check, text, lang);
 
-  const facts = await factsOf(user), lesson = await openLesson(user, b.lesson, lang);
+  const facts = await factsOf(user), lesson = await openLesson(user, b.lesson, lang, Number.isInteger(b.part) ? b.part : undefined);
   const history = cleanHistory(b.history);
   const out = await guard({ text, history, lang, out: await answer({ user, facts: facts.slice(0, 80), history, text, lang, lesson }) });
   // Проверка стирает learned, когда запись хранить нельзя: тогда не храним и записи урока.
@@ -70,7 +70,7 @@ async function talk(user, b) {
       select 1 from facts where user_id = ${user.id} and lower(text) = lower(${learned}::text) and id <> all(${out.forget}::bigint[]))
     returning id` : [];
 
-  const say = (lesson ? keepAsking(lesson, notes, out.text) : out.text).slice(0, 400);
+  const say = (lesson ? keepAsking(lesson, notes, out.text, lang) : out.text).slice(0, 400);
   return {
     heard: text, lang, text: say, mood: out.mood, learned: saved ? learned : '',
     facts: saved || out.forget.length ? await factsOf(user) : facts, ...(lesson && { lessons: await lessonsOf(user) }),
