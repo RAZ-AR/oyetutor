@@ -4,11 +4,11 @@ import { chat, parseJson } from './pet.js';
 import { factsOf, HttpError, lessonsOf, sign, sql } from './server.js';
 import { notify } from './telegram.js';
 
-/** Урок для подсказки питомцу или null, если такого урока нет или он уже сдан. */
-export async function openLesson(user, id, lang) {
+/** Урок для подсказки питомцу или null, если такого урока нет или он уже сдан. part — до какого абзаца ребёнок узнал историю: о том, что дальше, питомец не спрашивает. */
+export async function openLesson(user, id, lang, part = Infinity) {
   if (typeof id !== 'string' || !Object.hasOwn(LESSONS, id)) return null;
   const row = (await lessonsOf(user))[id], { title, questions } = LESSONS[id][lang];
-  return row?.passed_at ? null : { id, title, questions, notes: row?.notes ?? {} };
+  return row?.passed_at ? null : { id, title, questions, notes: row?.notes ?? {}, reached: LESSONS[id].where.map((p) => p <= part) };
 }
 
 const letters = (s = '') => s.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
@@ -19,8 +19,8 @@ export const newNotes = (lesson, notes) => notes.filter(({ question, text }) => 
 });
 
 /** Если питомец решил, что знает уже всё, а вопросы остались, он задаёт следующий. */
-export function keepAsking({ questions, notes }, added, text) {
-  const next = questions.find((_, i) => !notes[i + 1] && !added.some((n) => n.question === i + 1));
+export function keepAsking({ questions, notes, reached }, added, text) {
+  const next = questions.find((_, i) => reached[i] && !notes[i + 1] && !added.some((n) => n.question === i + 1));
   return added.length && next && !text.includes('?') ? `${text} ${next}` : text;
 }
 

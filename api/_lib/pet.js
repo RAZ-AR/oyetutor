@@ -56,23 +56,23 @@ const ASK_RU = {
 
 // Записи урока вместо learned и forget: у каждого вопроса своё место, иначе модель теряет второй ответ из одной реплики.
 // notes стоят раньше text, чтобы питомец не спрашивал о том, что ему только что объяснили.
-const lessonSchema = ({ properties: { text, mood } }, { questions }) => {
-  const ids = questions.map((_, i) => `q${i + 1}`);
+const lessonSchema = ({ properties: { text, mood } }, { questions, reached }) => {
+  const ids = questions.flatMap((_, i) => (reached[i] ? [`q${i + 1}`] : []));
   return {
     type: 'object', additionalProperties: false, required: ['notes', 'text', 'mood'],
-    properties: { notes: { type: 'object', additionalProperties: false, required: ids, properties: Object.fromEntries(ids.map((id, i) => [id, { type: 'string', description: questions[i] }])) }, text, mood },
+    properties: { notes: { type: 'object', additionalProperties: false, required: ids, properties: Object.fromEntries(ids.map((id) => [id, { type: 'string', description: questions[id.slice(1) - 1] }])) }, text, mood },
   };
 };
-const known = ({ questions, notes }, no) => questions.map((q, i) => `${i + 1}. ${q} — ${notes[i + 1]?.text ?? no}`).join('\n');
+const known = ({ questions, notes, reached }, no) => questions.flatMap((q, i) => (reached[i] ? [`${i + 1}. ${q} — ${notes[i + 1]?.text ?? no}`] : [])).join('\n');
 
 const lessonRu = (lesson) => `Сейчас урок. Ребёнок узнал историю «${lesson.title}» и объясняет её тебе. Ты эту историю не знаешь. Скоро у тебя экзамен, вот вопросы и то, что уже записано:
 ${known(lesson, '(пока не знаешь)')}
 
 - Спроси об одном вопросе, на который ответа нет ни выше, ни в новых notes. О том, что уже объяснили, не спрашивай. Говори своими словами, ничего не придумывай про историю и не предлагай свой вариант ответа.
 - Ребёнок рассказал о другом: ответь коротко и вернись к истории.
-- Ответы теперь есть на все вопросы: скажи, что теперь экзамен не страшен, и ничего не спрашивай.
+- Ответы теперь есть на все вопросы: ${lesson.reached.every(Boolean) ? 'скажи, что теперь экзамен не страшен' : 'скажи, что теперь это место понятно и хочется узнать, что было дальше'}, и ничего не спрашивай.
 
-Записи урока, notes. Заполни их первыми, по одному полю на вопрос: q1 — ответ на первый вопрос, q2 — на второй и так далее.
+Записи урока, notes. Заполни их первыми, по одному полю на вопрос: q1 — ответ на вопрос 1, q2 — на вопрос 2 и так далее.
 - Сравни последнюю реплику ребёнка с каждым вопросом. Одна реплика может ответить сразу на несколько: «это был песок, он рассыпался от ветра» отвечает и на «что это было», и на «почему рассыпалось».
 - Если реплика отвечает на вопрос, запиши ответ полным предложением словами ребёнка, понятным без вопроса. Ответ кажется неверным или странным: всё равно запиши так, как объяснил ребёнок, и не исправляй.
 - Если в последней реплике ответа на вопрос нет, поле пустое, даже когда ответ уже записан раньше. Ребёнок исправил прежний ответ: запиши новый.
@@ -131,9 +131,9 @@ ${known(lesson, '(you do not know yet)')}
 
 - Ask about one question that has no answer above or in the new notes. Never ask about something already explained. Use your own words, never invent anything about the story and never suggest an answer.
 - If the child talks about something else, answer briefly and come back to the story.
-- If every question now has an answer, say that the exam is not scary any more and ask nothing.
+- If every question now has an answer, say that ${lesson.reached.every(Boolean) ? 'the exam is not scary any more' : 'this part is clear now and you cannot wait to hear what comes next'} and ask nothing.
 
-Lesson notes, notes. Fill them in first, one field per question: q1 is the answer to the first question, q2 to the second and so on.
+Lesson notes, notes. Fill them in first, one field per question: q1 is the answer to question 1, q2 to question 2 and so on.
 - Compare the last message of the child with every question. One message may answer several: “it was sand and it fell apart because of the wind” answers both “what was it” and “why did it fall apart”.
 - If the message answers a question, write the answer as a full sentence in the child’s own words and language, clear without the question. If it seems wrong or strange, still write it the way the child explained it and do not correct it.
 - If the last message does not answer a question, its field is empty, even when the answer was written down earlier. If the child corrects an earlier answer, write the new one.

@@ -15,9 +15,8 @@ import { NOTES } from '../api/_lib/telegram.js';
 import { due, pick } from '../api/remind.js';
 import { zone } from '../api/me.js';
 import { POST as webhook } from '../api/telegram-webhook.js';
-import { INTRO } from '../public/intro.js';
 import { LANGS, langOf, pickLang } from '../public/lang.js';
-import { asking, asksOf, CHECK_SAY, LESSONS, openCheck, pickLesson, replying, stageOf } from '../public/lessons.js';
+import { asking, asksOf, CHECK_SAY, gapOf, LESSONS, openCheck, partOf, pickLesson, replying, stageOf } from '../public/lessons.js';
 import { CATALOG, petId } from '../public/pets.js';
 
 test('Прежние питомцы стали монстрами, цвет Мята остался цветом', () => {
@@ -81,13 +80,6 @@ test('наряд: надетая награда остаётся и снимае
   assert.deepEqual(checkLook({ head: 'crown', coat: 'mint' }, 9, { head: 'crown' }), { head: 'crown', coat: 'mint' });
   assert.deepEqual(checkLook({ head: null, coat: 'mint' }, 9, { head: 'crown' }), { coat: 'mint' });
   assert.equal(checkLook({ head: 'cap' }, 9, { head: 'crown' }), null);
-});
-
-test('знакомство: у каждого вопроса и ответа есть запись, шляпы доступны сразу', () => {
-  for (const x of INTRO.flatMap((q) => [q, ...q.answers])) {
-    for (const lang of Object.keys(LANGS)) assert.ok(existsSync(new URL(`../public/intro/${lang}/${x.id}.mp3`, import.meta.url)), `${lang}/${x.id}`);
-    if (x.wear) assert.ok(checkLook({ head: x.wear }, 0), x.wear);
-  }
 });
 
 test('языки: у всех одинаковый набор текстов, ничего не забыто', async () => {
@@ -188,13 +180,14 @@ test('плохой ответ ребёнок не слышит, а без про
 });
 
 test('уроки: на каждом языке история, вопросы, записи и место ответа', () => {
-  for (const [id, { where, talkAt, before = 0, checks, ...langs }] of Object.entries(LESSONS)) {
-    assert.ok(where[before] !== undefined);
+  for (const [id, { where, talkAt, before, checks, ...langs }] of Object.entries(LESSONS)) {
+    assert.ok(where[before ?? 0] !== undefined);
     for (const stage of ['mix', 'd3', 'd14']) assert.ok(checks[stage].length && checks[stage].every((q) => where[q] !== undefined), `${id}/${stage}`);
     assert.deepEqual(Object.keys(langs).sort(), Object.keys(LANGS).sort());
-    for (const [lang, { title, story, questions, dunno, mixed, talk, answers }] of Object.entries(langs)) {
+    for (const [lang, { title, story, questions, dunno, mixed, talk, answers, guess }] of Object.entries(langs)) {
       assert.ok(title && dunno && talk && questions.length === where.length && mixed.length === where.length && answers.length === where.length + 1 && [...where, talkAt].every((i) => story[i]), `${id}/${lang}`);
-      for (const file of ['story', ...questions.map((_, i) => `q${i + 1}`)]) assert.ok(existsSync(new URL(`../public/lesson/${id}/${lang}/${file}.mp3`, import.meta.url)), `${id}/${lang}/${file}`);
+      assert.equal(!!guess, before !== undefined, `${id}/${lang}`);
+      for (const file of [...story.map((_, i) => `p${i + 1}`), ...questions.map((_, i) => `q${i + 1}`)]) assert.ok(existsSync(new URL(`../public/lesson/${id}/${lang}/${file}.mp3`, import.meta.url)), `${id}/${lang}/${file}`);
     }
   }
 });
@@ -202,7 +195,7 @@ test('уроки: на каждом языке история, вопросы, �
 test('на уроке питомец видит вопросы и записи, но не историю', () => {
   for (const lang of Object.keys(LANGS)) for (const [id, lesson] of Object.entries(LESSONS)) {
     const { title, story, questions } = lesson[lang];
-    const p = prompt({ name: 'Пуф', age: '7-9', facts: [], lang, lesson: { id, title, questions, notes: { 2: { text: 'ЗАПИСЬ' } } } });
+    const p = prompt({ name: 'Пуф', age: '7-9', facts: [], lang, lesson: { id, title, questions, notes: { 2: { text: 'ЗАПИСЬ' } }, reached: questions.map(() => true) } });
     assert.match(p, /2\. .*ЗАПИСЬ/);
     assert.doesNotMatch(p, /undefined/);
     for (const q of questions) assert.ok(p.includes(q), q);
@@ -218,14 +211,35 @@ test('записи урока: только вопросы из урока, вт
 });
 
 test('записи урока: повторы модели не считаются новыми, питомец не бросает урок раньше времени', () => {
-  const lesson = { questions: ['Что?', 'Зачем?', 'Почему?'], notes: { 1: { text: 'Облако упало', ok: true }, 2: { text: 'Чтобы вернуть' } } };
+  const lesson = { questions: ['Что?', 'Зачем?', 'Почему?'], notes: { 1: { text: 'Облако упало', ok: true }, 2: { text: 'Чтобы вернуть' } }, reached: [true, true, true] };
   const added = newNotes(lesson, [{ question: 1, text: 'Другое' }, { question: 2, text: 'чтобы вернуть.' }, { question: 3, text: 'Лапы тёплые' }]);
   assert.deepEqual(added, [{ question: 3, text: 'Лапы тёплые' }]);
   assert.equal(keepAsking(lesson, added, 'Ура!'), 'Ура!');
   const two = [{ question: 2, text: 'Поиграть' }];
   assert.equal(keepAsking(lesson, two, 'Ура!'), 'Ура! Почему?');
+  assert.equal(keepAsking({ ...lesson, reached: [true, true, false] }, two, 'Ура!'), 'Ура!');
   assert.equal(keepAsking(lesson, two, 'А потом?'), 'А потом?');
   assert.equal(keepAsking(lesson, [], 'Скорее расскажи маме.'), 'Скорее расскажи маме.');
+});
+
+test('история по частям: каждый вопрос идёт сразу после своего абзаца, и ни один абзац не потерян', () => {
+  const total = 4, parts = (L) => {
+    const row = { notes: {} }, out = [];
+    for (let q; (q = gapOf(row, L)) >= 0; row.notes[q + 1] = {}) out.push([q, partOf(L, total, L.where[q])]);
+    return out;
+  };
+  assert.deepEqual(parts(LESSONS.day), [[1, [0, 2]], [2, [0, 2]], [0, [2, 3]], [3, [3, 4]]]);
+  assert.deepEqual(parts(LESSONS.hedgehog), [[0, [0, 1]], [1, [1, 2]], [3, [2, 3]], [2, [3, 4]]]);
+  assert.deepEqual(partOf({ where: [1] }, 4, 1), [0, 4]);
+});
+
+test('на части истории питомец знает только о вопросах, до которых ребёнок дочитал', () => {
+  const { title, questions } = LESSONS.day.ru, reached = [false, true, true, false];
+  for (const lang of ['ru', 'en']) {
+    const p = prompt({ name: 'Пуф', age: '7-9', facts: [], lang, lesson: { id: 'day', title, questions, notes: {}, reached } });
+    assert.deepEqual(questions.map((q) => p.includes(q)), reached);
+    assert.match(p, /\n2\. /);
+  }
 });
 
 test('этапы урока: экзамен на следующий день, пересдача сразу после объяснения', () => {
@@ -234,7 +248,7 @@ test('этапы урока: экзамен на следующий день, п
   assert.equal(stageOf({ ...row, notes: { 1: {} } }, L, day(24, 20)), 'learn');
   assert.equal(stageOf(row, L, day(24, 23)), 'wait');
   assert.equal(stageOf(row, L, day(25, 7)), 'exam');
-  assert.equal(stageOf({ ...row, notes: { 1: {} } }, L, day(25, 7)), 'exam');
+  assert.equal(stageOf({ ...row, notes: { 1: {} } }, L, day(25, 7)), 'learn'); // до конца истории ещё не дошли
   assert.equal(stageOf({ ...row, notes: { 1: {} }, tried_at: day(25, 8) }, L, day(26, 8)), 'learn');
   assert.equal(stageOf({ ...row, tried_at: day(24, 10) }, L, day(24, 11)), 'exam');
   assert.equal(stageOf({ ...row, passed_at: day(25, 8) }, L, day(26, 8)), 'done');
@@ -338,6 +352,15 @@ test('проверка, ответ потерялся: повтор не счи�
   for (const again of [1, 2]) { const r = await check(user, { ...c, skip: true, try: 'a2' }, '', 'ru'); assert.deepEqual([r.next, mark1().hint, again], [true, true, again]); assert.ok(r.text.startsWith(CHECK_SAY.ru.moveon)); }
 });
 
+test('до урока: ответ записывается сразу, без «точно знаешь?», а сказать заново можно', async (t) => {
+  const db = lessonDb(t, () => false), user = { id: 'u1' }, c = { lesson: 'day', stage: 'before', question: LESSONS.day.before };
+  const r = await check(user, c, 'не то', 'ru');
+  assert.deepEqual([r.held, r.text, db.row.checks.before[3].text], [undefined, CHECK_SAY.ru.before, 'не то']);
+  await check(user, { ...c, try: 'b' }, 'Она вертится', 'ru');
+  assert.deepEqual([db.row.checks.before[3].text, db.row.checks.before[3].hint], ['Она вертится', undefined]);
+  assert.equal((await check(user, { ...c, skip: true }, '', 'ru')).text, CHECK_SAY.ru.unknown);
+});
+
 test('разговор: ответ на языке ребёнка, а запись с контактами не стирает прежнюю', async (t) => {
   Object.assign(process.env, { CLOUDFLARE_AI_TOKEN: 'k', CLOUDFLARE_ACCOUNT_ID: 'a', SESSION_SECRET: 'x'.repeat(32), DATABASE_URL: 'postgresql://u:p@db.example.com/x' });
   const queries = [];
@@ -387,11 +410,11 @@ test('ответ на проверку: сам, с подсказкой или �
   assert.deepEqual(mark(undefined, true, 'Вертится', false, now).entry, { text: 'Вертится', ok: true, sure: false, at });
   assert.deepEqual([allowed(undefined, 'before'), allowed({ notes: { 1: {} } }, 'before'), allowed(undefined, 'mix'), allowed({ passed_at: null }, 'd14'), allowed({ passed_at: at }, 'd3')], [true, false, false, false, true]);
   assert.deepEqual(Object.keys(CHECK_SAY).sort(), Object.keys(LANGS).sort());
-  for (const say of Object.values(CHECK_SAY)) assert.deepEqual(Object.keys(say).sort(), ['before', 'fresh', 'isIt', 'moveon', 'right', 'solved', 'sure', 'wrong']);
+  for (const say of Object.values(CHECK_SAY)) assert.deepEqual(Object.keys(say).sort(), ['before', 'fresh', 'isIt', 'moveon', 'right', 'solved', 'sure', 'unknown', 'wrong']);
 });
 
 test('напоминание: одно в день и об одном этапе один раз', () => {
-  const now = new Date(2026, 11, 24, 15), old = (d) => new Date(2026, 11, d), row = { lesson: 'day', notes: { 1: {} }, checks: {}, started_at: old(23), tried_at: null, passed_at: null, reminded: null };
+  const now = new Date(2026, 11, 24, 15), old = (d) => new Date(2026, 11, d), row = { lesson: 'day', notes: { 1: {}, 2: {}, 3: {}, 4: {} }, checks: {}, started_at: old(23), tried_at: null, passed_at: null, reminded: null };
   assert.equal(due([row], now).stage, 'exam');
   assert.equal(due([{ ...row, reminded: 'exam' }], now), undefined);
   assert.equal(due([{ ...row, started_at: now }], now), undefined);
@@ -411,7 +434,7 @@ test('питомец пишет в 17 часов по часам семьи, р�
   assert.deepEqual([...Array(40)].flatMap((_, i) => pick([quiet], day(1 + i))?.kind ?? []), ['hi', 'how', 'news']);
   assert.equal(pick([quiet], day(3, 13)), undefined);
   assert.equal(pick([{ ...quiet, tz: 'America/Los_Angeles' }], day(4, 1)).kind, 'hi'); // там ещё 3-е число
-  const row = { ...quiet, lesson: 'day', notes: { 1: {} }, checks: {}, started_at: day(2), tried_at: null, passed_at: null, reminded: null };
+  const row = { ...quiet, lesson: 'day', notes: { 1: {}, 2: {}, 3: {}, 4: {} }, checks: {}, started_at: day(2), tried_at: null, passed_at: null, reminded: null };
   assert.deepEqual([pick([row], day(3)).kind, pick([row], day(3)).lesson], ['exam', 'day']);
   assert.equal(pick([{ ...row, reminded: 'exam' }], day(3)).kind, 'hi');
   // Урок был сегодня утром по местному времени, хотя по UTC уже завтра: экзамен ещё закрыт.

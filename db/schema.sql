@@ -50,3 +50,5 @@ create table if not exists events (
   created_at timestamptz not null default now()
 );
 create index if not exists events_user on events (user_id);
+-- ms: сколько ребёнок ждал ответа питомца, только у reply.
+alter table events add column if not exists ms integer;
