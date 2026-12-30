@@ -10,6 +10,7 @@ html,body{height:100%}
 body{overflow:hidden;background:var(--page);color:var(--ink);font:400 18px/1.35 Unbounded,var(--chat);-webkit-tap-highlight-color:transparent}
 /* Небо под питомцем тает в серый там, где начинаются кнопки. */
 #pet{position:fixed;inset:0;width:100%;height:100%;touch-action:none;--fade:calc(100% - var(--panel));-webkit-mask:linear-gradient(#000 calc(var(--fade) - 34px),transparent calc(var(--fade) + 40px));mask:linear-gradient(#000 calc(var(--fade) - 34px),transparent calc(var(--fade) + 40px))}
+#pet canvas{position:absolute;inset:0;width:100%;height:100%;background:inherit}
 #signs{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}
 #coming{position:fixed;z-index:1;inset:46% 24px auto;margin:auto;display:grid;gap:14px;justify-items:center;text-align:center;pointer-events:none}
 /* Следы лап: сколько закрашено, столько питомец уже пробежал. */
@@ -90,9 +91,12 @@ details p+p{margin-top:10px}
 @media (max-height:680px){.talk .bubble{font-size:24px}} /* маленький экран: место нужнее питомцу */
 #choose .bubble{position:absolute;top:calc(var(--top) + 24px);left:24px;right:24px;font-size:36px}
 .panel{position:absolute;left:0;right:0;bottom:0;padding:24px 24px var(--bottom);display:grid;gap:18px}
-.pets{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
-.pets button{padding:8px 4px 10px;border-radius:32px;background:var(--glass);display:grid;justify-items:center;gap:4px;font-size:16px}
-.pets img{width:64px;height:64px;border-radius:50%}
+@media (max-height:680px){#choose .bubble{top:var(--top);font-size:25px}#choose .panel{gap:12px;padding-top:0}#pet-rule{font-size:14px}}
+.pets{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}
+.pets button{aspect-ratio:1;padding:4px;border-radius:50%;background:var(--glass)}
+.pets img{display:block;width:100%;height:100%;border-radius:50%}
+.pets :disabled{opacity:.4}
+.pet-name{margin-top:8px;text-align:center;font-size:18px}
 [aria-checked=true],.items [aria-pressed=true]{background:#ffffff8c!important;box-shadow:var(--edge),inset 0 0 0 2px var(--ink)}
 .field{display:grid;gap:8px}
 .field input,#type input{width:100%;min-height:56px;padding:0 22px;border:1px solid #5d747d;border-radius:28px;background:#ffffffa6;font-size:20px;user-select:text}

@@ -19,7 +19,8 @@ export default {
   noItem: 'That didn’t load. Try putting it on again', noGraphics: 'This phone can’t show the 3D pet. Try updating your browser or Telegram.', noPet: 'Your pet didn’t make it: the internet seems to be gone. Shall we try again?', noSave: 'The outfit wasn’t saved. Put it on again',
   learned: 'Written in the notebook', prize: (thing) => `Surprise! There’s something new in your outfits: ${thing.toLowerCase()}`, left: (n) => `${thoughts(n)} to go`,
   notebook: (name) => `${name}’s notebook`, empty: 'The ideas you explain will appear here', delete: 'Delete everything', deleteSure: 'Really delete it forever?',
-  errors: { offline: 'I can’t hear you. The internet seems to be gone', broken: 'Oops, I lost my thought. Shall we try again?', login: 'Please log in again', telegram: 'Telegram login didn’t work. Shall we try again?', limit: 'That’s enough for today, time to rest. Come back tomorrow!', consent: 'A grown-up needs to agree first', mic: 'The grown-up hasn’t allowed the microphone' },
+  petRule: 'You can change your pet once a month. The name, outfits and everything learned will stay.', petWait: (d) => `You can pick another pet on ${d}.`,
+  errors: { pet: 'You can change your pet once a month', offline: 'I can’t hear you. The internet seems to be gone', broken: 'Oops, I lost my thought. Shall we try again?', login: 'Please log in again', telegram: 'Telegram login didn’t work. Shall we try again?', limit: 'That’s enough for today, time to rest. Come back tomorrow!', consent: 'A grown-up needs to agree first', mic: 'The grown-up hasn’t allowed the microphone' },
   lesson: {
     ask: (t) => `I have an exam soon: “${t}”. Learn this story and teach me!`, more: (t) => `The exam is soon and I don’t know everything yet: “${t}”. Will you help?`, wait: 'My exam is tomorrow, I am revising! What else will you tell me about?', exam: (t) => `My exam is today: “${t}”. Oh, I’m nervous!`, retake: 'I know more now! Shall we try the exam again?',
     read: 'Learn the story', go: 'Explain more', toExam: 'Go to the exam', know: 'Done, I’ll explain it', back: 'Close and explain', stop: 'Stop', peek: 'Take a peek', later: 'Later', home: 'Home',
@@ -39,7 +40,7 @@ export default {
   tellAbout: (topic) => `I want to tell you about this: ${topic.toLowerCase()}`,
   topics: [['School today', 'School! What was the most interesting thing there today?'], ['Animals', 'Animals! Which one will you tell me about? What can it do?'], ['Space', 'Space? What is that?'], ['My game', 'A game! What are the rules?'], ['Cars', 'Cars! What makes them go?'], ['Weather', 'Weather! Where does rain come from?'], ['My book', 'A book! Who is the main character and what happened to them?']],
   names: {
-    pets: { snezhok: 'Snowy', mila: 'Mila', ugolek: 'Ember' },
+    pets: { snezhok: 'Snowy', mila: 'Mila', ugolek: 'Ember', gromych: 'Grumble', zhuzha: 'Zuzu', pik: 'Peek' },
     coat: { original: 'Own colour', snow: 'Snow', sky: 'Sky', lilac: 'Lilac', lemon: 'Lemon', mint: 'Mint', peach: 'Peach', berry: 'Berry', cocoa: 'Cocoa', night: 'Night', dawn: 'Dawn', rose: 'Rose' },
     scene: { sky: 'Sky', studio: 'Studio', snow: 'Snowfall', meadow: 'Meadow', sunset: 'Sunset', night: 'Night', party: 'Party' },
     head: { crown: 'Crown', cap: 'Graduation cap', bow: 'Satin bow', 'bow-blue': 'Blue bow', 'bow-yellow': 'Yellow bow', flower: 'Flower', wizard: 'Wizard hat', pirate: 'Captain’s hat', detective: 'Detective hat', snapback: 'Cap', bucket: 'Daisy hat', adventurer: 'Explorer hat', headphones: 'DJ headphones' },

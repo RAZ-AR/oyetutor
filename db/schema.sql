@@ -52,3 +52,6 @@ create table if not exists events (
 create index if not exists events_user on events (user_id);
 -- ms: сколько ребёнок ждал ответа питомца, только у reply.
 alter table events add column if not exists ms integer;
+-- pet_at: когда ребёнок последний раз сменил питомца, чаще раза в месяц нельзя. pet_free: для этой семьи ограничения нет, ставится только вручную в базе.
+alter table users add column if not exists pet_at timestamptz;
+alter table users add column if not exists pet_free boolean not null default false;

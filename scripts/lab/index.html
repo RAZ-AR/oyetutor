@@ -33,16 +33,16 @@
   @media (max-height: 560px) { body { grid-template: 100svh / 1fr 340px; } .panel { border-radius: 0; overflow-y: auto; } [role=tabpanel], [role=tablist] { flex-wrap: wrap; } }
 </style>
 <div class="stage">
-  <canvas aria-label="Питомец. Проведи по питомцу, чтобы погладить, потяни рядом, чтобы повернуть"></canvas>
+  <canvas aria-label="Питомец. Проведи по шерсти, чтобы погладить, потяни рядом, чтобы повернуть"></canvas>
   <p id="status" role="status">Загружаю…</p>
   <p id="words" aria-live="polite"></p>
-  <div class="play"><button id="lucky">Удиви меня</button></div>
+  <div class="play"><button id="lucky">Удиви меня</button><button id="jump">Прыжок</button><button id="shake">Отряхнуться</button><button id="wind">Ветер</button></div>
 </div>
 <div class="panel"><div role="tablist" aria-label="Что поменять"></div><div role="tabpanel" id="options"></div></div>
 <script type="module">
-  import { start } from '../../public/pet/body.js';
+  import { start } from '../../public/pet/monsters.js';
   import { SCENES } from '../../public/pet/themes.js';
-  import { PHRASES } from './phrases.js';
+  import { PHRASES } from '../../public/pet/acting.js';
   import { CATALOG } from '../../public/pets.js';
   import { ITEMS } from '../../public/pet/items.js';
   import { play, stopPlaying, unlock } from '../../public/audio.js';
@@ -51,7 +51,7 @@
   const wear = (slot) => [none, ...ITEMS.filter((g) => g.slot === slot).map((g) => ({ ...g, icon: svg(g.icon) }))];
   const MOODS = { calm: 'Спокоен', joy: 'Радуется', laugh: 'Хохочет', surprised: 'Удивлён', wave: 'Машет', gotit: 'Понял!', confused: 'Не понял', think: 'Думает', listen: 'Слушает', proud: 'Гордится', love: 'Любит', shy: 'Стесняется', sad: 'Грустит', worried: 'Волнуется', angry: 'Сердится', sleepy: 'Хочет спать' };
   const TABS = [
-    { id: 'hero', name: 'Герой', list: () => CATALOG.pets.map(({ id, name, image }) => ({ id, name, icon: `<img src="../../public${image}" alt="">` })) },
+    { id: 'hero', name: 'Герой', list: () => [['D', 'Громыч'], ['E', 'Жужа'], ['F', 'Пик']].map(([id, name]) => ({ id, name, icon: `<img src="look-${id.toLowerCase()}.jpg" alt="">` })) },
     { id: 'phrase', name: 'Говорит', pills: true, list: () => PHRASES[me.hero].map((p) => ({ id: p.id, name: p.title })) },
     { id: 'mood', name: 'Эмоции', pills: true, list: () => Object.entries(MOODS).map(([id, name]) => ({ id, name })) },
     { id: 'coat', name: 'Цвет', own: true, list: () => CATALOG.coat.map((c) => ({ ...c, bg: c.swatch })) },
@@ -61,7 +61,7 @@
     { id: 'face', name: 'Очки', list: () => wear('face') },
     { id: 'stickers', name: 'Наклейки', list: () => CATALOG.stickers },
   ];
-  const START = { hero: 'snezhok', coat: 'original', scene: 'studio', head: null, neck: null, face: null, stickers: [] }, of = (id) => TABS.find((t) => t.id === id).list();
+  const START = { hero: 'D', coat: 'original', scene: 'studio', head: null, neck: null, face: null, stickers: [] }, of = (id) => TABS.find((t) => t.id === id).list();
   const valid = (k, v) => k === 'stickers' ? Array.isArray(v) && v.length <= 3 && v.every((id) => of(k).some((o) => o.id === id)) : of(k).some((o) => o.id === v) || k === 'coat' && /^#[0-9a-f]{6}$/i.test(v);
   let me = { ...START }, tab = 'hero', pet, mood = 'calm', saying = null, items = [];
   try { const old = JSON.parse(localStorage.labLook ?? '{}'); for (const k in START) if (k in old && valid(k, old[k])) me[k] = old[k]; } catch {}
@@ -71,8 +71,8 @@
     localStorage.labLook = JSON.stringify(me);
     const slow = setTimeout(say, 300, 'Загружаю…');
     try {
-      pet.setCoat(me.coat); pet.setScene(me.scene); if (!key || key === 'hero') { stop(); await pet.setHero(me.hero); pet.setMood(mood); }
-      await pet.wear({ head: me.head, neck: me.neck, face: me.face, stickers: me.stickers });
+      pet.setCoat(me.coat); pet.setScene(me.scene); Object.assign(pet.look, { head: me.head, neck: me.neck, face: me.face, stickers: me.stickers });
+      if (!key || key === 'hero') { stop(); await pet.setHero(me.hero); pet.setMood(mood); } else await pet.wear({});
       say();
     } catch (e) { console.error(e); say('Не получилось загрузить. Проверь интернет и выбери ещё раз.'); } finally { clearTimeout(slow); }
   }
@@ -111,8 +111,9 @@
   open(tab);
   try {
     pet = await start($('canvas'), '../../public/pet/', me.hero); window.pet = pet; await apply(); pet.settle();
+    $('#jump').onclick = pet.jump; $('#shake').onclick = pet.shake; $('#wind').onclick = pet.wind;
     const any = (a) => a[Math.floor(Math.random() * a.length)].id;
-    $('#lucky').onclick = async () => { me = { hero: any(of('hero')), coat: any(of('coat')), scene: any(of('scene')), head: any(of('head')), neck: any(of('neck')), face: any(of('face')), stickers: [...CATALOG.stickers].sort(() => Math.random() - .5).slice(0, Math.floor(Math.random() * 3)).map((o) => o.id) }; if (tab === 'phrase') open(tab); mark(); await apply(); };
+    $('#lucky').onclick = async () => { me = { hero: any(of('hero')), coat: any(of('coat')), scene: any(of('scene')), head: any(of('head')), neck: any(of('neck')), face: any(of('face')), stickers: [...CATALOG.stickers].sort(() => Math.random() - .5).slice(0, Math.floor(Math.random() * 3)).map((o) => o.id) }; if (tab === 'phrase') open(tab); mark(); await apply(); pet.shake(); };
     pet.run();
   } catch (e) { console.error(e); say('Не получилось запустить 3D: ' + e.message); }
 </script>

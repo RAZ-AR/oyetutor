@@ -13,7 +13,7 @@
 <script type="module" src="/app.js"></script>
 </head>
 <body>
-<canvas id="pet" hidden></canvas>
+<div id="pet" hidden></div>
 <canvas id="signs" aria-hidden="true" hidden></canvas>
 <div id="coming" role="status" hidden><div class="paws" aria-hidden="true"></div><p data-t="coming"></p></div>
 
@@ -61,9 +61,13 @@
   <form>
     <h1 class="bubble" data-t="whom"></h1>
     <div class="panel">
-      <div class="pets" role="radiogroup" data-label="pet"></div>
+      <div>
+        <div class="pets" role="radiogroup" data-label="pet"></div>
+        <p class="pet-name" aria-hidden="true"></p>
+      </div>
+      <p class="small" id="pet-rule" hidden></p>
       <label class="field"><span data-t="petName"></span><input name="name" maxlength="20" required autocomplete="off"></label>
-      <button class="main" data-t="meet"></button>
+      <button class="main"></button>
     </div>
   </form>
 </main>

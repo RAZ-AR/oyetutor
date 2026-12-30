@@ -1,4 +1,4 @@
-"""Примерка: вещи сшиты на прежнего героя (art/friends/wear), здесь они пересаживаются на круглых малышей. Blender не нужен.
+"""Примерка: вещи сшиты на прежнего героя (art/monsters/wear), здесь они пересаживаются на круглых малышей. Blender не нужен.
 python art/friends/wear.py [snezhok mila] [id …] — кладёт в public/pet/items; Мила и Уголёк делят одно тело. После правки тел в forms.js запустить снова.
 Шляпы садятся на макушку, украшения заново огибают тело, очки ложатся по глазам, дужки обходят голову.
 Считаем в старых мерках: рост 1, лицо в −Y, Z вверх. В файл уходят мерки приложения: рост 2, Y вверх, лицо в +Z."""
@@ -28,7 +28,7 @@ class Shape:
 def read(path):
     raw = gzip.open(path).read(); n = int(np.frombuffer(raw, '<u4', 1)[0]); return json.loads(raw[4:4 + n]), raw, 4 + n
 def source(id_):
-    h, raw, b = read(f'{HERE}/wear/{id_}.bin.gz'); out = []
+    h, raw, b = read(f'{HERE}/../monsters/wear/{id_}.bin.gz'); out = []
     for m in h['parts']:
         v = np.frombuffer(raw, SRC, m['n'], b + m['v']); t = np.frombuffer(raw, '<u4' if m['big'] else '<u2', m['ni'], b + m['i']).reshape(-1, 3).astype(int)
         out.append(dict(p=v['p'][:, :3] / 32767 * 1.2, a=v['p'][:, 3].copy(), n=v['n'][:, :3] / 127., m=v['n'][:, 3].copy(), c=v['c'].copy(), t=t, alpha=m.get('alpha')))
@@ -103,7 +103,7 @@ def dress(hero, f, full, O, out, only=()):
             v = np.zeros(len(q['p']), VERT); v['p'][:, :3] = np.round(out3(q['p']) * 2 / FAR * 32767); v['p'][:, 3] = q['a']; v['n'][:, :3] = np.round(out3(q['n']) * 127); v['n'][:, 3] = q['m']; v['c'] = q['c']; v['w'] = f.weights(q['p']); big = len(v) > 65535
             rows.append({k: x for k, x in dict(v=put(v), i=put(q['t'].astype('<u4' if big else '<u2')), ni=int(q['t'].size), big=big, alpha=q.get('alpha')).items() if x is not None})
         j = json.dumps(dict(parts=rows, **kw)).encode(); j += b' ' * (-len(j) % 4); gz = gzip.compress(np.uint32(len(j)).tobytes() + j + b''.join(blob), 9, mtime=0); open(f'{out}/{hero}/{id_}.bin.gz', 'wb').write(gz); print(hero, id_, len(gz) // 1024, 'КБ', kw, flush=True)
-    for id_ in [g[:-7] for g in sorted(os.listdir(f'{HERE}/wear'))]:
+    for id_ in [g[:-7] for g in sorted(os.listdir(f'{HERE}/../monsters/wear'))]:
         if only and id_ not in only: continue
         src, parts = source(id_); slot = 'neck' if src['attach'] in ('body', 'cloth') else 'face' if len(src['keep']) >= 2 and id_ != 'headphones' else 'head'; top = 0
         if slot == 'neck':

@@ -1,5 +1,5 @@
 // GET — профиль, PATCH — согласие, питомец, наряд, DELETE — удалить всё о ребёнке.
-import { body, currentUser, factsOf, handle, HttpError, profile, sql } from './_lib/server.js';
+import { body, currentUser, factsOf, handle, HttpError, petNext, profile, sql } from './_lib/server.js';
 import { checkLook, PETS } from './_lib/look.js';
 import { pickLang } from '../public/lang.js';
 import { petId } from '../public/pets.js';
@@ -24,7 +24,13 @@ export const PATCH = handle(async (req) => {
     const name = String(b.name ?? '').trim().slice(0, 20);
     const pet = petId(b.pet);
     if (!PETS.includes(pet) || !name) throw bad();
-    await sql`update users set pet = ${pet}, pet_name = ${name} where id = ${user.id}`;
+    if (pet === petId(user.pet)) await sql`update users set pet_name = ${name} where id = ${user.id}`;
+    else {
+      if (petNext(user)) throw new HttpError(409, 'pet');
+      // Условие на прежнего питомца: из двух смен одновременно пройдёт одна.
+      const done = await sql`update users set pet = ${pet}, pet_name = ${name}, pet_at = ${user.pet ? new Date() : null} where id = ${user.id} and pet is not distinct from ${user.pet} returning id`;
+      if (!done.length) throw new HttpError(409, 'pet');
+    }
   }
   if (b.look) {
     const look = checkLook(b.look, (await factsOf(user)).length, user.look);

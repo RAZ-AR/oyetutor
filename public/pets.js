@@ -15,19 +15,22 @@ export const STICKERS={
 const svg = (b) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">${b}</svg>`;
 // Id лежат в базе: новые добавлять можно, старые не переименовывать.
 const PETS = [
-  { id: 'snezhok', name: 'Снежок' },
-  { id: 'mila', name: 'Мила' },
-  { id: 'ugolek', name: 'Уголёк' },
+  { id: 'snezhok', name: 'Снежок', hero: 'snezhok', kind: 'body' }, // лёгкие впереди: первого видно сразу
+  { id: 'mila', name: 'Мила', hero: 'mila', kind: 'body' },
+  { id: 'ugolek', name: 'Уголёк', hero: 'ugolek', kind: 'body' },
+  { id: 'gromych', name: 'Громыч', hero: 'D', kind: 'monsters' },
+  { id: 'zhuzha', name: 'Жужа', hero: 'E', kind: 'monsters' },
+  { id: 'pik', name: 'Пик', hero: 'F', kind: 'monsters' },
 ];
-/** Питомцев уже меняли дважды: в базе остались старые id, имя и наряд ребёнка сохраняются. */
-const WAS = new Map([['gromych', 'snezhok'], ['mint', 'snezhok'], ['frost', 'snezhok'], ['zhuzha', 'mila'], ['puff', 'mila'], ['pik', 'ugolek'], ['ears', 'ugolek']]);
+/** Прежние питомцы стали монстрами: в базе остались старые id, имя и наряд ребёнка сохраняются. */
+const WAS = new Map([['mint', 'gromych'], ['frost', 'gromych'], ['puff', 'zhuzha'], ['ears', 'pik']]);
 export const petId = (id) => WAS.get(id) ?? id;
 
 const REWARDS = { medal: 3, crown: 10, cap: 25 }; // столько мыслей должен понять питомец
 const wear = (slot) => ITEMS.filter((o) => o.slot === slot).map(({ id, name, icon }) => ({ id, name, icon: svg(icon), ...(REWARDS[id] && { reward: REWARDS[id] }) }));
 export const CATALOG = {
   pets: PETS.map(({ id, name }) => ({ id, name, image: `/pet/${id}.jpg` })),
-  coat: [{ id: 'original', name: 'Свой цвет', swatch: 'conic-gradient(#fff,#ffd9dc,#6b666c,#fff)' }, ...COATS].map(({ id, name, swatch, c }) => ({ id, name, swatch: swatch ?? `linear-gradient(${c})` })),
+  coat: [{ id: 'original', name: 'Свой цвет', swatch: 'conic-gradient(#ff7a1c,#ff3f8f,#7a3cf0,#1f7bff,#ff7a1c)' }, ...COATS].map(({ id, name, swatch, c }) => ({ id, name, swatch: swatch ?? `linear-gradient(${c})` })),
   scene: SCENES.map(({ id, name, swatch }) => ({ id, name, swatch })),
   head: wear('head'), neck: wear('neck'), face: wear('face'),
   stickers: Object.entries({ star: 'Звезда', heart: 'Сердце', bolt: 'Молния', moon: 'Луна', flower: 'Цветок', paw: 'Лапка' }).map(([id, name]) => ({ id, name, icon: svg(STICKERS[id].map(([d, f]) => `<path d="${d}" fill="${f}"/>`).join('')) })),
@@ -40,57 +43,82 @@ function tidy(o = {}) {
   return { coat: has('coat', o.coat) ?? 'original', scene: has('scene', o.scene) ?? 'sky', head: has('head', o.head), neck: has('neck', o.neck), face: has('face', o.face), stickers: (Array.isArray(o.stickers) ? o.stickers : []).filter((id) => has('stickers', id)).slice(0, CATALOG.maxStickers) };
 }
 
+const LOAD = { body: () => import('./pet/body.js'), monsters: () => import('./pet/monsters.js') };
 /**
- * Питомец на холсте. Команды можно слать сразу: пока модель грузится, запоминается последнее состояние.
+ * Питомец в box. Команды можно слать сразу: пока модель грузится, запоминается последнее состояние.
+ * У малышей и монстров разные движки, у каждого свой холст: пока новый питомец не готов, виден прежний.
  * onMood(настроение) — питомец на экране сменил настроение, 'love' — его гладят.
  * onBusy(доля 0…1 или null) — питомец грузится дольше 0,3 с, null — закончил · onError(ошибка, что) — 'pet' без питомца не обойтись, 'item' не загрузилась вещь.
  */
-export function createPets(canvas, { onMood = () => {}, onBusy = () => {}, onError = () => {}, load3d = () => import('./pet/body.js') } = {}) {
-  let engine, pet, outfit = tidy(), mood = 'calm', ready = false, close = false, inset = [0, 0], room = false, lost = 0;
+export function createPets(box, { onMood = () => {}, onBusy = () => {}, onError = () => {}, load3d = (kind) => LOAD[kind]() } = {}) {
+  let pet, outfit = tidy(), mood = 'calm', ready = false, close = false, inset = [0, 0], room = false;
   const job = { pet: 0, item: 0 }; // отдельно: вещь не должна погасить загрузку и ошибку питомца
-  const place = () => engine?.setInsets(inset[0] + (room ? canvas.clientHeight * .12 : 0), inset[1]);
+  const sides = {}; // движок → { canvas, engine, starting, lost }
+  const now = () => sides[pet?.kind]?.engine;
+  const place = () => now()?.setInsets(inset[0] + (room ? box.clientHeight * .12 : 0), inset[1]);
   const feel = (id) => { const same = id === mood; mood = id; if (ready && !same) onMood(id); };
-  const paint = () => { engine.setCoat(outfit.coat); engine.setScene(outfit.scene); };
+  const paint = (e) => { e.setCoat(outfit.coat); e.setScene(outfit.scene); };
   const clothes = () => ({ head: outfit.head, neck: outfit.neck, face: outfit.face, stickers: outfit.stickers });
-  let progress = 0, visible = false, starting;
+  let progress = 0, visible = false;
   async function load(what, work) {
     const mine = ++job[what], isPet = what === 'pet', slow = setTimeout(() => { if (isPet && mine === job.pet) { visible = true; onBusy(progress); } }, 300);
     if (isPet) { progress = 0; visible = false; }
     try { await work(); } catch (e) { if (mine === job[what]) onError(e, what); } finally { clearTimeout(slow); if (isPet && mine === job.pet) { visible = false; onBusy(null); } }
   }
   const step = (k) => { progress = k; if (visible) onBusy(k); };
-  const wake = () => { if (starting) return starting; const mine = starting = load3d().then(({ start }) => start(canvas, '/pet/', pet.id, drop, step)).then((e) => {
-    if (mine !== starting) throw Error('Графика остановилась'); // пока грузились, её забрали
-    engine = e; e.onItemError = (err) => onError(err, 'item');
-    e.setClose(close); e.onPet = () => { if (mood !== 'think' && mood !== 'listen') onMood('love'); }; place(); paint(); e.settle(); e.run();
-  }); return mine; };
-  const bring = (next) => load('pet', async () => { await wake(); paint(); await engine.setHero(next.id); if (next !== pet) return; engine.setMood(mood); ready = true; onMood(mood); engine.wear(clothes()).catch(engine.onItemError); });
-  /** Телефон забрал графику, например пока приложение было свёрнуто. Обычно сразу возвращает: ждём и собираем питомца заново. */
-  function drop(e) {
-    if (lost) return;
-    job.pet++; job.item++; onBusy(null); engine = starting = null; ready = false; let left = 8;
-    lost = setInterval(() => { if (!document.hidden && !--left) { clearInterval(lost); onError(e, 'pet'); } }, 1000);
+  function side(kind) {
+    if (sides[kind]) return sides[kind];
+    const s = sides[kind] = { kind, canvas: document.createElement('canvas') };
+    s.canvas.addEventListener('webglcontextrestored', () => { clearInterval(s.lost); s.lost = 0; s.starting = null; if (sides[kind] === s && pet.kind === kind) bring(pet); });
+    return s;
   }
-  canvas.addEventListener('webglcontextrestored', () => { clearInterval(lost); lost = 0; starting = null; if (pet) bring(pet); });
+  function wake(s, hero) {
+    if (s.starting) return s.starting;
+    const mine = s.starting = load3d(s.kind).then(({ start }) => start(s.canvas, '/pet/', hero, (e) => drop(s, e), step)).then((e) => {
+      if (mine !== s.starting) throw Error('Графика остановилась'); // пока грузились, её забрали
+      s.engine = e; e.onItemError = (err) => onError(err, 'item');
+      e.onPet = () => { if (mood !== 'think' && mood !== 'listen') onMood('love'); }; e.run();
+    });
+    return mine;
+  }
+  const bring = (next) => load('pet', async () => {
+    const s = side(next.kind), shown = !s.canvas.hidden && s.canvas.isConnected;
+    if (!shown) { s.canvas.hidden = false; box.prepend(s.canvas); } // под прежним: движку нужен размер холста
+    await wake(s, next.hero);
+    const e = s.engine; e.setClose(close); paint(e); if (e.look) Object.assign(e.look, clothes());
+    await e.setHero(next.hero);
+    if (next !== pet) return;
+    place(); if (!shown) e.settle(); e.setMood(mood); ready = true; onMood(mood);
+    for (const o of Object.values(sides)) if (o !== s) o.canvas.hidden = true;
+    if (!e.look) e.wear(clothes()).catch(e.onItemError); // монстры одеваются ещё в setHero
+  });
+  /** Телефон забрал графику, например пока приложение было свёрнуто. Обычно сразу возвращает: ждём и собираем питомца заново. */
+  function drop(s, e) {
+    if (s.lost) return;
+    const forget = () => { delete sides[s.kind]; s.canvas.remove(); }; // спрятанный холст не чиним: понадобится — будет новый
+    if (s.kind !== pet.kind) return forget();
+    job.pet++; job.item++; onBusy(null); s.engine = s.starting = null; ready = false; let left = 8;
+    s.lost = setInterval(() => { if (s.kind !== pet.kind) { clearInterval(s.lost); forget(); } else if (!document.hidden && !--left) { clearInterval(s.lost); onError(e, 'pet'); } }, 1000);
+  }
   return {
     setPet(id) {
       const next = PETS.find((p) => p.id === petId(id)); if (!next) throw RangeError('Нет питомца ' + id);
       if (next === pet) return; pet = next; ready = false;
-      if (!lost) bring(next);
+      if (!sides[next.kind]?.lost) bring(next);
     },
-    /** Скачать остальных питомцев заранее, по одному. */
-    async preload() { try { if (lost) return; await wake(); for (const p of PETS) await engine.prefetch(p.id); } catch {} },
-    setOutfit(o) { outfit = tidy(o); if (engine) { paint(); load('item', () => engine.wear(clothes())); } },
-    setMood(id) { feel(id); engine?.setMood(id); },
+    /** Скачать заранее остальных с тем же движком. Монстры в пять раз тяжелее малышей, поэтому ждут, пока их выберут. */
+    async preload() { try { const s = side(pet.kind); if (s.lost) return; await wake(s, pet.hero); for (const p of PETS) if (p.kind === s.kind) await s.engine.prefetch(p.hero); } catch {} },
+    setOutfit(o) { outfit = tidy(o); const e = now(); if (e) { paint(e); load('item', () => e.wear(clothes())); } },
+    setMood(id) { feel(id); now()?.setMood(id); },
     /** Речь: данные из play() и настроение, с которым питомец говорит. */
-    say(speech) { if (speech.mood) feel(speech.mood); engine?.say(speech); },
-    hush() { engine?.hush(); },
-    setClose(on) { close = on; engine?.setClose(on); },
+    say(speech) { if (speech.mood) feel(speech.mood); now()?.say(speech); },
+    hush() { now()?.hush(); },
+    setClose(on) { close = on; now()?.setClose(on); },
     setInsets(top, bottom) { inset = [top, bottom]; place(); },
     /** Место над головой для знака: камера чуть отходит. */
     setRoom(on) { room = on; place(); },
-    crown() { const c = ready && engine.crown(); return c ? { ...c, top: inset[0] } : null; },
+    crown() { const c = ready && now().crown(); return c ? { ...c, top: inset[0] } : null; },
     /** Свет лампочки на питомце, 0…1. */
-    setGlow(k) { engine?.setGlow(k); },
+    setGlow(k) { now()?.setGlow(k); },
   };
 }
