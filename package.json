@@ -6,7 +6,7 @@
     "node": ">=22"
   },
   "scripts": {
-    "build": "sh scripts/voice.sh",
+    "build": "sh scripts/voice.sh && (node scripts/part-eval.mjs || true)",
     "test": "node --test test/*.test.js"
   },
   "dependencies": {
