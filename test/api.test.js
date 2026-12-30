@@ -13,15 +13,15 @@ import { exam, grade, keepAsking, newNotes } from '../api/_lib/lesson.js';
 import { allowed, check, mark } from '../api/_lib/recall.js';
 import { NOTES } from '../api/_lib/telegram.js';
 import { due, pick } from '../api/remind.js';
-import { zone } from '../api/me.js';
+import { PATCH, zone } from '../api/me.js';
 import { POST as webhook } from '../api/telegram-webhook.js';
 import { LANGS, langOf, pickLang } from '../public/lang.js';
 import { asking, asksOf, CHECK_SAY, gapOf, LESSONS, openCheck, partOf, pickLesson, replying, stageOf } from '../public/lessons.js';
 import { CATALOG, petId } from '../public/pets.js';
 
 test('Прежние питомцы стали монстрами, цвет Мята остался цветом', () => {
-  assert.deepEqual(PETS, ['gromych', 'zhuzha', 'pik']);
-  assert.deepEqual(['mint', 'frost', 'puff', 'ears', 'pik'].map(petId), ['gromych', 'gromych', 'zhuzha', 'pik', 'pik']);
+  assert.deepEqual(PETS, ['snezhok', 'mila', 'ugolek', 'gromych', 'zhuzha', 'pik']);
+  assert.deepEqual(['mint', 'frost', 'puff', 'ears', 'pik', 'mila'].map(petId), ['gromych', 'gromych', 'zhuzha', 'pik', 'pik', 'mila']);
   assert.equal(petId(null), null);
   assert.ok(!PETS.includes(petId('other')));
   assert.deepEqual(checkLook({ coat: 'mint', scene: 'night' }, 0), { coat: 'mint', scene: 'night' });
@@ -33,7 +33,8 @@ test('каталог: прежние вещи на месте, у каждой �
     for (const id of old) assert.ok(ids(part).includes(id), `${part}/${id}`);
     assert.equal(new Set(ids(part)).size, ids(part).length);
   }
-  for (const hero of 'DEF') for (const id of [...ids('head'), ...ids('neck'), ...ids('face'), 'sticker0', 'sticker1', 'sticker2']) assert.ok(existsSync(new URL(`../public/pet/items/${hero}/${id}.bin.gz`, import.meta.url)), `${hero}/${id}`);
+  for (const hero of ['snezhok', 'mila', 'D', 'E', 'F']) for (const id of [...ids('head'), ...ids('neck'), ...ids('face'), 'sticker0', 'sticker1', 'sticker2']) assert.ok(existsSync(new URL(`../public/pet/items/${hero}/${id}.bin.gz`, import.meta.url)), `${hero}/${id}`); // Уголёк носит вещи Милы, тело одно
+  for (const f of ['snezhok.bin.gz', 'mila.bin.gz', 'props.bin.gz', 'D.bin.gz', 'E.bin.gz', 'F.bin.gz', ...PETS.map((id) => id + '.jpg')]) assert.ok(existsSync(new URL('../public/pet/' + f, import.meta.url)), f);
 });
 
 const BOT = '123:test';
@@ -461,4 +462,33 @@ test('бот: /stop выключает сообщения, на остально
   await send({ write_access_allowed: {} });
   await send({ text: 'x', chat: { id: -1, type: 'group' } });
   assert.equal(calls.length, 3);
+});
+
+test('смена питомца: раз в месяц, имя можно всегда, наряд не трогаем, pet_free без ограничения', async (t) => {
+  Object.assign(process.env, { SESSION_SECRET: 'x'.repeat(32), DATABASE_URL: 'postgresql://u:p@db.example.com/x' });
+  let user, writes, lost = false;
+  t.mock.method(globalThis, 'fetch', async (url, { body }) => {
+    const { query, params } = JSON.parse(body);
+    if (query.startsWith('update')) writes.push([query, params]);
+    const rows = query.startsWith('select *') ? [user] : query.startsWith('update') && !lost ? [{ id: 'u1' }] : [];
+    return Response.json({ command: 'SELECT', rowCount: rows.length, rowAsArray: true, rows: rows.map((r) => Object.values(r)), fields: Object.keys(rows[0] ?? {}).map((name) => ({ name, dataTypeID: name === 'pet_free' ? 16 : 25 })) });
+  });
+  const token = await sign({ uid: 'u1' }, 'session', '1h');
+  const change = async (row, pet) => {
+    user = { id: 'u1', pet_name: 'Рык', ...row }; writes = [];
+    const res = await PATCH(new Request('https://x/', { method: 'PATCH', headers: { authorization: `Bearer ${token}` }, body: JSON.stringify({ pet, name: 'Рык' }) }));
+    return [res.status, writes];
+  };
+  const days = (n) => new Date(Date.now() - n * 864e5).toISOString();
+  let [status, w] = await change({ pet: null }, 'mila');
+  assert.deepEqual([status, w[0][1][2]], [200, null]); // первый выбор сменой не считается
+  [status, w] = await change({ pet: 'mint', pet_at: null }, 'mila');
+  assert.equal(status, 200); assert.ok(w[0][1][2]); assert.ok(!/look/.test(w[0][0]));
+  assert.deepEqual(await change({ pet: 'mila', pet_at: days(20) }, 'pik'), [409, []]);
+  assert.equal((await change({ pet: 'mila', pet_at: days(32) }, 'pik'))[0], 200);
+  assert.equal((await change({ pet: 'mila', pet_at: days(1), pet_free: 't' }, 'pik'))[0], 200);
+  [status, w] = await change({ pet: 'mint', pet_at: days(1) }, 'gromych'); // тот же питомец под старым id: меняется только имя
+  assert.equal(status, 200); assert.ok(!/ pet =|pet_at/.test(w[0][0]));
+  lost = true;
+  assert.equal((await change({ pet: 'mila', pet_at: null }, 'pik'))[0], 409);
 });

@@ -214,6 +214,7 @@ function onSubmit(form, send, then) {
     btn.disabled = true;
     $('.form-error', form)?.remove();
     try {
+      await saving; // иначе профиль вернётся с прежним нарядом
       me = await api('me', { method: 'PATCH', body: send(new FormData(form)) });
       then();
     } catch (err) {
@@ -254,6 +255,8 @@ onSubmit($('#choose form'), (f) => ({ pet: chosen, name: f.get('name') }), () =>
 function pick(id) {
   chosen = id;
   for (const b of $('.pets').children) b.setAttribute('aria-checked', b.dataset.pet === id);
+  $('.pet-name').textContent = nameOf('pets', CATALOG.pets.find((o) => o.id === id));
+  $('#choose .main').textContent = T.ui[id === me.pet ? 'done' : 'meet'];
   stage({ pet: id, outfit: me.look }, $('#choose .panel'));
   pets.setMood('joy');
 }
@@ -262,7 +265,8 @@ function openChoose() {
   $('.pets').replaceChildren(...CATALOG.pets.map((o) => {
     const b = Object.assign(document.createElement('button'), { type: 'button' });
     b.setAttribute('role', 'radio');
-    b.append(Object.assign(document.createElement('img'), { src: o.image, alt: '' }), nameOf('pets', o));
+    b.append(Object.assign(document.createElement('img'), { src: o.image, alt: nameOf('pets', o) }));
+    b.disabled = !!me.petNext && o.id !== me.pet;
     b.onclick = () => pick(o.id);
     b.dataset.pet = o.id;
     return b;
@@ -270,6 +274,8 @@ function openChoose() {
   first = !me.pet;
   if (first) seen('choose');
   $('#choose .field').hidden = first;
+  $('#pet-rule').hidden = first || me.petFree;
+  $('#pet-rule').textContent = me.petNext ? T.petWait(new Date(me.petNext).toLocaleDateString(lang, { day: 'numeric', month: 'long' })) : T.petRule;
   show('choose');
   $('#choose [name=name]').value = me.name ?? T.defaultName;
   pick(me.pet ?? CATALOG.pets[0].id);
@@ -743,7 +749,7 @@ $('#closet .main').onclick = () => {
 };
 
 function drawCloset() {
-  $('.tabs').replaceChildren(...PARTS.map((id) => {
+  $('.tabs').replaceChildren(Object.assign(document.createElement('button'), { textContent: T.ui.pet, onclick: changePet }), ...PARTS.map((id) => {
     const b = Object.assign(document.createElement('button'), { textContent: T.tabs[id], ariaPressed: id === tab });
     b.onclick = () => { tab = id; drawCloset(); };
     return b;
@@ -758,6 +764,13 @@ function drawCloset() {
     b.onclick = () => wear(o.id, worn);
     return b;
   }));
+}
+
+/** К выбору питомца. Наряд остаётся: он хранится отдельно от питомца. */
+function changePet() {
+  $('#closet').hidden = true;
+  leaveTalk();
+  openChoose();
 }
 
 let saving = Promise.resolve();

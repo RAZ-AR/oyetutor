@@ -67,5 +67,13 @@ export const factsOf = (user) => sql`select id::int, text from facts where user_
 export const lessonsOf = async (user) =>
   Object.fromEntries((await sql`select lesson, notes, checks, started_at, tried_at, passed_at from lessons where user_id = ${user.id}`).map(({ lesson, ...row }) => [lesson, row]));
 
+/** С какого дня можно взять другого питомца. null — уже можно. Первый выбор сменой не считается, поэтому pet_at пуст. */
+export function petNext(u, now = new Date()) {
+  if (!u.pet_at || u.pet_free) return null;
+  const next = new Date(u.pet_at);
+  next.setUTCMonth(next.getUTCMonth() + 1);
+  return next > now ? next : null;
+}
+
 export const profile = async (u) =>
-  ({ consent: !!u.consent_at, age: u.age, mic: u.mic, remind: u.remind, pet: petId(u.pet), name: u.pet_name, look: u.look, facts: await factsOf(u), lessons: await lessonsOf(u) });
+  ({ consent: !!u.consent_at, age: u.age, mic: u.mic, remind: u.remind, pet: petId(u.pet), petNext: petNext(u), petFree: !!u.pet_free, name: u.pet_name, look: u.look, facts: await factsOf(u), lessons: await lessonsOf(u) });

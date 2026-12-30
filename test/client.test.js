@@ -4,27 +4,40 @@ import { createPets } from '../public/pets.js';
 
 const tick = () => new Promise((ok) => setImmediate(ok));
 
-/** Холст и движок без графики: видно, что приложение просит и что делает со сбоями. */
+/** Холсты и движок без графики: видно, что приложение просит и что делает со сбоями. */
 function stage() {
-  globalThis.matchMedia ??= () => ({ matches: false });
   globalThis.document ??= { hidden: false };
-  const canvas = Object.assign(new EventTarget(), { clientHeight: 700 }), log = { errors: [], busy: [], heroes: [], starts: 0 }, slow = {};
-  let lose;
+  const canvases = [], log = { errors: [], busy: [], heroes: [], starts: 0 }, slow = {}, lose = {};
+  document.createElement = () => { const c = Object.assign(new EventTarget(), { hidden: false, isConnected: false, remove() { c.isConnected = false; } }); canvases.push(c); return c; };
+  const box = { clientHeight: 700, prepend: (c) => { c.isConnected = true; } };
   const start = async (_, __, hero, lost) => {
-    log.starts++; lose = lost;
-    return { LAB: {}, glow: [], look: {}, setClose() {}, setInsets() {}, setCoat() {}, setScene() {}, settle() {}, run() {}, setMood() {}, crown: () => ({}), wear: async () => {}, prefetch: async () => {},
+    log.starts++; lose[hero] = () => lost(Error('Графика остановилась'));
+    return { setGlow() {}, setClose() {}, setInsets() {}, setCoat() {}, setScene() {}, settle() {}, run() {}, setMood() {}, crown: () => ({}), wear: async () => {}, prefetch: async () => {},
       setHero: (id) => (slow[id] ?? Promise.resolve()).then(() => { log.heroes.push(id); }) };
   };
-  const pets = createPets(canvas, { load3d: async () => ({ start }), onError: (e, what) => log.errors.push(what), onBusy: (k) => log.busy.push(k) });
-  return { pets, log, slow, canvas, lose: () => lose(Error('Графика остановилась')) };
+  const pets = createPets(box, { load3d: async () => ({ start }), onError: (e, what) => log.errors.push(what), onBusy: (k) => log.busy.push(k) });
+  return { pets, log, slow, canvases, lose };
 }
+
+test('питомец с другим движком: прежний виден, пока новый не готов, спрятанный холст без графики не чинится', async () => {
+  const { pets, log, slow, canvases, lose } = stage();
+  pets.setPet('mila'); await tick();
+  let ok; slow.D = new Promise((done) => { ok = done; });
+  pets.setPet('gromych'); await tick();
+  assert.deepEqual(canvases.map((c) => c.hidden), [false, false]);
+  ok(); await tick();
+  assert.deepEqual(canvases.map((c) => c.hidden), [true, false]);
+  lose.mila(); assert.equal(canvases[0].isConnected, false);
+  pets.setPet('snezhok'); await tick();
+  assert.deepEqual([canvases.map((c) => c.hidden), log.heroes, log.starts, log.errors], [[true, true, false], ['mila', 'D', 'snezhok'], 3, []]);
+});
 
 test('питомец: наряд во время загрузки не прячет ни её, ни ошибку', async (t) => {
   t.mock.timers.enable({ apis: ['setTimeout', 'setInterval'] });
   const { pets, log, slow } = stage();
-  pets.setPet('zhuzha'); await tick();
-  let fail; slow.D = new Promise((_, no) => { fail = no; });
-  pets.setPet('gromych'); t.mock.timers.tick(300);
+  pets.setPet('mila'); await tick();
+  let fail; slow.snezhok = new Promise((_, no) => { fail = no; });
+  pets.setPet('snezhok'); t.mock.timers.tick(300);
   assert.notEqual(log.busy.at(-1), null);
   pets.setOutfit({}); await tick();
   assert.notEqual(log.busy.at(-1), null);
@@ -34,12 +47,12 @@ test('питомец: наряд во время загрузки не пряч�
 
 test('графика пропала: питомец собирается заново, а ошибка видна, только если она не вернулась', async (t) => {
   t.mock.timers.enable({ apis: ['setTimeout', 'setInterval'] });
-  const { pets, log, canvas, lose } = stage();
-  pets.setPet('zhuzha'); await tick();
-  lose(); pets.setPet('pik'); pets.setMood('joy'); t.mock.timers.tick(3000);
-  canvas.dispatchEvent(new Event('webglcontextrestored')); await tick(); t.mock.timers.tick(20000);
-  assert.deepEqual([log.starts, log.heroes, log.errors], [2, ['E', 'F'], []]);
-  document.hidden = true; lose(); t.mock.timers.tick(20000); // свёрнутое приложение ждёт сколько угодно
+  const { pets, log, canvases, lose } = stage();
+  pets.setPet('mila'); await tick();
+  lose.mila(); pets.setPet('ugolek'); pets.setMood('joy'); t.mock.timers.tick(3000);
+  canvases[0].dispatchEvent(new Event('webglcontextrestored')); await tick(); t.mock.timers.tick(20000);
+  assert.deepEqual([log.starts, log.heroes, log.errors], [2, ['mila', 'ugolek'], []]);
+  document.hidden = true; lose.ugolek(); t.mock.timers.tick(20000); // свёрнутое приложение ждёт сколько угодно
   assert.deepEqual(log.errors, []);
   document.hidden = false; t.mock.timers.tick(8000);
   assert.deepEqual(log.errors, ['pet']);

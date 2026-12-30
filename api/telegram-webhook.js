@@ -7,15 +7,15 @@ import { pickLang } from '../public/lang.js';
 const secret = () => createHash('sha256').update('webhook:' + env('TELEGRAM_BOT_TOKEN')).digest('hex');
 // Кнопка, приветствие, ответ на /stop, ответ на всё остальное.
 const TEXTS = {
-  en: ['Open my pet', 'Hi! A fluffy pet lives here. It knows nothing and really wants to learn. The child explains, the pet remembers.',
+  en: ['Open my pet', 'Hi! A little pet lives here. It knows nothing and really wants to learn. The child explains, the pet remembers.',
     'OK, I won’t write any more. To turn messages back on, open the pet’s notebook: “For the grown-up”, then “Change settings”.', 'I can’t read messages here. Come to the app and tell me there!'],
-  fr: ['Voir mon compagnon', 'Bonjour ! Ici vit un compagnon tout doux. Il ne sait rien et veut tout apprendre. L’enfant explique, le compagnon retient.',
+  fr: ['Voir mon compagnon', 'Bonjour ! Ici vit un petit compagnon. Il ne sait rien et veut tout apprendre. L’enfant explique, le compagnon retient.',
     'D’accord, je n’écris plus. Pour réactiver les messages, ouvrez le cahier du compagnon : « Pour l’adulte », puis « Modifier les réglages ».', 'Ici, je ne sais pas lire les messages. Viens tout me raconter dans l’appli !'],
-  es: ['Abrir mi mascota', '¡Hola! Aquí vive una mascota peluda que no sabe nada y quiere aprenderlo todo. El niño o la niña explica y la mascota recuerda.',
+  es: ['Abrir mi mascota', '¡Hola! Aquí vive una pequeña mascota que no sabe nada y quiere aprenderlo todo. El niño o la niña explica y la mascota recuerda.',
     'De acuerdo, no escribiré más. Para volver a activar los mensajes, abre el cuaderno de la mascota: «Para la persona adulta» y «Cambiar los ajustes».', 'Aquí no puedo leer mensajes. ¡Ven a la aplicación y cuéntamelo allí!'],
-  de: ['Zum Tierchen', 'Hallo! Hier wohnt ein flauschiges Tierchen. Es weiß noch nichts und will alles lernen. Das Kind erklärt, das Tierchen merkt es sich.',
+  de: ['Zum Tierchen', 'Hallo! Hier wohnt ein kleines Tierchen. Es weiß noch nichts und will alles lernen. Das Kind erklärt, das Tierchen merkt es sich.',
     'Gut, ich schreibe nicht mehr. Wieder einschalten können Sie die Nachrichten im Heft des Tierchens: „Für Erwachsene“, dann „Einstellungen ändern“.', 'Hier kann ich keine Nachrichten lesen. Komm in die App und erzähl es mir dort!'],
-  ru: ['Открыть питомца', 'Привет! Здесь живёт пушистый питомец, который ничего не знает и очень хочет учиться. Ребёнок объясняет, питомец запоминает.',
+  ru: ['Открыть питомца', 'Привет! Здесь живёт маленький питомец, который ничего не знает и очень хочет учиться. Ребёнок объясняет, питомец запоминает.',
     'Хорошо, больше не пишу. Включить сообщения снова можно в тетради питомца: «Для взрослого», потом «Поменять настройки».', 'Здесь я читать не умею. Заходи в приложение и расскажи мне всё там!'],
 };
 const button = (lang) => ({ text: TEXTS[lang][0], web_app: { url: APP_URL } });
