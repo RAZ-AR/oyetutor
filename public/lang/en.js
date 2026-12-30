@@ -2,7 +2,7 @@ const thoughts = (n) => `${n} ${n === 1 ? 'idea' : 'ideas'}`;
 export default {
   ui: {
     language: 'Language', loading: 'Your pet is waking up…', again: 'Try again', coming: 'Pit-a-pat… your pet is running to you',
-    loginTitle: 'A fluffy pet that wants to learn everything', loginText: 'The child explains. The pet thinks, asks again and remembers.', loginButton: 'Log in with Telegram', loginNote: 'A grown-up logs in. We don’t keep your name or phone number from Telegram.',
+    loginTitle: 'A little pet that wants to learn everything', loginText: 'The child explains. The pet thinks, asks again and remembers.', loginButton: 'Log in with Telegram', loginNote: 'A grown-up logs in. We don’t keep your name or phone number from Telegram.',
     consentTitle: 'First, a word with the grown-up', age: 'How old is the child?', micOk: 'I allow the microphone so the child can talk. Without it, they can type', remindOk: 'Send the pet’s hellos for the child, reminders and summaries in Telegram. You can turn them off at any time', agree: 'I am the parent or guardian and I agree to the processing of the child’s data',
     ai: 'The pet is a computer program. Artificial intelligence writes its replies and its voice is synthetic. It can make mistakes.', whatTitle: 'What we store',
     what1: 'We store your Telegram account number, the child’s age group, your time zone, the pet’s name and outfit, the ideas the pet has written in its notebook, the child’s answers to lesson questions, which screens were opened, and how fast the pet replied.', what2: 'We don’t store the child’s voice or messages. To get a reply, they are sent to artificial intelligence services that are not allowed to keep them or learn from them.', what3: 'You can delete everything in the pet’s notebook, under “For the grown-up”.',
@@ -39,7 +39,7 @@ export default {
   tellAbout: (topic) => `I want to tell you about this: ${topic.toLowerCase()}`,
   topics: [['School today', 'School! What was the most interesting thing there today?'], ['Animals', 'Animals! Which one will you tell me about? What can it do?'], ['Space', 'Space? What is that?'], ['My game', 'A game! What are the rules?'], ['Cars', 'Cars! What makes them go?'], ['Weather', 'Weather! Where does rain come from?'], ['My book', 'A book! Who is the main character and what happened to them?']],
   names: {
-    pets: { gromych: 'Grumble', zhuzha: 'Zuzu', pik: 'Peek' },
+    pets: { snezhok: 'Snowy', mila: 'Mila', ugolek: 'Ember' },
     coat: { original: 'Own colour', snow: 'Snow', sky: 'Sky', lilac: 'Lilac', lemon: 'Lemon', mint: 'Mint', peach: 'Peach', berry: 'Berry', cocoa: 'Cocoa', night: 'Night', dawn: 'Dawn', rose: 'Rose' },
     scene: { sky: 'Sky', studio: 'Studio', snow: 'Snowfall', meadow: 'Meadow', sunset: 'Sunset', night: 'Night', party: 'Party' },
     head: { crown: 'Crown', cap: 'Graduation cap', bow: 'Satin bow', 'bow-blue': 'Blue bow', 'bow-yellow': 'Yellow bow', flower: 'Flower', wizard: 'Wizard hat', pirate: 'Captain’s hat', detective: 'Detective hat', snapback: 'Cap', bucket: 'Daisy hat', adventurer: 'Explorer hat', headphones: 'DJ headphones' },

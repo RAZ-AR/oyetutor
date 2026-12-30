@@ -1,4 +1,4 @@
-"""Вещи для браузера: сшиты на героя A, на монстров их пересаживает art/monsters/wear.py. blender -b -P wear.py -- папка [id …]"""
+"""Вещи для браузера: сшиты на героя A, на питомцев их пересаживает art/friends/wear.py. blender -b -P wear.py -- папка [id …]"""
 import sys, os, time, gzip
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import numpy as np

@@ -15,19 +15,19 @@ export const STICKERS={
 const svg = (b) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">${b}</svg>`;
 // Id лежат в базе: новые добавлять можно, старые не переименовывать.
 const PETS = [
-  { id: 'gromych', name: 'Громыч', hero: 'D' },
-  { id: 'zhuzha', name: 'Жужа', hero: 'E' },
-  { id: 'pik', name: 'Пик', hero: 'F' },
+  { id: 'snezhok', name: 'Снежок' },
+  { id: 'mila', name: 'Мила' },
+  { id: 'ugolek', name: 'Уголёк' },
 ];
-/** Прежние питомцы стали монстрами: в базе остались старые id, имя и наряд ребёнка сохраняются. */
-const WAS = new Map([['mint', 'gromych'], ['frost', 'gromych'], ['puff', 'zhuzha'], ['ears', 'pik']]);
+/** Питомцев уже меняли дважды: в базе остались старые id, имя и наряд ребёнка сохраняются. */
+const WAS = new Map([['gromych', 'snezhok'], ['mint', 'snezhok'], ['frost', 'snezhok'], ['zhuzha', 'mila'], ['puff', 'mila'], ['pik', 'ugolek'], ['ears', 'ugolek']]);
 export const petId = (id) => WAS.get(id) ?? id;
 
 const REWARDS = { medal: 3, crown: 10, cap: 25 }; // столько мыслей должен понять питомец
 const wear = (slot) => ITEMS.filter((o) => o.slot === slot).map(({ id, name, icon }) => ({ id, name, icon: svg(icon), ...(REWARDS[id] && { reward: REWARDS[id] }) }));
 export const CATALOG = {
   pets: PETS.map(({ id, name }) => ({ id, name, image: `/pet/${id}.jpg` })),
-  coat: [{ id: 'original', name: 'Свой цвет', swatch: 'conic-gradient(#ff7a1c,#ff3f8f,#7a3cf0,#1f7bff,#ff7a1c)' }, ...COATS].map(({ id, name, swatch, c }) => ({ id, name, swatch: swatch ?? `linear-gradient(${c})` })),
+  coat: [{ id: 'original', name: 'Свой цвет', swatch: 'conic-gradient(#fff,#ffd9dc,#6b666c,#fff)' }, ...COATS].map(({ id, name, swatch, c }) => ({ id, name, swatch: swatch ?? `linear-gradient(${c})` })),
   scene: SCENES.map(({ id, name, swatch }) => ({ id, name, swatch })),
   head: wear('head'), neck: wear('neck'), face: wear('face'),
   stickers: Object.entries({ star: 'Звезда', heart: 'Сердце', bolt: 'Молния', moon: 'Луна', flower: 'Цветок', paw: 'Лапка' }).map(([id, name]) => ({ id, name, icon: svg(STICKERS[id].map(([d, f]) => `<path d="${d}" fill="${f}"/>`).join('')) })),
@@ -45,7 +45,7 @@ function tidy(o = {}) {
  * onMood(настроение) — питомец на экране сменил настроение, 'love' — его гладят.
  * onBusy(доля 0…1 или null) — питомец грузится дольше 0,3 с, null — закончил · onError(ошибка, что) — 'pet' без питомца не обойтись, 'item' не загрузилась вещь.
  */
-export function createPets(canvas, { onMood = () => {}, onBusy = () => {}, onError = () => {}, load3d = () => import('./pet/monsters.js') } = {}) {
+export function createPets(canvas, { onMood = () => {}, onBusy = () => {}, onError = () => {}, load3d = () => import('./pet/body.js') } = {}) {
   let engine, pet, outfit = tidy(), mood = 'calm', ready = false, close = false, inset = [0, 0], room = false, lost = 0;
   const job = { pet: 0, item: 0 }; // отдельно: вещь не должна погасить загрузку и ошибку питомца
   const place = () => engine?.setInsets(inset[0] + (room ? canvas.clientHeight * .12 : 0), inset[1]);
@@ -59,12 +59,12 @@ export function createPets(canvas, { onMood = () => {}, onBusy = () => {}, onErr
     try { await work(); } catch (e) { if (mine === job[what]) onError(e, what); } finally { clearTimeout(slow); if (isPet && mine === job.pet) { visible = false; onBusy(null); } }
   }
   const step = (k) => { progress = k; if (visible) onBusy(k); };
-  const wake = () => { if (starting) return starting; const mine = starting = load3d().then(({ start }) => start(canvas, '/pet/', pet.hero, drop, step)).then((e) => {
+  const wake = () => { if (starting) return starting; const mine = starting = load3d().then(({ start }) => start(canvas, '/pet/', pet.id, drop, step)).then((e) => {
     if (mine !== starting) throw Error('Графика остановилась'); // пока грузились, её забрали
-    engine = e; e.onItemError = (err) => onError(err, 'item'); e.LAB.reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    engine = e; e.onItemError = (err) => onError(err, 'item');
     e.setClose(close); e.onPet = () => { if (mood !== 'think' && mood !== 'listen') onMood('love'); }; place(); paint(); e.settle(); e.run();
   }); return mine; };
-  const bring = (next) => load('pet', async () => { await wake(); Object.assign(engine.look, clothes()); paint(); await engine.setHero(next.hero); if (next !== pet) return; engine.setMood(mood); ready = true; onMood(mood); });
+  const bring = (next) => load('pet', async () => { await wake(); paint(); await engine.setHero(next.id); if (next !== pet) return; engine.setMood(mood); ready = true; onMood(mood); engine.wear(clothes()).catch(engine.onItemError); });
   /** Телефон забрал графику, например пока приложение было свёрнуто. Обычно сразу возвращает: ждём и собираем питомца заново. */
   function drop(e) {
     if (lost) return;
@@ -79,7 +79,7 @@ export function createPets(canvas, { onMood = () => {}, onBusy = () => {}, onErr
       if (!lost) bring(next);
     },
     /** Скачать остальных питомцев заранее, по одному. */
-    async preload() { try { if (lost) return; await wake(); for (const p of PETS) await engine.prefetch(p.hero); } catch {} },
+    async preload() { try { if (lost) return; await wake(); for (const p of PETS) await engine.prefetch(p.id); } catch {} },
     setOutfit(o) { outfit = tidy(o); if (engine) { paint(); load('item', () => engine.wear(clothes())); } },
     setMood(id) { feel(id); engine?.setMood(id); },
     /** Речь: данные из play() и настроение, с которым питомец говорит. */
@@ -90,7 +90,7 @@ export function createPets(canvas, { onMood = () => {}, onBusy = () => {}, onErr
     /** Место над головой для знака: камера чуть отходит. */
     setRoom(on) { room = on; place(); },
     crown() { const c = ready && engine.crown(); return c ? { ...c, top: inset[0] } : null; },
-    /** Свет лампочки на шерсти, 0…1. */
-    setGlow(k) { if (engine) [7.5, 5, 1].forEach((v, i) => { engine.glow[i] = v * k; }); },
+    /** Свет лампочки на питомце, 0…1. */
+    setGlow(k) { engine?.setGlow(k); },
   };
 }

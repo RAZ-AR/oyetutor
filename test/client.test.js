@@ -12,7 +12,7 @@ function stage() {
   let lose;
   const start = async (_, __, hero, lost) => {
     log.starts++; lose = lost;
-    return { LAB: {}, glow: [], look: {}, setClose() {}, setInsets() {}, setCoat() {}, setScene() {}, settle() {}, run() {}, setMood() {}, crown: () => ({}), wear: async () => {}, prefetch: async () => {},
+    return { setGlow() {}, setClose() {}, setInsets() {}, setCoat() {}, setScene() {}, settle() {}, run() {}, setMood() {}, crown: () => ({}), wear: async () => {}, prefetch: async () => {},
       setHero: (id) => (slow[id] ?? Promise.resolve()).then(() => { log.heroes.push(id); }) };
   };
   const pets = createPets(canvas, { load3d: async () => ({ start }), onError: (e, what) => log.errors.push(what), onBusy: (k) => log.busy.push(k) });
@@ -22,9 +22,9 @@ function stage() {
 test('питомец: наряд во время загрузки не прячет ни её, ни ошибку', async (t) => {
   t.mock.timers.enable({ apis: ['setTimeout', 'setInterval'] });
   const { pets, log, slow } = stage();
-  pets.setPet('zhuzha'); await tick();
-  let fail; slow.D = new Promise((_, no) => { fail = no; });
-  pets.setPet('gromych'); t.mock.timers.tick(300);
+  pets.setPet('mila'); await tick();
+  let fail; slow.snezhok = new Promise((_, no) => { fail = no; });
+  pets.setPet('snezhok'); t.mock.timers.tick(300);
   assert.notEqual(log.busy.at(-1), null);
   pets.setOutfit({}); await tick();
   assert.notEqual(log.busy.at(-1), null);
@@ -35,10 +35,10 @@ test('питомец: наряд во время загрузки не пряч�
 test('графика пропала: питомец собирается заново, а ошибка видна, только если она не вернулась', async (t) => {
   t.mock.timers.enable({ apis: ['setTimeout', 'setInterval'] });
   const { pets, log, canvas, lose } = stage();
-  pets.setPet('zhuzha'); await tick();
-  lose(); pets.setPet('pik'); pets.setMood('joy'); t.mock.timers.tick(3000);
+  pets.setPet('mila'); await tick();
+  lose(); pets.setPet('ugolek'); pets.setMood('joy'); t.mock.timers.tick(3000);
   canvas.dispatchEvent(new Event('webglcontextrestored')); await tick(); t.mock.timers.tick(20000);
-  assert.deepEqual([log.starts, log.heroes, log.errors], [2, ['E', 'F'], []]);
+  assert.deepEqual([log.starts, log.heroes, log.errors], [2, ['mila', 'ugolek'], []]);
   document.hidden = true; lose(); t.mock.timers.tick(20000); // свёрнутое приложение ждёт сколько угодно
   assert.deepEqual(log.errors, []);
   document.hidden = false; t.mock.timers.tick(8000);

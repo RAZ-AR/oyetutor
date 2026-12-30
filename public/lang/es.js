@@ -2,7 +2,7 @@ const thoughts = (n) => `${n} ${n === 1 ? 'idea' : 'ideas'}`;
 export default {
   ui: {
     language: 'Idioma', loading: 'Tu mascota se está despertando…', again: 'Intentar otra vez', coming: 'Tap, tap, tap… tu mascota viene corriendo',
-    loginTitle: 'Una mascota peluda que quiere aprenderlo todo', loginText: 'El niño o la niña explica. La mascota piensa, pregunta y recuerda.', loginButton: 'Entrar con Telegram', loginNote: 'Entra una persona adulta. No guardamos tu nombre ni tu teléfono de Telegram.',
+    loginTitle: 'Una pequeña mascota que quiere aprenderlo todo', loginText: 'El niño o la niña explica. La mascota piensa, pregunta y recuerda.', loginButton: 'Entrar con Telegram', loginNote: 'Entra una persona adulta. No guardamos tu nombre ni tu teléfono de Telegram.',
     consentTitle: 'Primero, unas palabras para la persona adulta', age: '¿Qué edad tiene?', micOk: 'Permito el micrófono para que pueda hablar. Sin él, puede escribir', remindOk: 'Enviar por Telegram saludos de la mascota, recordatorios y resúmenes. Puedes desactivarlos cuando quieras', agree: 'Soy su madre, padre o tutor legal y acepto el tratamiento de sus datos',
     ai: 'La mascota es un programa. Una inteligencia artificial escribe sus respuestas y su voz es sintética. Puede equivocarse.', whatTitle: 'Qué guardamos',
     what1: 'Guardamos el número de tu cuenta de Telegram, el grupo de edad, tu zona horaria, el nombre y el conjunto de la mascota, las ideas que ha apuntado en su cuaderno, las respuestas a las preguntas de la lección, qué pantallas se han abierto y cuánto ha tardado la mascota en responder.', what2: 'No guardamos la voz ni los mensajes. Para poder responder, se envían a servicios de inteligencia artificial que no pueden conservarlos ni aprender de ellos.', what3: 'Puedes borrarlo todo en el cuaderno de la mascota, en «Para la persona adulta».',
@@ -39,7 +39,7 @@ export default {
   tellAbout: (topic) => `Te voy a hablar de esto: ${topic.toLowerCase()}`,
   topics: [['Hoy en el cole', '¡El cole! ¿Qué ha sido lo más interesante de hoy?'], ['Los animales', '¡Animales! ¿De cuál me vas a hablar? ¿Qué sabe hacer?'], ['El espacio', '¿El espacio? ¿Y eso qué es?'], ['Mi juego', '¡Un juego! ¿Y cuáles son las reglas?'], ['Los coches', '¡Coches! ¿Y por qué se mueven?'], ['El tiempo', '¡El tiempo! ¿Y de dónde viene la lluvia?'], ['Mi libro', '¡Un libro! ¿Quién es el personaje principal y qué le pasa?']],
   names: {
-    pets: { gromych: 'Gruñón', zhuzha: 'Zuzú', pik: 'Pico' },
+    pets: { snezhok: 'Copito', mila: 'Mila', ugolek: 'Tizón' },
     coat: { original: 'Su color', snow: 'Nieve', sky: 'Cielo', lilac: 'Lila', lemon: 'Limón', mint: 'Menta', peach: 'Melocotón', berry: 'Frambuesa', cocoa: 'Cacao', night: 'Noche', dawn: 'Amanecer', rose: 'Rosa' },
     scene: { sky: 'Cielo', studio: 'Estudio', snow: 'Nevada', meadow: 'Prado', sunset: 'Atardecer', night: 'Noche', party: 'Fiesta' },
     head: { crown: 'Corona', cap: 'Birrete', bow: 'Lazo de satén', 'bow-blue': 'Lazo azul', 'bow-yellow': 'Lazo amarillo', flower: 'Flor', wizard: 'Sombrero de mago', pirate: 'Sombrero de capitán', detective: 'Gorro de detective', snapback: 'Gorra', bucket: 'Gorro de margaritas', adventurer: 'Sombrero de explorador', headphones: 'Cascos de DJ' },

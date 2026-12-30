@@ -19,9 +19,9 @@ import { LANGS, langOf, pickLang } from '../public/lang.js';
 import { asking, asksOf, CHECK_SAY, gapOf, LESSONS, openCheck, partOf, pickLesson, replying, stageOf } from '../public/lessons.js';
 import { CATALOG, petId } from '../public/pets.js';
 
-test('Прежние питомцы стали монстрами, цвет Мята остался цветом', () => {
-  assert.deepEqual(PETS, ['gromych', 'zhuzha', 'pik']);
-  assert.deepEqual(['mint', 'frost', 'puff', 'ears', 'pik'].map(petId), ['gromych', 'gromych', 'zhuzha', 'pik', 'pik']);
+test('Прежние питомцы переходят в нынешних, цвет Мята остался цветом', () => {
+  assert.deepEqual(PETS, ['snezhok', 'mila', 'ugolek']);
+  assert.deepEqual(['mint', 'frost', 'puff', 'ears', 'gromych', 'zhuzha', 'pik', 'mila'].map(petId), ['snezhok', 'snezhok', 'mila', 'ugolek', 'snezhok', 'mila', 'ugolek', 'mila']);
   assert.equal(petId(null), null);
   assert.ok(!PETS.includes(petId('other')));
   assert.deepEqual(checkLook({ coat: 'mint', scene: 'night' }, 0), { coat: 'mint', scene: 'night' });
@@ -33,7 +33,8 @@ test('каталог: прежние вещи на месте, у каждой �
     for (const id of old) assert.ok(ids(part).includes(id), `${part}/${id}`);
     assert.equal(new Set(ids(part)).size, ids(part).length);
   }
-  for (const hero of 'DEF') for (const id of [...ids('head'), ...ids('neck'), ...ids('face'), 'sticker0', 'sticker1', 'sticker2']) assert.ok(existsSync(new URL(`../public/pet/items/${hero}/${id}.bin.gz`, import.meta.url)), `${hero}/${id}`);
+  for (const hero of ['snezhok', 'mila']) for (const id of [...ids('head'), ...ids('neck'), ...ids('face'), 'sticker0', 'sticker1', 'sticker2']) assert.ok(existsSync(new URL(`../public/pet/items/${hero}/${id}.bin.gz`, import.meta.url)), `${hero}/${id}`); // Уголёк носит вещи Милы, тело одно
+  for (const f of ['snezhok.bin.gz', 'mila.bin.gz', 'props.bin.gz', ...PETS.map((id) => id + '.jpg')]) assert.ok(existsSync(new URL('../public/pet/' + f, import.meta.url)), f);
 });
 
 const BOT = '123:test';

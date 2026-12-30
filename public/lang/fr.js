@@ -2,7 +2,7 @@ const thoughts = (n) => `${n} ${n < 2 ? 'idée' : 'idées'}`;
 export default {
   ui: {
     language: 'Langue', loading: 'Ton compagnon se réveille…', again: 'Réessayer', coming: 'Tap tap tap… ton compagnon arrive en courant',
-    loginTitle: 'Un compagnon tout doux qui veut tout apprendre', loginText: 'L’enfant explique. Le compagnon réfléchit, repose des questions et retient.', loginButton: 'Se connecter avec Telegram', loginNote: 'C’est un adulte qui se connecte. Nous ne gardons ni votre nom ni votre numéro Telegram.',
+    loginTitle: 'Un petit compagnon qui veut tout apprendre', loginText: 'L’enfant explique. Le compagnon réfléchit, repose des questions et retient.', loginButton: 'Se connecter avec Telegram', loginNote: 'C’est un adulte qui se connecte. Nous ne gardons ni votre nom ni votre numéro Telegram.',
     consentTitle: 'D’abord, un mot pour l’adulte', age: 'Quel âge a l’enfant ?', micOk: 'J’autorise le micro pour que l’enfant puisse parler. Sans micro, il est possible d’écrire', remindOk: 'Envoyer sur Telegram les petits mots du compagnon pour l’enfant, les rappels et les bilans. Vous pouvez les arrêter à tout moment', agree: 'Je suis le parent ou le tuteur et j’accepte le traitement des données de l’enfant',
     ai: 'Le compagnon est un programme. Une intelligence artificielle écrit ses réponses et sa voix est synthétique. Il peut se tromper.', whatTitle: 'Ce que nous conservons',
     what1: 'Nous conservons le numéro de votre compte Telegram, la tranche d’âge de l’enfant, votre fuseau horaire, le nom et la tenue du compagnon, les idées notées dans son cahier, les réponses de l’enfant aux questions de la leçon, les écrans ouverts et le temps de réponse du compagnon.', what2: 'Nous ne conservons ni la voix ni les messages. Pour obtenir une réponse, ils sont envoyés à des services d’intelligence artificielle qui n’ont pas le droit de les garder ni de s’en servir pour apprendre.', what3: 'Vous pouvez tout supprimer dans le cahier du compagnon, rubrique « Pour l’adulte ».',
@@ -39,7 +39,7 @@ export default {
   tellAbout: (topic) => `Je vais te parler de ça : ${topic.toLowerCase()}`,
   topics: [['L’école aujourd’hui', 'L’école ! C’était quoi, le plus intéressant aujourd’hui ?'], ['Les animaux', 'Les animaux ! Tu me parles duquel ? Que sait-il faire ?'], ['L’espace', 'L’espace ? C’est quoi ?'], ['Mon jeu', 'Un jeu ! C’est quoi, les règles ?'], ['Les voitures', 'Les voitures ! Pourquoi elles roulent ?'], ['La météo', 'La météo ! D’où vient la pluie ?'], ['Mon livre', 'Un livre ! Qui est le personnage principal et que lui arrive-t-il ?']],
   names: {
-    pets: { gromych: 'Grognon', zhuzha: 'Zouzou', pik: 'Pic' },
+    pets: { snezhok: 'Flocon', mila: 'Mila', ugolek: 'Braise' },
     coat: { original: 'Sa couleur', snow: 'Neige', sky: 'Ciel', lilac: 'Lilas', lemon: 'Citron', mint: 'Menthe', peach: 'Pêche', berry: 'Framboise', cocoa: 'Cacao', night: 'Nuit', dawn: 'Aurore', rose: 'Rose' },
     scene: { sky: 'Ciel', studio: 'Studio', snow: 'Neige', meadow: 'Prairie', sunset: 'Coucher de soleil', night: 'Nuit', party: 'Fête' },
     head: { crown: 'Couronne', cap: 'Chapeau de diplômé', bow: 'Nœud en satin', 'bow-blue': 'Nœud bleu', 'bow-yellow': 'Nœud jaune', flower: 'Fleur', wizard: 'Chapeau de magicien', pirate: 'Chapeau de capitaine', detective: 'Chapeau de détective', snapback: 'Casquette', bucket: 'Bob à marguerites', adventurer: 'Chapeau d’explorateur', headphones: 'Casque de DJ' },

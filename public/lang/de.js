@@ -2,7 +2,7 @@ const thoughts = (n) => `${n} ${n === 1 ? 'Gedanke' : 'Gedanken'}`;
 export default {
   ui: {
     language: 'Sprache', loading: 'Dein Tierchen wacht auf…', again: 'Noch einmal versuchen', coming: 'Tapp, tapp… dein Tierchen läuft zu dir',
-    loginTitle: 'Ein flauschiges Tierchen, das alles lernen will', loginText: 'Das Kind erklärt. Das Tierchen denkt nach, fragt nach und merkt es sich.', loginButton: 'Mit Telegram anmelden', loginNote: 'Anmelden soll sich ein Erwachsener. Name und Telefonnummer aus Telegram speichern wir nicht.',
+    loginTitle: 'Ein kleines Tierchen, das alles lernen will', loginText: 'Das Kind erklärt. Das Tierchen denkt nach, fragt nach und merkt es sich.', loginButton: 'Mit Telegram anmelden', loginNote: 'Anmelden soll sich ein Erwachsener. Name und Telefonnummer aus Telegram speichern wir nicht.',
     consentTitle: 'Zuerst ein paar Worte an die Erwachsenen', age: 'Wie alt ist das Kind?', micOk: 'Ich erlaube das Mikrofon, damit das Kind sprechen kann. Ohne Mikrofon kann es schreiben', remindOk: 'Grüße vom Tierchen an das Kind, Erinnerungen und Ergebnisse per Telegram schicken. Abschalten geht jederzeit', agree: 'Ich bin sorgeberechtigt und stimme der Verarbeitung der Daten des Kindes zu',
     ai: 'Das Tierchen ist ein Programm. Eine künstliche Intelligenz schreibt die Antworten, die Stimme ist künstlich erzeugt. Es kann sich irren.', whatTitle: 'Was wir speichern',
     what1: 'Wir speichern die Nummer Ihres Telegram-Kontos, die Altersgruppe des Kindes, Ihre Zeitzone, Name und Outfit des Tierchens, die Gedanken aus seinem Heft, die Antworten des Kindes auf die Fragen der Lektion, welche Seiten geöffnet wurden und wie schnell das Tierchen geantwortet hat.', what2: 'Stimme und Nachrichten speichern wir nicht. Für die Antwort gehen sie an Dienste mit künstlicher Intelligenz, die sie weder behalten noch daraus lernen dürfen.', what3: 'Alles löschen können Sie im Heft des Tierchens unter „Für Erwachsene“.',
@@ -39,7 +39,7 @@ export default {
   tellAbout: (topic) => `Davon erzähle ich dir: ${topic}`,
   topics: [['Heute in der Schule', 'Die Schule! Was war heute am spannendsten?'], ['Tiere', 'Tiere! Von welchem erzählst du? Was kann es?'], ['Weltraum', 'Weltraum? Was ist das denn?'], ['Mein Spiel', 'Ein Spiel! Welche Regeln gibt es da?'], ['Autos', 'Autos! Warum fahren die eigentlich?'], ['Wetter', 'Das Wetter! Woher kommt der Regen?'], ['Mein Buch', 'Ein Buch! Wer ist die Hauptfigur und was passiert ihr?']],
   names: {
-    pets: { gromych: 'Brummel', zhuzha: 'Susi', pik: 'Piek' },
+    pets: { snezhok: 'Flöckchen', mila: 'Mila', ugolek: 'Kohli' },
     coat: { original: 'Eigene Farbe', snow: 'Schnee', sky: 'Himmel', lilac: 'Flieder', lemon: 'Zitrone', mint: 'Minze', peach: 'Pfirsich', berry: 'Beere', cocoa: 'Kakao', night: 'Nacht', dawn: 'Morgenrot', rose: 'Rose' },
     scene: { sky: 'Himmel', studio: 'Studio', snow: 'Schneefall', meadow: 'Wiese', sunset: 'Abendrot', night: 'Nacht', party: 'Party' },
     head: { crown: 'Krone', cap: 'Doktorhut', bow: 'Satinschleife', 'bow-blue': 'Blaue Schleife', 'bow-yellow': 'Gelbe Schleife', flower: 'Blume', wizard: 'Zauberhut', pirate: 'Kapitänshut', detective: 'Detektivmütze', snapback: 'Kappe', bucket: 'Gänseblümchenhut', adventurer: 'Entdeckerhut', headphones: 'DJ-Kopfhörer' },
