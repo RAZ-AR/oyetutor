@@ -37,7 +37,7 @@ export async function check(user, c, text, lang) {
     ({ ok, keep } = held);
   } else if (!c.skip) {
     const [right, out] = await Promise.all([
-      grade({ ...words, questions: [...words.questions, words.talk] }, { [id]: { text, ...(fresh ? { sample: words.answers[c.question] } : !before && { claim: words.mixed[c.question] }) } }),
+      grade({ ...words, questions: [...words.questions, words.talk] }, { [id]: { text, ...(!before && !fresh && { claim: words.mixed[c.question] }) } }),
       // Беду ребёнка проверка заметит и здесь, а личное не попадёт в запись.
       guard({ text, history: [], lang, out: { text: phrases.before, learned: text, mood: 'calm', forget: [] } }),
     ]);

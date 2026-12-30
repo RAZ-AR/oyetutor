@@ -20,7 +20,7 @@ export default {
   learned: 'Noté dans le cahier', prize: (thing) => `Surprise ! Il y a du nouveau dans les tenues : ${thing.toLowerCase()}`, left: (n) => `Encore ${thoughts(n)}`,
   notebook: (name) => `Le cahier : ${name}`, empty: 'Les idées que tu expliques apparaîtront ici', delete: 'Tout supprimer', deleteSure: 'Vraiment supprimer pour toujours ?',
   errors: { offline: 'Je ne t’entends pas. Il n’y a plus d’internet, on dirait', broken: 'Oups, j’ai perdu mon idée. On réessaie ?', login: 'Il faut se reconnecter', telegram: 'La connexion avec Telegram n’a pas marché. On réessaie ?', limit: 'Ça suffit pour aujourd’hui, il faut se reposer. Reviens demain !', consent: 'Il faut d’abord l’accord d’un adulte', mic: 'L’adulte n’a pas autorisé le micro' },
-  lesson: {
+  lesson: { pics: (by) => `Images: ${by}, recadrées.`,
     ask: (t) => `J’ai bientôt un examen : « ${t} ». Découvre cette histoire et apprends-la-moi !`, more: (t) => `L’examen approche et je ne sais pas encore tout : « ${t} ». Tu m’aides ?`, wait: 'Mon examen est demain, je révise ! De quoi d’autre vas-tu me parler ?', exam: (t) => `Mon examen, c’est aujourd’hui : « ${t} ». Oh, j’ai le trac !`, retake: 'J’en sais plus maintenant ! On repasse l’examen ?',
     read: 'Découvrir l’histoire', go: 'Expliquer la suite', toExam: 'Aller à l’examen', know: 'C’est bon, j’explique', back: 'Fermer et expliquer', stop: 'Arrêter', peek: 'Jeter un œil', later: 'Plus tard', home: 'Retour',
     further: 'Et après ?', noted: (n, of) => `Réponses dans le cahier : ${n} sur ${of}`, covered: 'Tout est noté ! L’examen est demain', coveredNow: 'Tout est noté ! En route pour l’examen',

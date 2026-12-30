@@ -180,10 +180,11 @@ test('плохой ответ ребёнок не слышит, а без про
 });
 
 test('уроки: на каждом языке история, вопросы, записи и место ответа', () => {
-  for (const [id, { where, talkAt, before, checks, ...langs }] of Object.entries(LESSONS)) {
+  for (const [id, { where, talkAt, before, checks, pics, ...langs }] of Object.entries(LESSONS)) {
     assert.ok(where[before ?? 0] !== undefined);
     for (const stage of ['mix', 'd3', 'd14']) assert.ok(checks[stage].length && checks[stage].every((q) => where[q] !== undefined), `${id}/${stage}`);
     assert.deepEqual(Object.keys(langs).sort(), Object.keys(LANGS).sort());
+    if (pics) for (const i of langs.ru.story.keys()) assert.ok(existsSync(new URL(`../public/lesson/${id}/pics/${i}.jpg`, import.meta.url)), `${id}/${i}.jpg`);
     for (const [lang, { title, story, questions, dunno, mixed, talk, answers, guess }] of Object.entries(langs)) {
       assert.ok(title && dunno && talk && questions.length === where.length && mixed.length === where.length && answers.length === where.length + 1 && [...where, talkAt].every((i) => story[i]), `${id}/${lang}`);
       assert.equal(!!guess, before !== undefined, `${id}/${lang}`);

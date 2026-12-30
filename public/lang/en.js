@@ -20,7 +20,7 @@ export default {
   learned: 'Written in the notebook', prize: (thing) => `Surprise! There’s something new in your outfits: ${thing.toLowerCase()}`, left: (n) => `${thoughts(n)} to go`,
   notebook: (name) => `${name}’s notebook`, empty: 'The ideas you explain will appear here', delete: 'Delete everything', deleteSure: 'Really delete it forever?',
   errors: { offline: 'I can’t hear you. The internet seems to be gone', broken: 'Oops, I lost my thought. Shall we try again?', login: 'Please log in again', telegram: 'Telegram login didn’t work. Shall we try again?', limit: 'That’s enough for today, time to rest. Come back tomorrow!', consent: 'A grown-up needs to agree first', mic: 'The grown-up hasn’t allowed the microphone' },
-  lesson: {
+  lesson: { pics: (by) => `Pictures: ${by}, cropped.`,
     ask: (t) => `I have an exam soon: “${t}”. Learn this story and teach me!`, more: (t) => `The exam is soon and I don’t know everything yet: “${t}”. Will you help?`, wait: 'My exam is tomorrow, I am revising! What else will you tell me about?', exam: (t) => `My exam is today: “${t}”. Oh, I’m nervous!`, retake: 'I know more now! Shall we try the exam again?',
     read: 'Learn the story', go: 'Explain more', toExam: 'Go to the exam', know: 'Done, I’ll explain it', back: 'Close and explain', stop: 'Stop', peek: 'Take a peek', later: 'Later', home: 'Home',
     further: 'What happened next?', noted: (n, of) => `Answers in the notebook: ${n} of ${of}`, covered: 'All written down! The exam is tomorrow', coveredNow: 'All written down! Ready for the exam',

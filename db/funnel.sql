@@ -5,7 +5,7 @@ with steps as (
     exists (select 1 from events e where e.user_id = u.id and e.name = 'story' and e.lesson = l.id) as story,
     exists (select 1 from events e where e.user_id = u.id and e.name = 'teach' and e.lesson = l.id) as teach,
     r.*
-  from users u cross join (values ('day'), ('hedgehog')) l (id)
+  from users u cross join (values ('day'), ('fireflies'), ('hedgehog')) l (id)
   left join lateral (select notes <> '{}' as explained, checks ? 'mix' as corrected, tried_at is not null as exam, passed_at is not null as passed,
     checks -> 'd3' as d3, checks -> 'd14' as d14 from lessons where user_id = u.id and lesson = l.id) r on true
   where u.consent_at is not null)

@@ -20,7 +20,7 @@ export default {
   learned: 'Apuntado en el cuaderno', prize: (thing) => `¡Sorpresa! Hay algo nuevo en los conjuntos: ${thing.toLowerCase()}`, left: (n) => `Faltan ${thoughts(n)}`,
   notebook: (name) => `El cuaderno de ${name}`, empty: 'Aquí aparecerán las ideas que expliques', delete: 'Borrar todo', deleteSure: '¿Borrar para siempre?',
   errors: { offline: 'No te oigo. Parece que no hay internet', broken: 'Uy, he perdido mi idea. ¿Probamos otra vez?', login: 'Hay que entrar otra vez', telegram: 'No se ha podido entrar con Telegram. ¿Probamos otra vez?', limit: 'Por hoy ya basta, toca descansar. ¡Vuelve mañana!', consent: 'Primero hace falta el permiso de una persona adulta', mic: 'La persona adulta no ha permitido el micrófono' },
-  lesson: {
+  lesson: { pics: (by) => `Dibujos: ${by}, recortados.`,
     ask: (t) => `Pronto tengo un examen: «${t}». ¡Descubre esta historia y enséñamela!`, more: (t) => `El examen es pronto y aún no lo sé todo: «${t}». ¿Me ayudas?`, wait: '¡Mañana tengo el examen, estoy repasando! ¿Qué más me cuentas?', exam: (t) => `Hoy tengo el examen: «${t}». ¡Uy, qué nervios!`, retake: '¡Ahora sé más! ¿Repetimos el examen?',
     read: 'Descubrir la historia', go: 'Seguir explicando', toExam: 'Ir al examen', know: 'Ya está, voy a explicar', back: 'Cerrar y explicar', stop: 'Parar', peek: 'Echar un vistazo', later: 'Luego', home: 'A casa',
     further: '¿Y qué pasó después?', noted: (n, of) => `Respuestas en el cuaderno: ${n} de ${of}`, covered: '¡Todo apuntado! El examen es mañana', coveredNow: '¡Todo apuntado! Ya podemos ir al examen',

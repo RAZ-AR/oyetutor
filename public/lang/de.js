@@ -20,7 +20,7 @@ export default {
   learned: 'Ins Heft geschrieben', prize: (thing) => `Überraschung! Bei den Outfits gibt es etwas Neues: ${thing}`, left: (n) => `Noch ${thoughts(n)}`,
   notebook: (name) => `Das Heft: ${name}`, empty: 'Hier erscheinen die Gedanken, die du erklärst', delete: 'Alles löschen', deleteSure: 'Wirklich für immer löschen?',
   errors: { offline: 'Ich höre dich nicht. Das Internet ist wohl weg', broken: 'Ups, mein Gedanke ist weg. Versuchen wir es noch einmal?', login: 'Bitte noch einmal anmelden', telegram: 'Die Anmeldung mit Telegram hat nicht geklappt. Noch einmal versuchen?', limit: 'Genug für heute, jetzt ruhen wir uns aus. Komm morgen wieder!', consent: 'Zuerst muss ein Erwachsener zustimmen', mic: 'Das Mikrofon wurde nicht erlaubt' },
-  lesson: {
+  lesson: { pics: (by) => `Bilder: ${by}, zugeschnitten.`,
     ask: (t) => `Ich habe bald eine Prüfung: „${t}“. Lerne die Geschichte kennen und bring sie mir bei!`, more: (t) => `Die Prüfung ist bald und ich weiß noch nicht alles: „${t}“. Hilfst du mir?`, wait: 'Morgen ist meine Prüfung, ich übe schon! Was erzählst du mir noch?', exam: (t) => `Heute ist meine Prüfung: „${t}“. Oh, bin ich aufgeregt!`, retake: 'Jetzt weiß ich mehr! Versuchen wir die Prüfung noch mal?',
     read: 'Geschichte kennenlernen', go: 'Weiter erklären', toExam: 'Zur Prüfung gehen', know: 'Fertig, ich erkläre es', back: 'Schließen und erklären', stop: 'Stopp', peek: 'Kurz nachsehen', later: 'Später', home: 'Nach Hause',
     further: 'Wie ging es weiter?', noted: (n, of) => `Antworten im Heft: ${n} von ${of}`, covered: 'Alles aufgeschrieben! Die Prüfung ist morgen', coveredNow: 'Alles aufgeschrieben! Auf zur Prüfung',
