@@ -8,8 +8,9 @@ import { checkLook } from '../api/_lib/look.js';
 import { petNext } from '../api/_lib/server.js';
 import { speak } from '../api/_lib/voice.js';
 import { langOf, pickLang } from '../public/lang.js';
-import { asking, CHECK_SAY, gapOf, LESSONS, replying } from '../public/lessons.js';
+import { asking, CHECK_SAY, gapOf, LESSONS, openCheck, replying } from '../public/lessons.js';
 import { mark } from '../api/_lib/recall.js';
+import { offerOf } from '../public/rewards.js';
 
 const HOST = process.env.HOST ?? '127.0.0.1';
 const PUBLIC = new URL('../public', import.meta.url).pathname, TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.jpg': 'image/jpeg', '.png': 'image/png' };
@@ -22,19 +23,22 @@ const REPLIES = { // [что говорит, что записал]
   es: [['¡Hala! ¿Entonces las hojas son verdes porque atrapan la luz? ¿Y qué hacen por la noche?', 'Las hojas son verdes porque atrapan la luz'], ['¡Ahora lo entiendo! Lo apunto antes de que se me olvide.', 'El agua se convierte en vapor cuando tiene calor'], ['Uy, me lío. ¿Me lo enseñas con un ejemplo?', ''], ['¡Viva, ha salido! ¿Hacemos otro?', 'Siete por ocho son cincuenta y seis']],
   de: [['Oh! Blätter sind also grün, weil sie das Licht fangen? Und was machen sie nachts?', 'Blätter sind grün, weil sie das Licht fangen'], ['Jetzt verstehe ich es! Das schreibe ich schnell auf.', 'Wasser wird zu Dampf, wenn es heiß ist'], ['Ups, ich komme durcheinander. Zeigst du es mir an einem Beispiel?', ''], ['Hurra, es klappt! Machen wir noch eins?', 'Sieben mal acht ist sechsundfünfzig']],
 };
-const me = { petNext: null, petFree: !!process.env.FREE, consent: false, age: '7-9', mic: false, remind: false, pet: null, name: null, look: {}, facts: [], lessons: {} };
+const me = { petNext: null, petFree: !!process.env.FREE, consent: false, age: '7-9', mic: false, remind: false, pet: null, name: null, look: {}, facts: [], lessons: {}, gifts: [], plan: [2, 5], days: process.env.DAYS?.split(',') ?? [] };
 let turn = 0;
+/** Занятие засчитано, если сегодня его ещё не было. DAYS=2026-12-28,2026-12-22 — какие дни уже были. */
+const done = () => { const day = new Date().toLocaleDateString('sv'); return me.days.includes(day) ? {} : { days: (me.days = [...me.days, day].sort()) }; };
 
 async function api(path, method, body) {
   if (path === 'me' && method === 'PATCH') {
-    if (body.consent) Object.assign(me, { consent: true, age: body.age, mic: body.mic, remind: body.remind });
+    if (body.consent) Object.assign(me, { consent: true, age: body.age, mic: body.mic, remind: body.remind, plan: body.plan });
     if (body.pet) { // FREE=1 — менять питомца сколько угодно, как у семьи с pet_free
       if (me.pet && me.pet !== body.pet && !me.petFree) me.petNext = petNext({ pet_at: new Date() });
       Object.assign(me, { pet: body.pet, name: body.name });
     }
-    if (body.look) me.look = checkLook(body.look, me.facts.length) ?? me.look;
+    if (body.gift && offerOf(me).includes(body.gift)) me.gifts = [...me.gifts, body.gift];
+    if (body.look) me.look = checkLook(body.look, me, me.look) ?? me.look;
   }
-  if (path === 'me' && method === 'DELETE') turn = 0, Object.assign(me, { petNext: null, consent: false, pet: null, name: null, look: {}, facts: [], lessons: {} });
+  if (path === 'me' && method === 'DELETE') turn = 0, Object.assign(me, { petNext: null, consent: false, pet: null, name: null, look: {}, facts: [], lessons: {}, gifts: [], days: [] });
   if (path === 'me') return me;
   // Проверка: с первого раза ответ неверный, если ребёнок написал «не так» или не помнит. AGO=3 или 14 — экзамен сдан столько дней назад.
   if (path === 'talk' && body.check) {
@@ -45,7 +49,7 @@ async function api(path, method, body) {
     const { entry, say: phrase, next } = mark(before ? undefined : row.checks[stage]?.[q + 1], !skip && held !== 'не так', held ?? body.text ?? '', sure);
     me.lessons = { ...me.lessons, [id]: { ...row, checks: { ...row.checks, [stage]: { ...row.checks[stage], [q + 1]: entry } } } };
     const text = before ? CHECK_SAY[lang][skip ? 'unknown' : 'before'] : replying(lang, LESSONS[id][lang], q, phrase);
-    return { lang, heard: before && !skip ? body.text ?? '…' : '', text, mood: before ? 'surprised' : entry.ok ? 'joy' : 'confused', next: before || next, lessons: me.lessons, voice: say(text) };
+    return { lang, heard: before && !skip ? body.text ?? '…' : '', text, mood: before ? 'surprised' : entry.ok ? 'joy' : 'confused', next: before || next, lessons: me.lessons, ...(['d3', 'd14'].includes(stage) && openCheck(me.lessons[id], LESSONS[id], stage) < 0 && done()), voice: say(text) };
   }
   if (path === 'event') return { ok: true };
   // Урок: каждая реплика отвечает на следующий вопрос словами из истории. Экзамен открыт сразу: урок как будто был вчера. Последний ответ с первого раза неверный.
@@ -56,17 +60,17 @@ async function api(path, method, body) {
     if (body.lesson) {
       if (open >= 0) me.lessons = { ...me.lessons, [id]: { ...row, notes: { ...row.notes, [open + 1]: { text: body.text ?? story[LESSONS[id].where[open]], lang } } } };
       const next = gapOf(me.lessons[id], LESSONS[id]), text = next < 0 || LESSONS[id].where[next] > body.part ? REPLIES[lang][1][0] : questions[next];
-      return { lang, heard: body.text ?? '…', text, mood: 'gotit', learned: '', facts: me.facts, lessons: me.lessons, voice: say(text) };
+      return { lang, heard: body.text ?? '…', text, mood: 'gotit', learned: '', facts: me.facts, lessons: me.lessons, ...(next < 0 && done()), voice: say(text) };
     }
     const answers = questions.map((_, i) => { const n = row.notes[i + 1]; return { text: n?.text ?? dunno, lang: n?.lang ?? lang, ok: !!n && (!!row.tried_at || i < 3) }; }).map((a) => ({ ...a, voice: { text: a.text, lang: a.lang } })), passed = answers.every((a) => a.ok), now = new Date();
     me.lessons = { ...me.lessons, [id]: { ...row, tried_at: now, passed_at: passed ? new Date(now - (process.env.AGO ?? 0) * 864e5) : null, notes: Object.fromEntries(answers.flatMap(({ text, ok }, i) => (ok ? [[i + 1, { text, ok }]] : []))) } };
     if (passed) me.facts = [...me.facts, ...answers.map((a, i) => ({ id: 1000 + i, text: a.text }))];
-    return { answers, passed, facts: me.facts, lessons: me.lessons };
+    return { ...done(), answers, passed, facts: me.facts, lessons: me.lessons };
   }
   if (path === 'talk') {
     const lang = langOf(body.text ?? '', pickLang([body.lang])), n = turn++ % MOODS.length, [text, learned] = REPLIES[lang][n];
     if (learned) me.facts = [...me.facts, { id: turn, text: learned }];
-    return { lang, heard: body.text ?? '…', text, mood: MOODS[n], learned, facts: me.facts, voice: { text, lang } };
+    return { lang, heard: body.text ?? '…', text, mood: MOODS[n], learned, facts: me.facts, ...(n % 2 && done()), voice: { text, lang } };
   }
 }
 

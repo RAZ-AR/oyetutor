@@ -1,11 +1,12 @@
 import { CATALOG } from '../../public/pets.js';
+import { lockOf } from '../../public/rewards.js';
 
 export const PETS = CATALOG.pets.map((p) => p.id);
 const PARTS = ['coat', 'scene', 'head', 'neck', 'face', 'stickers'];
 
-/** Проверяет наряд по каталогу. Вещь с reward доступна, когда питомец понял столько мыслей; уже надетая остаётся, даже если мысль потом стёрли. null — наряд неверный. */
-export function checkLook(raw, learned, worn = {}) {
-  const ok = (part, id) => CATALOG[part].some((o) => o.id === id && ((o.reward ?? 0) <= learned || worn[part] === id));
+/** Проверяет наряд по каталогу. have = { gifts, lessons } — чем заработаны закрытые вещи; уже надетая остаётся. null — наряд неверный. */
+export function checkLook(raw, have, worn = {}) {
+  const ok = (part, id) => CATALOG[part].some((o) => o.id === id) && (worn[part] === id || !lockOf(part, id, have));
   const look = {};
   for (const [part, value] of Object.entries(raw)) {
     if (!PARTS.includes(part)) return null;

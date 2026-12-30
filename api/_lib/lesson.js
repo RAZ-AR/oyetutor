@@ -1,7 +1,7 @@
 // Урок и экзамен. На уроке питомец-нейросеть видит вопросы и записи, но не историю: подсказать ответ ему нечем.
 import { CHECK_SAY, LESSONS } from '../../public/lessons.js';
 import { chat, parseJson } from './pet.js';
-import { factsOf, HttpError, lessonsOf, sign, sql } from './server.js';
+import { done, factsOf, HttpError, lessonsOf, sign, sql } from './server.js';
 import { notify } from './telegram.js';
 
 /** Урок для подсказки питомцу или null, если такого урока нет или он уже сдан. part — до какого абзаца ребёнок узнал историю: о том, что дальше, питомец не спрашивает. */
@@ -104,6 +104,6 @@ async function result(user, answers) {
   await sql`update users set voice = ${tickets[0]} where id = ${user.id}`;
   return {
     answers: await Promise.all(answers.map(async (a, i) => ({ ...a, voice: await sign({ say: a.text, ticket: tickets[i], next: tickets[i + 1], lang: a.lang }, 'voice', '15m') }))),
-    passed: answers.every((a) => a.ok), facts: await factsOf(user), lessons: await lessonsOf(user),
+    ...await done(user, 'exam'), passed: answers.every((a) => a.ok), facts: await factsOf(user), lessons: await lessonsOf(user),
   };
 }

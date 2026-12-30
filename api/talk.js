@@ -1,9 +1,9 @@
-// POST { audio: base64 WAV } или { text } + history, lang → { heard, text, mood, learned, facts, voice, lang }
+// POST { audio: base64 WAV } или { text } + history, lang → { heard, text, mood, learned, facts, voice, lang } + days, если этим засчитано занятие
 // lang в запросе — язык разговора до этого, в ответе — на каком языке говорит ребёнок: на нём отвечает и питомец
 // + lesson: урок, part: до какого абзаца ребёнок его узнал, тогда записи идут в урок, а не в тетрадь, и в ответе есть lessons. { exam: урок, lang, try } → экзамен, см. _lib/lesson.js. try — номер попытки: повтор после обрыва связи не считается новой
 // { check: { lesson, stage, question } } → ребёнок поправляет питомца, см. _lib/recall.js
 // Голос и переписку не сохраняем: историю последних реплик держит сам телефон.
-import { body, currentUser, factsOf, handle, hasContacts, HttpError, lessonsOf, sql, voiced } from './_lib/server.js';
+import { body, currentUser, done, factsOf, handle, hasContacts, HttpError, lessonsOf, sql, voiced } from './_lib/server.js';
 import { guard } from './_lib/check.js';
 import { exam, keepAsking, newNotes, openLesson, saveNotes } from './_lib/lesson.js';
 import { answer, hear } from './_lib/pet.js';
@@ -70,10 +70,14 @@ async function talk(user, b) {
       select 1 from facts where user_id = ${user.id} and lower(text) = lower(${learned}::text) and id <> all(${out.forget}::bigint[]))
     returning id` : [];
 
+  // Объяснены все части урока или две мысли о своём: занятие засчитано.
+  const whole = lesson && lesson.questions.every((_, i) => lesson.notes[i + 1] || notes.some((n) => n.question === i + 1));
+  const counted = whole ? await done(user, 'lesson') : saved && learned ? await done(user, 'talk') : {};
+
   const say = (lesson ? keepAsking(lesson, notes, out.text, lang) : out.text).slice(0, 400);
   return {
     heard: text, lang, text: say, mood: out.mood, learned: saved ? learned : '',
     facts: saved || out.forget.length ? await factsOf(user) : facts, ...(lesson && { lessons: await lessonsOf(user) }),
-    voice: await voiced(user, say, lang),
+    voice: await voiced(user, say, lang), ...counted,
   };
 }
