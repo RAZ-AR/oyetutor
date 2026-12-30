@@ -219,6 +219,8 @@ test('записи урока: повторы модели не считаютс
   assert.equal(keepAsking(lesson, two, 'Ура!'), 'Ура! Почему?');
   assert.equal(keepAsking({ ...lesson, reached: [true, true, false] }, two, 'Ура!'), 'Ура!');
   assert.equal(keepAsking(lesson, two, 'А потом?'), 'А потом?');
+  assert.equal(keepAsking({ ...lesson, reached: [true, true, false] }, two, 'Ого, облако! А какое оно?', 'ru'), `Ого, облако! ${CHECK_SAY.ru.further}`);
+  assert.equal(keepAsking(lesson, added, 'И что?', 'ru'), CHECK_SAY.ru.ready);
   assert.equal(keepAsking(lesson, [], 'Скорее расскажи маме.'), 'Скорее расскажи маме.');
 });
 
@@ -410,7 +412,7 @@ test('ответ на проверку: сам, с подсказкой или �
   assert.deepEqual(mark(undefined, true, 'Вертится', false, now).entry, { text: 'Вертится', ok: true, sure: false, at });
   assert.deepEqual([allowed(undefined, 'before'), allowed({ notes: { 1: {} } }, 'before'), allowed(undefined, 'mix'), allowed({ passed_at: null }, 'd14'), allowed({ passed_at: at }, 'd3')], [true, false, false, false, true]);
   assert.deepEqual(Object.keys(CHECK_SAY).sort(), Object.keys(LANGS).sort());
-  for (const say of Object.values(CHECK_SAY)) assert.deepEqual(Object.keys(say).sort(), ['before', 'fresh', 'isIt', 'moveon', 'right', 'solved', 'sure', 'unknown', 'wrong']);
+  for (const say of Object.values(CHECK_SAY)) assert.deepEqual(Object.keys(say).sort(), ['before', 'fresh', 'further', 'isIt', 'moveon', 'ready', 'right', 'solved', 'sure', 'unknown', 'wrong']);
 });
 
 test('напоминание: одно в день и об одном этапе один раз', () => {

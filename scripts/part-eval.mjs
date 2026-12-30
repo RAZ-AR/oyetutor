@@ -13,7 +13,7 @@ async function run(id, lang) {
     const text = turn ? answers[q] : VAGUE[lang], lesson = { id, title, questions, notes: { ...notes }, reached };
     try {
       const r = await answer({ user: { pet_name: 'Puff', age: '7-9' }, facts: [], history, text, lang, lesson });
-      const added = newNotes(lesson, r.notes), say = keepAsking(lesson, added, r.text);
+      const added = newNotes(lesson, r.notes), say = keepAsking(lesson, added, r.text, lang);
       for (const n of added) notes[n.question] = { text: n.text };
       const next = gapOf({ notes }, L), done = next < 0 || L.where[next] > part;
       out.push(`PE ${id}/${lang} part${part} [${text}] => ${say} | notes ${JSON.stringify(added.map((n) => [n.question, n.text]))}${done ? ' DONE' : ''}${done && say.includes('?') ? ' !ASKS' : ''}${turn && !added.length ? ' !NONOTE' : ''}${added.some((n) => !reached[n.question - 1]) ? ' !AHEAD' : ''}`);

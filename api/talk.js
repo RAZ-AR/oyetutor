@@ -70,7 +70,7 @@ async function talk(user, b) {
       select 1 from facts where user_id = ${user.id} and lower(text) = lower(${learned}::text) and id <> all(${out.forget}::bigint[]))
     returning id` : [];
 
-  const say = (lesson ? keepAsking(lesson, notes, out.text) : out.text).slice(0, 400);
+  const say = (lesson ? keepAsking(lesson, notes, out.text, lang) : out.text).slice(0, 400);
   return {
     heard: text, lang, text: say, mood: out.mood, learned: saved ? learned : '',
     facts: saved || out.forget.length ? await factsOf(user) : facts, ...(lesson && { lessons: await lessonsOf(user) }),

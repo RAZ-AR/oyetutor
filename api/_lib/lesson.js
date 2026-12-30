@@ -1,5 +1,5 @@
 // Урок и экзамен. На уроке питомец-нейросеть видит вопросы и записи, но не историю: подсказать ответ ему нечем.
-import { LESSONS } from '../../public/lessons.js';
+import { CHECK_SAY, LESSONS } from '../../public/lessons.js';
 import { chat, parseJson } from './pet.js';
 import { factsOf, HttpError, lessonsOf, sign, sql } from './server.js';
 import { notify } from './telegram.js';
@@ -18,9 +18,14 @@ export const newNotes = (lesson, notes) => notes.filter(({ question, text }) => 
   return !old?.ok && letters(text) !== letters(old?.text);
 });
 
-/** Если питомец решил, что знает уже всё, а вопросы остались, он задаёт следующий. */
-export function keepAsking({ questions, notes, reached }, added, text) {
+/** Если питомец решил, что знает уже всё, а вопросы остались, он задаёт следующий. Если всё пройденное объяснено, спрашивать нечего:
+ *  модель тут часто переспрашивает старое или то, до чего история ещё не дошла, поэтому её вопрос заменяется готовой фразой. */
+export function keepAsking({ questions, notes, reached }, added, text, lang) {
   const next = questions.find((_, i) => reached[i] && !notes[i + 1] && !added.some((n) => n.question === i + 1));
+  if (added.length && !next && text.includes('?')) {
+    const told = text.match(/[^.!?…]+[.!?…]+[»”"]?/g).filter((s) => !s.includes('?')).join('').trim();
+    return `${told} ${CHECK_SAY[lang][reached.every(Boolean) ? 'ready' : 'further']}`.trim();
+  }
   return added.length && next && !text.includes('?') ? `${text} ${next}` : text;
 }
 
