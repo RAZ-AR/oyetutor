@@ -43,7 +43,7 @@ export default {
   tellAbout: (topic) => `Te voy a hablar de esto: ${topic.toLowerCase()}`,
   topics: [['Hoy en el cole', '¡El cole! ¿Qué ha sido lo más interesante de hoy?'], ['Los animales', '¡Animales! ¿De cuál me vas a hablar? ¿Qué sabe hacer?'], ['El espacio', '¿El espacio? ¿Y eso qué es?'], ['Mi juego', '¡Un juego! ¿Y cuáles son las reglas?'], ['Los coches', '¡Coches! ¿Y por qué se mueven?'], ['El tiempo', '¡El tiempo! ¿Y de dónde viene la lluvia?'], ['Mi libro', '¡Un libro! ¿Quién es el personaje principal y qué le pasa?']],
   names: {
-    pets: { snezhok: 'Copito', mila: 'Mila', ugolek: 'Tizón', gromych: 'Gruñón', zhuzha: 'Zuzú', pik: 'Pico' },
+    pets: { snezhok: 'Copito', mila: 'Mila', ugolek: 'Tizón', zefir: 'Nube', gromych: 'Gruñón', zhuzha: 'Zuzú', pik: 'Pico' },
     coat: { original: 'Su color', snow: 'Nieve', sky: 'Cielo', lilac: 'Lila', lemon: 'Limón', mint: 'Menta', peach: 'Melocotón', berry: 'Frambuesa', cocoa: 'Cacao', night: 'Noche', dawn: 'Amanecer', rose: 'Rosa' },
     scene: { sky: 'Cielo', studio: 'Estudio', snow: 'Nevada', meadow: 'Prado', sunset: 'Atardecer', night: 'Noche', party: 'Fiesta' },
     head: { crown: 'Corona', cap: 'Birrete', bow: 'Lazo de satén', 'bow-blue': 'Lazo azul', 'bow-yellow': 'Lazo amarillo', flower: 'Flor', wizard: 'Sombrero de mago', pirate: 'Sombrero de capitán', detective: 'Gorro de detective', snapback: 'Gorra', bucket: 'Gorro de margaritas', adventurer: 'Sombrero de explorador', headphones: 'Cascos de DJ' },

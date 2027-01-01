@@ -43,7 +43,7 @@ export default {
   tellAbout: (topic) => `Davon erzähle ich dir: ${topic}`,
   topics: [['Heute in der Schule', 'Die Schule! Was war heute am spannendsten?'], ['Tiere', 'Tiere! Von welchem erzählst du? Was kann es?'], ['Weltraum', 'Weltraum? Was ist das denn?'], ['Mein Spiel', 'Ein Spiel! Welche Regeln gibt es da?'], ['Autos', 'Autos! Warum fahren die eigentlich?'], ['Wetter', 'Das Wetter! Woher kommt der Regen?'], ['Mein Buch', 'Ein Buch! Wer ist die Hauptfigur und was passiert ihr?']],
   names: {
-    pets: { snezhok: 'Flöckchen', mila: 'Mila', ugolek: 'Kohli', gromych: 'Brummel', zhuzha: 'Susi', pik: 'Piek' },
+    pets: { snezhok: 'Flöckchen', mila: 'Mila', ugolek: 'Kohli', zefir: 'Flöckchen', gromych: 'Brummel', zhuzha: 'Susi', pik: 'Piek' },
     coat: { original: 'Eigene Farbe', snow: 'Schnee', sky: 'Himmel', lilac: 'Flieder', lemon: 'Zitrone', mint: 'Minze', peach: 'Pfirsich', berry: 'Beere', cocoa: 'Kakao', night: 'Nacht', dawn: 'Morgenrot', rose: 'Rose' },
     scene: { sky: 'Himmel', studio: 'Studio', snow: 'Schneefall', meadow: 'Wiese', sunset: 'Abendrot', night: 'Nacht', party: 'Party' },
     head: { crown: 'Krone', cap: 'Doktorhut', bow: 'Satinschleife', 'bow-blue': 'Blaue Schleife', 'bow-yellow': 'Gelbe Schleife', flower: 'Blume', wizard: 'Zauberhut', pirate: 'Kapitänshut', detective: 'Detektivmütze', snapback: 'Kappe', bucket: 'Gänseblümchenhut', adventurer: 'Entdeckerhut', headphones: 'DJ-Kopfhörer' },

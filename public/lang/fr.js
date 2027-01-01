@@ -43,7 +43,7 @@ export default {
   tellAbout: (topic) => `Je vais te parler de ça : ${topic.toLowerCase()}`,
   topics: [['L’école aujourd’hui', 'L’école ! C’était quoi, le plus intéressant aujourd’hui ?'], ['Les animaux', 'Les animaux ! Tu me parles duquel ? Que sait-il faire ?'], ['L’espace', 'L’espace ? C’est quoi ?'], ['Mon jeu', 'Un jeu ! C’est quoi, les règles ?'], ['Les voitures', 'Les voitures ! Pourquoi elles roulent ?'], ['La météo', 'La météo ! D’où vient la pluie ?'], ['Mon livre', 'Un livre ! Qui est le personnage principal et que lui arrive-t-il ?']],
   names: {
-    pets: { snezhok: 'Flocon', mila: 'Mila', ugolek: 'Braise', gromych: 'Grognon', zhuzha: 'Zouzou', pik: 'Pic' },
+    pets: { snezhok: 'Flocon', mila: 'Mila', ugolek: 'Braise', zefir: 'Guimauve', gromych: 'Grognon', zhuzha: 'Zouzou', pik: 'Pic' },
     coat: { original: 'Sa couleur', snow: 'Neige', sky: 'Ciel', lilac: 'Lilas', lemon: 'Citron', mint: 'Menthe', peach: 'Pêche', berry: 'Framboise', cocoa: 'Cacao', night: 'Nuit', dawn: 'Aurore', rose: 'Rose' },
     scene: { sky: 'Ciel', studio: 'Studio', snow: 'Neige', meadow: 'Prairie', sunset: 'Coucher de soleil', night: 'Nuit', party: 'Fête' },
     head: { crown: 'Couronne', cap: 'Chapeau de diplômé', bow: 'Nœud en satin', 'bow-blue': 'Nœud bleu', 'bow-yellow': 'Nœud jaune', flower: 'Fleur', wizard: 'Chapeau de magicien', pirate: 'Chapeau de capitaine', detective: 'Chapeau de détective', snapback: 'Casquette', bucket: 'Bob à marguerites', adventurer: 'Chapeau d’explorateur', headphones: 'Casque de DJ' },

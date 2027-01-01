@@ -47,6 +47,7 @@ const PETS = [
   { id: 'snezhok', name: 'Снежок', hero: 'snezhok', kind: 'body' }, // лёгкие впереди: первого видно сразу
   { id: 'mila', name: 'Мила', hero: 'mila', kind: 'body' },
   { id: 'ugolek', name: 'Уголёк', hero: 'ugolek', kind: 'body' },
+  { id: 'zefir', name: 'Зефир', hero: 'zefir', kind: 'zefir' },
   { id: 'gromych', name: 'Громыч', hero: 'D', kind: 'monsters' },
   { id: 'zhuzha', name: 'Жужа', hero: 'E', kind: 'monsters' },
   { id: 'pik', name: 'Пик', hero: 'F', kind: 'monsters' },
@@ -83,7 +84,7 @@ function tidy(o = {}) {
   return { coat: has('coat', o.coat) ?? 'original', scene: has('scene', o.scene) ?? 'sky', head: has('head', o.head), neck: has('neck', o.neck), face: has('face', o.face), stickers: (Array.isArray(o.stickers) ? o.stickers : []).map(sticker).filter((s) => has('stickers', s?.id)).slice(0, CATALOG.maxStickers) };
 }
 
-const LOAD = { body: () => import('./pet/body.js'), monsters: () => import('./pet/monsters.js') };
+const LOAD = { body: () => import('./pet/body.js'), monsters: () => import('./pet/monsters.js'), zefir: () => import('./pet/zefir.js') };
 /**
  * Питомец в box. Команды можно слать сразу: пока модель грузится, запоминается последнее состояние.
  * У малышей и монстров разные движки, у каждого свой холст: пока новый питомец не готов, виден прежний.

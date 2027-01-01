@@ -43,7 +43,7 @@ export default {
   tellAbout: (topic) => `I want to tell you about this: ${topic.toLowerCase()}`,
   topics: [['School today', 'School! What was the most interesting thing there today?'], ['Animals', 'Animals! Which one will you tell me about? What can it do?'], ['Space', 'Space? What is that?'], ['My game', 'A game! What are the rules?'], ['Cars', 'Cars! What makes them go?'], ['Weather', 'Weather! Where does rain come from?'], ['My book', 'A book! Who is the main character and what happened to them?']],
   names: {
-    pets: { snezhok: 'Snowy', mila: 'Mila', ugolek: 'Ember', gromych: 'Grumble', zhuzha: 'Zuzu', pik: 'Peek' },
+    pets: { snezhok: 'Snowy', mila: 'Mila', ugolek: 'Ember', zefir: 'Marshmallow', gromych: 'Grumble', zhuzha: 'Zuzu', pik: 'Peek' },
     coat: { original: 'Own colour', snow: 'Snow', sky: 'Sky', lilac: 'Lilac', lemon: 'Lemon', mint: 'Mint', peach: 'Peach', berry: 'Berry', cocoa: 'Cocoa', night: 'Night', dawn: 'Dawn', rose: 'Rose' },
     scene: { sky: 'Sky', studio: 'Studio', snow: 'Snowfall', meadow: 'Meadow', sunset: 'Sunset', night: 'Night', party: 'Party' },
     head: { crown: 'Crown', cap: 'Graduation cap', bow: 'Satin bow', 'bow-blue': 'Blue bow', 'bow-yellow': 'Yellow bow', flower: 'Flower', wizard: 'Wizard hat', pirate: 'Captain’s hat', detective: 'Detective hat', snapback: 'Cap', bucket: 'Daisy hat', adventurer: 'Explorer hat', headphones: 'DJ headphones' },

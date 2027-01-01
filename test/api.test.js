@@ -21,7 +21,7 @@ import { GIFTS, inWeek, lockOf, offerOf, TROPHIES, weeksOf } from '../public/rew
 import { CATALOG, onFur, petId, shownAs, toggleOnFur } from '../public/pets.js';
 
 test('Прежние питомцы стали монстрами, цвет Мята остался цветом', () => {
-  assert.deepEqual(PETS, ['snezhok', 'mila', 'ugolek', 'gromych', 'zhuzha', 'pik']);
+  assert.deepEqual(PETS, ['snezhok', 'mila', 'ugolek', 'zefir', 'gromych', 'zhuzha', 'pik']);
   assert.deepEqual(['mint', 'frost', 'puff', 'ears', 'pik', 'mila'].map(petId), ['gromych', 'gromych', 'zhuzha', 'pik', 'pik', 'mila']);
   assert.equal(petId(null), null);
   assert.ok(!PETS.includes(petId('other')));
@@ -34,8 +34,9 @@ test('каталог: прежние вещи на месте, у каждой �
     for (const id of old) assert.ok(ids(part).includes(id), `${part}/${id}`);
     assert.equal(new Set(ids(part)).size, ids(part).length);
   }
+  for (const id of [...ids('head'), ...ids('neck'), ...ids('face')]) assert.ok(existsSync(new URL(`../public/pet/items/zefir/${id}.bin.gz`, import.meta.url)), `zefir/${id}`);
   for (const hero of ['snezhok', 'mila', 'D', 'E', 'F']) for (const id of [...ids('head'), ...ids('neck'), ...ids('face'), 'sticker0', 'sticker1', 'sticker2']) assert.ok(existsSync(new URL(`../public/pet/items/${hero}/${id}.bin.gz`, import.meta.url)), `${hero}/${id}`); // Уголёк носит вещи Милы, тело одно
-  for (const f of ['snezhok.bin.gz', 'mila.bin.gz', 'props.bin.gz', 'D.bin.gz', 'E.bin.gz', 'F.bin.gz', ...PETS.map((id) => id + '.jpg')]) assert.ok(existsSync(new URL('../public/pet/' + f, import.meta.url)), f);
+  for (const f of ['snezhok.bin.gz', 'mila.bin.gz', 'props.bin.gz', 'D.bin.gz', 'E.bin.gz', 'F.bin.gz', 'zefir/body.glb.gz', 'zefir/hair.gz', 'zefir/body.json', ...PETS.map((id) => id + '.jpg')]) assert.ok(existsSync(new URL('../public/pet/' + f, import.meta.url)), f);
 });
 
 const BOT = '123:test';
