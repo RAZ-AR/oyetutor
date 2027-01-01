@@ -14,7 +14,7 @@ export default {
   defaultName: 'Plume', nameMe: 'Donner un nom au compagnon',
   tabs: { coat: 'Couleur', scene: 'Décor', head: 'Tête', neck: 'Cou', around: 'Autour', face: 'Visage', stickers: 'Autocollants' },
   stick: { pick: 'Choisis un autocollant', move: 'Glisse-le où tu veux', full: 'Il y en a déjà dix. Enlèves-en un', tools: 'Autocollant', smaller: 'Plus petit', bigger: 'Plus grand', spin: 'Faire pivoter l’autocollant', remove: 'Enlever l’autocollant', around: 'Tourner l’animal' },
-  play: { open: 'Jouer', fetch: 'Lance la balle, il te la rapporte', ball: 'Lance la balle, il te la renvoie', bubbles: 'Garde le doigt appuyé pour faire une bulle. Touche-la, elle éclate', tired: 'Ouf, c’était amusant ! Tu me racontes quelque chose ?', toys: { ball: 'Balle', bubbles: 'Bulles' } },
+  play: { open: 'Jouer', ball: 'Lance la balle, il te la rapporte', balloon: 'Tape dans le ballon ! À deux, on ne le laisse pas tomber', bubbles: 'Garde le doigt appuyé pour faire une bulle. Touche-la, elle éclate', tired: 'Ouf, c’était amusant ! Tu me racontes quelque chose ?', toys: { balloon: 'Ballon', ball: 'Balle', bubbles: 'Bulles' } },
   mic: { idle: 'Raconter', retry: 'Réessayer', listen: 'C’est fini', think: 'Je réfléchis…', type: 'Écrire' },
   greet: (n) => (n ? `Salut ! Il y a déjà ${thoughts(n)} dans mon cahier. De quoi vas-tu me parler aujourd’hui ?` : 'Salut ! Je ne sais encore rien. De quoi vas-tu me parler ?'),
   listening: 'Je t’écoute…', thinking: 'Hmm… je réfléchis', silence: 'Je n’entends rien. Appuie et raconte encore', unclear: 'Je n’ai pas bien compris. Tu peux répéter ?', noMic: 'Le micro ne marche pas. Écris-moi, je sais lire !',

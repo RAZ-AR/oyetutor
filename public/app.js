@@ -920,19 +920,19 @@ function saveLook() {
 }
 
 // ---------- игры ----------
-const TOYS = { ball: '<svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="40" fill="#ff7a6b"/><path d="M12 42Q50 72 88 42" fill="none" stroke="#fffaf0" stroke-width="9"/><ellipse cx="36" cy="30" rx="9" ry="6" fill="#fff" opacity=".85" transform="rotate(-35 36 30)"/></svg>', bubbles: '<svg viewBox="0 0 100 100"><circle cx="40" cy="58" r="30" fill="#bfeaff"/><circle cx="40" cy="58" r="23" fill="#e6f8ff"/><circle cx="76" cy="30" r="17" fill="#ffd0f2"/><circle cx="76" cy="30" r="12" fill="#fff0fb"/><circle cx="30" cy="47" r="6" fill="#fff"/><circle cx="71" cy="24" r="4" fill="#fff"/></svg>' };
+const TOYS = { balloon: '<svg viewBox="0 0 100 100"><path d="M50 76Q44 86 52 98" fill="none" stroke="#8a94a3" stroke-width="3"/><path d="M50 74C10 58 12 6 50 6S90 58 50 74Z" fill="#5fa8ff"/><path d="M50 72l7 9H43Z" fill="#2f76d6"/><ellipse cx="35" cy="28" rx="6" ry="11" fill="#fff" opacity=".85" transform="rotate(25 35 28)"/></svg>', ball: '<svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="40" fill="#ff7a6b"/><path d="M12 42Q50 72 88 42" fill="none" stroke="#fffaf0" stroke-width="9"/><ellipse cx="36" cy="30" rx="9" ry="6" fill="#fff" opacity=".85" transform="rotate(-35 36 30)"/></svg>', bubbles: '<svg viewBox="0 0 100 100"><circle cx="40" cy="58" r="30" fill="#bfeaff"/><circle cx="40" cy="58" r="23" fill="#e6f8ff"/><circle cx="76" cy="30" r="17" fill="#ffd0f2"/><circle cx="76" cy="30" r="12" fill="#fff0fb"/><circle cx="30" cy="47" r="6" fill="#fff"/><circle cx="71" cy="24" r="4" fill="#fff"/></svg>' };
 const games = createGames($('#toys'), { crown: () => pets?.crown(), low: () => $('#play').offsetTop, gaze: (x, y) => pets.gaze(x, y), bump: () => pets.bump(), fetch: (on) => pets.fetch(on), sfx, onTired() { $('#play .hint').textContent = T.play.tired; } });
 function playWith(kind) {
   games.start(kind);
   for (const b of $('.toys').children) b.ariaPressed = b.dataset.toy === kind;
-  $('#play .hint').textContent = kind === 'ball' && $('#toys').hidden ? T.play.fetch : T.play[kind];
+  $('#play .hint').textContent = T.play[kind];
 }
 function openPlay() {
   unlock();
   leaveTalk();
   $('#home').hidden = true;
   $('#play').hidden = false;
-  $('.toys').replaceChildren(...Object.entries(TOYS).map(([id, icon]) => {
+  $('.toys').replaceChildren(...Object.entries(TOYS).filter(([id]) => id !== 'ball' || pets.fetches).map(([id, icon]) => {
     const b = Object.assign(document.createElement('button'), { innerHTML: icon + '<span></span>', onclick: () => playWith(id) });
     b.dataset.toy = id;
     $('span', b).textContent = T.play.toys[id];
@@ -940,7 +940,8 @@ function openPlay() {
   }));
   closeUp(false);
   pets.setMood('calm');
-  playWith('ball');
+  pets.center();
+  playWith(pets.fetches ? 'ball' : 'balloon');
   inset($('#play'));
 }
 function closePlay() {

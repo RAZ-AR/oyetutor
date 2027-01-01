@@ -14,7 +14,7 @@ export default {
   defaultName: 'Fluff', nameMe: 'Name your pet',
   tabs: { coat: 'Colour', scene: 'Background', head: 'Head', neck: 'Neck', around: 'Around', face: 'Face', stickers: 'Stickers' },
   stick: { pick: 'Choose a sticker', move: 'Drag it anywhere', full: 'That’s ten already. Take one off', tools: 'Sticker', smaller: 'Smaller', bigger: 'Bigger', spin: 'Rotate the sticker', remove: 'Take the sticker off', around: 'Turn the pet' },
-  play: { open: 'Let’s play', fetch: 'Throw the ball and your pet will bring it back', ball: 'Throw the ball and your pet will bounce it back', bubbles: 'Hold a finger to blow a bubble. Touch it to pop', tired: 'Phew, that was fun! Will you tell me something now?', toys: { ball: 'Ball', bubbles: 'Bubbles' } },
+  play: { open: 'Let’s play', ball: 'Throw the ball and your pet will bring it back', balloon: 'Tap the balloon! Let’s keep it up together', bubbles: 'Hold a finger to blow a bubble. Touch it to pop', tired: 'Phew, that was fun! Will you tell me something now?', toys: { balloon: 'Balloon', ball: 'Ball', bubbles: 'Bubbles' } },
   mic: { idle: 'Tell me', retry: 'Try again', listen: 'Done', think: 'Thinking…', type: 'Write' },
   greet: (n) => (n ? `Hi! My notebook already has ${thoughts(n)}. What will you tell me about today?` : 'Hi! I don’t know anything yet. What will you tell me about?'),
   listening: 'I’m listening…', thinking: 'Hmm… let me think', silence: 'I can’t hear anything. Tap and tell me again', unclear: 'I didn’t catch that. Can you say it again?', noMic: 'The microphone won’t turn on. Write to me, I can read!',

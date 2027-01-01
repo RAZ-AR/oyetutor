@@ -14,7 +14,7 @@ export default {
   defaultName: 'Pelusa', nameMe: 'Ponerle nombre',
   tabs: { coat: 'Color', scene: 'Fondo', head: 'Cabeza', neck: 'Cuello', around: 'Alrededor', face: 'Cara', stickers: 'Pegatinas' },
   stick: { pick: 'Elige una pegatina', move: 'Arrástrala adonde quieras', full: 'Ya hay diez. Quita una', tools: 'Pegatina', smaller: 'Más pequeña', bigger: 'Más grande', spin: 'Girar la pegatina', remove: 'Quitar la pegatina', around: 'Girar la mascota' },
-  play: { open: 'Jugar', fetch: 'Lanza la pelota y te la traerá', ball: 'Lanza la pelota y te la devolverá', bubbles: 'Mantén el dedo para hacer una pompa. Tócala y explota', tired: '¡Uf, qué divertido! ¿Ahora me cuentas algo?', toys: { ball: 'Pelota', bubbles: 'Pompas' } },
+  play: { open: 'Jugar', ball: 'Lanza la pelota y te la traerá', balloon: '¡Toca el globo! Que no se caiga', bubbles: 'Mantén el dedo para hacer una pompa. Tócala y explota', tired: '¡Uf, qué divertido! ¿Ahora me cuentas algo?', toys: { balloon: 'Globo', ball: 'Pelota', bubbles: 'Pompas' } },
   mic: { idle: 'Contar', retry: 'Repetir', listen: 'Ya está', think: 'Pensando…', type: 'Escribir' },
   greet: (n) => (n ? `¡Hola! Ya tengo ${thoughts(n)} en mi cuaderno. ¿De qué me vas a hablar hoy?` : '¡Hola! Todavía no sé nada. ¿De qué me vas a hablar?'),
   listening: 'Te escucho…', thinking: 'Mmm… déjame pensar', silence: 'No oigo nada. Toca y cuéntamelo otra vez', unclear: 'No lo he entendido bien. ¿Me lo repites?', noMic: 'El micrófono no funciona. ¡Escríbeme, sé leer!',

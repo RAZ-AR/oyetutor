@@ -14,7 +14,7 @@ export default {
   defaultName: 'Flausch', nameMe: 'Dem Tierchen einen Namen geben',
   tabs: { coat: 'Farbe', scene: 'Hintergrund', head: 'Kopf', neck: 'Hals', around: 'Rundherum', face: 'Gesicht', stickers: 'Sticker' },
   stick: { pick: 'Such dir einen Sticker aus', move: 'Zieh ihn, wohin du willst', full: 'Das sind schon zehn. Nimm einen ab', tools: 'Sticker', smaller: 'Kleiner', bigger: 'Größer', spin: 'Sticker drehen', remove: 'Sticker abnehmen', around: 'Tier drehen' },
-  play: { open: 'Spielen', fetch: 'Wirf den Ball, er bringt ihn zurück', ball: 'Wirf den Ball, er spielt ihn zurück', bubbles: 'Halte den Finger für eine Seifenblase. Berühre sie, dann platzt sie', tired: 'Puh, das hat Spaß gemacht! Erzählst du mir jetzt etwas?', toys: { ball: 'Ball', bubbles: 'Seifenblasen' } },
+  play: { open: 'Spielen', ball: 'Wirf den Ball, er bringt ihn zurück', balloon: 'Tippe den Luftballon an! Zusammen halten wir ihn oben', bubbles: 'Halte den Finger für eine Seifenblase. Berühre sie, dann platzt sie', tired: 'Puh, das hat Spaß gemacht! Erzählst du mir jetzt etwas?', toys: { balloon: 'Luftballon', ball: 'Ball', bubbles: 'Seifenblasen' } },
   mic: { idle: 'Erzählen', retry: 'Noch einmal', listen: 'Fertig', think: 'Denkt nach…', type: 'Schreiben' },
   greet: (n) => (n ? `Hallo! In meinem Heft ${n === 1 ? 'steht' : 'stehen'} schon ${thoughts(n)}. Wovon erzählst du mir heute?` : 'Hallo! Ich weiß noch gar nichts. Wovon erzählst du mir?'),
   listening: 'Ich höre dir zu…', thinking: 'Hm… lass mich nachdenken', silence: 'Ich höre nichts. Tippe und erzähl es noch einmal', unclear: 'Das habe ich nicht verstanden. Sagst du es noch einmal?', noMic: 'Das Mikrofon geht nicht an. Schreib mir, ich kann lesen!',
