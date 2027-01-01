@@ -36,7 +36,7 @@ const LAG = { head: .07, root: .13, legs: .13, L: .17, R: .2 };
 const spinAbout = ([x, y, z], a) => { const c = cos(a), s = sin(a), t = 1 - c; return [t * x * x + c, t * x * y + s * z, t * x * z - s * y, 0, t * x * y - s * z, t * y * y + c, t * y * z + s * x, 0, t * x * z + s * y, t * y * z - s * x, t * z * z + c, 0, 0, 0, 0, 1]; };
 
 /** Куда ложится короткая лапка: [в сторону, вверх]. */
-const PAW = { mouth: (f) => [.2, f.mouth[0] - .1], chin: (f) => [.2, f.mouth[0] - .12], cheek: (f) => [max(.4, f.cheek[0] - .03), f.cheek[1] - .15], eye: (f) => [f.gap, f.y - .02], chest: (f, y) => [.22, y - .08], belly: (f, y) => [.26, y - .2], fold: (f, y) => [.2, y - .1], heart: (f, y) => [.3, y - .1] };
+const PAW = { mouth: (f) => [.27, f.mouth[0] - .06], chin: (f) => [.25, f.mouth[0] - .03], cheek: (f) => [max(.42, f.cheek[0]), f.cheek[1] - .12], eye: (f) => [f.gap + .05, f.y - .02], chest: (f, y) => [.30, y - .04], belly: (f, y) => [.34, y - .16], fold: (f, y) => [.24, y - .08], heart: (f, y) => [.32, y - .08] };
 /** Вещество: цвет сверху и снизу, блеск, чернила лица. */
 const INK = [.045, .04, .06], stuff = (base, gloss = .6, low = base) => ({ uBase: base, uLow: low, uGloss: gloss, uInk: INK });
 /** Мила и Уголёк делят одно тело. */
@@ -205,14 +205,21 @@ export async function start(canvas, base, hero, lost = () => {}, onProgress = ()
     for (const [i, A, B] of [[up, from, E], [up + 1, E, tip]]) bones[i] = all(move(A), base, arc(rest, unit(turn3(b, sub(B, A)))), along(rest, clamp(hypot(...sub(B, A)) / (len / 2), .5, 2.2)), move(M.J[i].map((v) => -v)));
     return tip;
   }
+  /** Рука лежит на теле: цельной дугой от плеча по боку к щеке или животу. Плечо чуть утоплено, локоть провисает. */
+  const shell = (a, y) => { let lo = 0, hi = 1.5; const sa = sin(a), ca = cos(a); for (let i = 0; i < 12; i++) { const m = (lo + hi) / 2; M.core(sa * m, y, ca * m) < 0 ? lo = m : hi = m; } return lo; };
+  function around(n, from, tip, up) {
+    const ib = inv(bones[1]), a = at3(ib, from), b = at3(ib, tip), end = Math.atan2(b[0] * n, max(.05, b[2])), start = max(1.22, end + .45), r = R.arm.palm, out = [];
+    for (let i = 0; i < 5; i++) { const t = i / 4, e = mix(start, end, t), y = mix(a[1] - .04, b[1], t * t * (3 - 2 * t) * .6 + t * .4) - mix(.05, .21, up) * sin(PI * t), d = shell(e, y) + r * [-.75, .1, .5, .62, .62][i]; out.push(at3(bones[1], [n * sin(e) * d, y, cos(e) * d])); }
+    return out;
+  }
   /** Рука-дуга: локоть находится как у двух костей, а форма проходит через него плавной кривой. */
   function arm(s, from, W, pole, clear) {
     const n = s === 'L' ? -1 : 1, rest = unit([n * .8305, -.557, 0]), len = R.arm.l; let D = sub(W, from), d = hypot(...D); const u = d < 1e-4 ? rest : D.map((v) => v / d), k = clamp(d > len ? d / len : d < .8 * len ? d / (.8 * len) : 1, .66, R.arm.reach ?? 1.5), seg = len / 2 * k, dd = min(d, seg * 1.98), hgt = sqrt(max(0, seg * seg - dd * dd / 4)), q = unit(sub(pole, u.map((v) => v * dot(pole, u))));
     const E = clear(add(add(from, u, dd / 2), q, hgt)), tip = add(from, u, dd), C = [0, 1, 2].map((i) => 2 * E[i] - (from[i] + tip[i]) / 2), b = transp(rotC), size = hypot(...sub(E, from)) + hypot(...sub(tip, E)), up = clamp((tip[1] - from[1]) / len * 1.4 + .1), stretch = along(rest, clamp(size / len, .6, 1.6));
     let turn = null, last = rest; // поворот передаётся от узла к узлу: рука не перекручивается, куда бы ни вела
     const hid = clamp(S['hid' + s].x), paw = clamp(S['paw' + s].x), Q = []; // плечо прячется в тело, спереди видна только короткая лапка
-    if (paw > .01) { const v = clamp(S['up' + s].x), u = turn3(rotC, unit([-n * mix(1, .25, v), mix(.28, 1, v), 0])), deep = turn3(rotC, [0, 0, -1]); Q.push(add(from, turn3(rotC, [-n * .3, 0, .1])), add(add(tip, u, -.3), deep, .5), add(add(tip, u, -.28), deep, .2), add(add(tip, u, -.16), deep, .03), tip); }
-    const slim = [.6, .4, .75, 1, 1].map((v, i) => mix(v, i ? .2 : .5, hid)), inside = add(from, turn3(rotC, [-n * .35, 0, 0]));
+    if (paw > .01) Q.push(...around(n, from, tip, clamp(S['up' + s].x)));
+    const slim = [.8, .92, .98, 1, 1].map((v, i) => mix(v, i ? .2 : .5, hid)), inside = add(from, turn3(rotC, [-n * .35, 0, 0]));
     NODES[s].forEach((bone, i) => { const t = i / 4, m = 1 - t; let P = [0, 1, 2].map((a) => m * m * from[a] + 2 * m * t * C[a] + t * t * tip[a]), T = unit([0, 1, 2].map((a) => m * (C[a] - from[a]) + t * (tip[a] - C[a]))); if (paw > .01) { P = P.map((x, a) => mix(x, mix(Q[i][a], inside[a], hid), paw)); T = unit(T.map((x, a) => mix(x, unit(sub(Q[min(4, i + 1)], Q[min(3, i)]))[a], paw))); } const dir = unit(turn3(b, T)); // поднятая рука разворачивает ладонь к зрителю, большим пальцем к голове
       turn = turn ? all(arc(last, dir), turn) : arc(rest, dir); last = dir;
       bones[bone] = all(move(P), rotC, ...(paw > .01 ? [scale(...Array(3).fill(mix(1, slim[i], paw)))] : []), i || paw < .01 ? spinAbout(dir, n * up * t * 1.5 * (1 - paw)) : scale(1, 1, 1), i || paw < .01 ? turn : between3(turn, scale(1, 1, 1), paw), stretch, move(M.J[bone].map((v) => -v))); });

@@ -37,14 +37,14 @@ const add = (a, b, k = 1) => a.map((x, i) => x + b[i] * k), flip = (p, s) => [p[
 const A0 = [Math.sin(.98), -Math.cos(.98), .06]; // в сетке руки отведены, чтобы не слипались с боками
 
 /** Готовое тело: место, нормаль, до четырёх костей с весами, часть; суставы; редкие точки для опоры на пол. */
-export function build(id, step = .03) {
+export function build(id, step = .026) {
   const F = FORMS[id], a = F.arm, g = F.leg, core = F.core(), parts = [], J = Array.from({ length: BONES }, () => [0, 0, 0]);
   J[0] = [0, F.pelvis, 0]; J[1] = [0, F.chest, 0]; J[2] = [0, F.head, 0];
   parts.push({ f: core, id: 0, k: 0, soft: .1, skin: (x, y) => { const h = ss(...F.split, y), c = ss(F.pelvis - .3, F.chest + .45, y) * (1 - h); return [[0, 1 - c - h], [1, c], [2, h]]; } });
   for (const [s, L] of [[-1, 'L'], [1, 'R']]) {
     const S = flip(a.s, s), D = flip(A0, s), at = (t) => add(S, D, a.l * t); NODES[L].forEach((b, i) => { J[b] = at(i / 4); });
     const f = noodle(S, D, a.l, a.r);
-    parts.push({ f, id: s < 0 ? 1 : 2, k: a.k, soft: .11, skin: (x, y) => { const t = clamp(((x - S[0]) * D[0] + (y - S[1]) * D[1]) / a.l) * 4, i = min(3, Math.floor(t)), k = ss(0, 1, t - i); return [[NODES[L][i], 1 - k], [NODES[L][i + 1], k]]; } });
+    parts.push({ f, id: s < 0 ? 1 : 2, k: a.k, soft: .17, skin: (x, y) => { const t = clamp(((x - S[0]) * D[0] + (y - S[1]) * D[1]) / a.l) * 4, i = min(3, Math.floor(t)), k = t - i; return [[NODES[L][i], 1 - k], [NODES[L][i + 1], k]]; } });
   }
   for (const [s, L] of [[-1, 'L'], [1, 'R']]) {
     const H = flip(g.h, s), B = [H[0], H[1] - g.l, H[2]], K = add(H, [0, -g.l * .5, 0]), up = BONE['leg' + L]; J[up] = H; J[up + 1] = K; J[up + 2] = B;
