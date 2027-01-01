@@ -56,9 +56,11 @@ const PETS = [
 const WAS = new Map([['mint', 'gromych'], ['frost', 'gromych'], ['puff', 'zhuzha'], ['ears', 'pik']]);
 export const petId = (id) => WAS.get(id) ?? id;
 
+/** Цвет места на живой плитке: виден, пока она грузится. */
+const PLACE = { snezhok: '#8ba6bd', mila: '#6da3cf', ugolek: '#a86a7c', zefir: '#69c6ec', gromych: '#3f6876', zhuzha: '#cc7d90', pik: '#183a63' };
 const wear = (slot) => ITEMS.filter((o) => o.slot === slot).map(({ id, name, icon }) => ({ id, name, icon: svg(icon) }));
 export const CATALOG = {
-  pets: PETS.map(({ id, name }) => ({ id, name, image: `/pet/${id}.jpg` })),
+  pets: PETS.map(({ id, name }) => ({ id, name, image: `/pet/${id}.jpg`, live: `/pet/tiles/${id}.webp`, color: PLACE[id] })),
   coat: [{ id: 'original', name: 'Свой цвет', swatch: 'conic-gradient(#ff7a1c,#ff3f8f,#7a3cf0,#1f7bff,#ff7a1c)' }, ...COATS].map(({ id, name, swatch, c }) => ({ id, name, swatch: swatch ?? `linear-gradient(${c})` })),
   scene: SCENES.map(({ id, name, swatch }) => ({ id, name, swatch })),
   head: wear('head'), neck: wear('neck'), face: wear('face'), around: Object.entries(AROUND).map(([id, [name, art]]) => ({ id, name, icon: svg(layers(art)) })),

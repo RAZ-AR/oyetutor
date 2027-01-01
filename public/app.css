@@ -100,11 +100,21 @@ details p+p{margin-top:10px}
 #choose .bubble{position:absolute;top:calc(var(--top) + 24px);left:24px;right:24px;font-size:36px}
 .panel{position:absolute;left:0;right:0;bottom:0;padding:24px 24px var(--bottom);display:grid;gap:18px}
 @media (max-height:680px){#choose .bubble{top:var(--top);font-size:25px}#choose .panel{gap:12px;padding-top:0}#pet-rule{font-size:14px}}
-.pets{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}
-.pets button{aspect-ratio:1;padding:4px;border-radius:50%;background:var(--glass)}
-.pets img{display:block;width:100%;height:100%;border-radius:50%}
-.pets :disabled{opacity:.4}
-.pet-name{margin-top:8px;text-align:center;font-size:18px}
+/* Все питомцы: плитка на весь экран, последняя без пары — во всю ширину. */
+#all{gap:16px;padding:calc(var(--top) + 16px) 16px max(16px,env(safe-area-inset-bottom));background:radial-gradient(circle at 10% 2%,var(--sky) 0 8%,transparent 46%),radial-gradient(circle at 96% 70%,var(--pink),transparent 34%),var(--page)}
+#all header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:0 8px;min-height:56px}
+#all h1{font-size:30px;outline:0}
+#all .small{padding:0 8px}
+.pets{flex:1;display:grid;grid-template-columns:1fr 1fr;grid-auto-rows:minmax(136px,1fr);gap:12px}
+.pets button{position:relative;overflow:hidden;padding:0;border-radius:32px;isolation:isolate;transition:scale .2s}
+.pets button:active{scale:.97}
+.pets button:last-child:nth-child(odd){grid-column:span 2}
+.pets img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.pets span{position:absolute;left:8px;bottom:8px;max-width:calc(100% - 16px);padding:7px 13px;border-radius:18px;background:#ffffffe0;font-size:15px;line-height:1.15}
+.pets [aria-current=true]{box-shadow:0 0 0 3px var(--page),0 0 0 6px var(--ink)}
+.pets :disabled{cursor:default}
+.pets :disabled img{filter:grayscale(.75) opacity(.5)}
+#open-all{margin:0;display:flex;align-items:center;justify-content:center;gap:10px}
 [aria-checked=true],.items [aria-pressed=true]{background:#ffffff8c!important;box-shadow:var(--edge),inset 0 0 0 2px var(--ink)}
 .field{display:grid;gap:8px}
 .field input,#type input{width:100%;min-height:56px;padding:0 22px;border:1px solid #5d747d;border-radius:28px;background:#ffffffa6;font-size:20px;user-select:text}

@@ -78,7 +78,7 @@ $('[name=remind]').onchange = (e) => { $('#plan').hidden = !e.target.checked; };
 const nameOf = (part, o) => T.names?.[shownAs(part, me?.pet)][o.id] ?? o.name;
 
 // ---------- экраны ----------
-const screens = ['loading', 'error', 'login', 'consent', 'choose', 'story', 'report', 'home'];
+const screens = ['loading', 'error', 'login', 'consent', 'all', 'choose', 'story', 'report', 'home'];
 function show(id) {
   for (const s of screens) $('#' + s).hidden = s !== id;
   const sky = id === 'choose' || id === 'home';
@@ -274,32 +274,43 @@ onSubmit($('#choose form'), (f) => ({ pet: chosen, name: f.get('name') }), () =>
 
 function pick(id) {
   chosen = id;
-  for (const b of $('.pets').children) b.setAttribute('aria-checked', b.dataset.pet === id);
-  $('.pet-name').textContent = nameOf('pets', CATALOG.pets.find((o) => o.id === id));
+  first = !me.pet;
+  $('#choose h1').textContent = nameOf('pets', CATALOG.pets.find((o) => o.id === id));
   $('#choose .main').textContent = T.ui[id === me.pet ? 'done' : 'meet'];
+  $('#choose .field').hidden = first;
+  $('#choose [name=name]').value = me.name ?? T.defaultName;
+  show('choose');
   stage({ pet: id, outfit: me.look }, $('#choose .panel'));
   pets.setMood('joy');
+  $('#all .pets').replaceChildren(); // живые картинки не крутятся, пока их не видно
 }
 
+/** Все питомцы плиткой во весь экран. Картинки живые, сняты с самих питомцев (scripts/lab/tiles.py): семь 3D сразу телефон не потянет. */
 function openChoose() {
-  $('.pets').replaceChildren(...CATALOG.pets.map((o) => {
-    const b = Object.assign(document.createElement('button'), { type: 'button' });
-    b.setAttribute('role', 'radio');
-    b.append(Object.assign(document.createElement('img'), { src: o.image, alt: nameOf('pets', o) }));
+  const now = $('#choose').hidden ? me.pet : chosen;
+  $('#all .pets').replaceChildren(...CATALOG.pets.map((o) => {
+    const b = document.createElement('button');
+    b.innerHTML = `<picture><source media="(prefers-reduced-motion: reduce)" srcset="${o.image}"><img src="${o.live}" alt=""></picture><span></span>`;
+    $('span', b).textContent = nameOf('pets', o);
     b.disabled = !!me.petNext && o.id !== me.pet;
+    b.ariaCurrent = o.id === now;
+    b.style.background = o.color;
     b.onclick = () => pick(o.id);
-    b.dataset.pet = o.id;
     return b;
   }));
-  first = !me.pet;
-  if (first) seen('choose');
-  $('#choose .field').hidden = first;
-  $('#pet-rule').hidden = first || me.petFree;
+  if (!me.pet && $('#choose').hidden) seen('choose');
+  $('#all header button').hidden = !me.pet;
+  $('#pet-rule').hidden = !me.pet || me.petFree;
   $('#pet-rule').textContent = me.petNext ? T.petWait(new Date(me.petNext).toLocaleDateString(lang, { day: 'numeric', month: 'long' })) : T.petRule;
-  show('choose');
-  $('#choose [name=name]').value = me.name ?? T.defaultName;
-  pick(me.pet ?? CATALOG.pets[0].id);
+  show('all');
+  $('#all').scrollTop = 0;
+  $('#all h1').focus();
 }
+$('#open-all').onclick = openChoose;
+$('#all header button').onclick = () => {
+  $('#all .pets').replaceChildren();
+  openHome();
+};
 
 // ---------- дом и разговор ----------
 const bubble = $('#bubble'), mic = $('#mic'), typeForm = $('#type');
@@ -343,7 +354,7 @@ function chips(list) {
 /** Темы на выбор: есть чем заняться, пока питомец бежит, и с чего начать, когда он прибежал. */
 function offerTopics() {
   const now = [...(offerOf(me).length ? [[T.week.open, openGift, true]] : []), ...lessonChips()];
-  if (me.name === T.defaultName && Object.values(me.lessons).some((r) => Object.keys(r.notes).length)) now.push([T.nameMe, openChoose]);
+  if (me.name === T.defaultName && Object.values(me.lessons).some((r) => Object.keys(r.notes).length)) now.push([T.nameMe, () => pick(me.pet)]);
   const some = T.topics.map((t) => [Math.random(), t]).sort((a, b) => a[0] - b[0]).slice(0, now.length ? 2 : 3).map(([, t]) => t);
   chips([...now, ...some.map(([name, question]) => [name, () => {
     $('#topics').hidden = true;
