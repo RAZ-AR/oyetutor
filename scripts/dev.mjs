@@ -81,7 +81,7 @@ createServer(async (req, res) => {
       const chunks = [];
       for await (const c of req) chunks.push(c);
       const body = chunks.length ? JSON.parse(Buffer.concat(chunks)) : {}, path = pathname.slice(5);
-      if (path === 'voice') return res.writeHead(200, { 'content-type': 'audio/wav' }).end(speak(body.voice.text, me.pet, body.voice.lang));
+      if (path === 'voice') { const sound = speak(body.voice.text, me.pet, body.voice.lang); return res.writeHead(200, { 'content-type': 'audio/wav' }).end(sound); } // сначала звук: без голоса ответим ошибкой, а не упадём
       return res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify(await api(path, req.method, body)));
     }
     if (pathname.includes('..')) throw Error('нет');
