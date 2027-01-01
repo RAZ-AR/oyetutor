@@ -259,6 +259,7 @@ export async function start(canvas, base, first = 'D', lost = () => {}, onProgre
     setScene(id) { const c = SCENES.find((x) => x.id === id); if (!c) throw RangeError('Нет фона ' + id); look.scene = id; want.scene = c; },
     /** Наряд: { head, neck, face, stickers } — id из каталога приложения. */
     wear(o) { Object.assign(look, o); hands.set(look.stickers); return dress(); },
+    /** Игра: следит за точкой холста; мяч или пузырь его коснулся. */ gazeAt(x, y) { B.pointer = [clamp(x / canvas.clientWidth * 2.2 - 1.1, -.9, .9), clamp(.45 - y / canvas.clientHeight * 1.1, -.5, .5)]; B.pointerT = B.t; }, bump() { S.jolt.v[0] -= .9; S.ear.v[0] += 2; actor.poke('top'); },
     onStick() {}, get stickers() { return hands.saved(); },
     /** Режим наклеек: палец двигает наклейку, рядом с питомцем — поворачивает его. */ setSticking(on) { if (hands.on === on) return; hands.enable(on); B.stroke = B.drag = tap = null; if (!on) S.spin.t[0] = Math.round(S.spin.t[0] / (2 * Math.PI)) * 2 * Math.PI; },
     /** Что делают кнопки под питомцем. */ stick: { add: (id) => hands.add(id), size: (k) => hands.size(k), spin: (a) => hands.spin(a), remove: () => hands.remove(), around() { S.spin.t[0] = (Math.round(S.spin.t[0] / (Math.PI / 2)) + 1) * Math.PI / 2; } },

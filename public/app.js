@@ -4,7 +4,8 @@ import { LANGS, pickLang } from './lang.js';
 import { asking, gapOf, LESSONS, openCheck, partOf, pickLesson, stageOf } from './lessons.js';
 import { inWeek, lockOf, offerOf, PER_WEEK, TROPHIES } from './rewards.js';
 import { createSigns } from './signs.js';
-import { canRecord, play, record, stopPlaying, unlock } from './audio.js';
+import { createGames } from './games.js';
+import { canRecord, play, record, sfx, stopPlaying, unlock } from './audio.js';
 
 const $ = (s, root = document) => root.querySelector(s);
 const PARTS = ['coat', 'scene', 'head', 'neck', 'face', 'stickers'];
@@ -146,7 +147,7 @@ function stage(opts, panel) {
 
 /** Сколько занято текстом сверху и кнопками снизу: питомец встаёт между ними, а фон внизу тает в серый. */
 function inset(panel) {
-  const text = $('#closet').hidden ? $(panel.closest('#choose') ? '#choose .bubble' : '.talk') : null;
+  const text = $('#closet').hidden && $('#play').hidden ? $(panel.closest('#choose') ? '#choose .bubble' : '.talk') : null;
   pets.setInsets(text ? text.getBoundingClientRect().bottom : 24, panel.offsetHeight + 12);
   $('#pet').style.setProperty('--panel', panel.offsetHeight + 'px');
 }
@@ -356,6 +357,7 @@ function offerTopics() {
   const now = [...(offerOf(me).length ? [[T.week.open, openGift, true]] : []), ...lessonChips()];
   if (me.name === T.defaultName && Object.values(me.lessons).some((r) => Object.keys(r.notes).length)) now.push([T.nameMe, () => pick(me.pet)]);
   const some = T.topics.map((t) => [Math.random(), t]).sort((a, b) => a[0] - b[0]).slice(0, now.length ? 2 : 3).map(([, t]) => t);
+  now.push([T.play.open, openPlay]);
   chips([...now, ...some.map(([name, question]) => [name, () => {
     $('#topics').hidden = true;
     begin(name, question);
@@ -848,6 +850,7 @@ $('#closet .main').onclick = () => {
 };
 
 function closeCloset() {
+  closePlay();
   $('#closet').hidden = true;
   pets?.setSticking(false);
 }
@@ -915,6 +918,40 @@ function saveLook() {
     bubble.textContent = T.noSave;
   });
 }
+
+// ---------- игры ----------
+const TOYS = { ball: '<svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="40" fill="#ff7a6b"/><path d="M12 42Q50 72 88 42" fill="none" stroke="#fffaf0" stroke-width="9"/><ellipse cx="36" cy="30" rx="9" ry="6" fill="#fff" opacity=".85" transform="rotate(-35 36 30)"/></svg>', bubbles: '<svg viewBox="0 0 100 100"><circle cx="40" cy="58" r="30" fill="#bfeaff"/><circle cx="40" cy="58" r="23" fill="#e6f8ff"/><circle cx="76" cy="30" r="17" fill="#ffd0f2"/><circle cx="76" cy="30" r="12" fill="#fff0fb"/><circle cx="30" cy="47" r="6" fill="#fff"/><circle cx="71" cy="24" r="4" fill="#fff"/></svg>' };
+const games = createGames($('#toys'), { crown: () => pets?.crown(), low: () => $('#play').offsetTop, gaze: (x, y) => pets.gaze(x, y), bump: () => pets.bump(), fetch: (on) => pets.fetch(on), sfx, onTired() { $('#play .hint').textContent = T.play.tired; } });
+function playWith(kind) {
+  games.start(kind);
+  for (const b of $('.toys').children) b.ariaPressed = b.dataset.toy === kind;
+  $('#play .hint').textContent = kind === 'ball' && $('#toys').hidden ? T.play.fetch : T.play[kind];
+}
+function openPlay() {
+  unlock();
+  leaveTalk();
+  $('#home').hidden = true;
+  $('#play').hidden = false;
+  $('.toys').replaceChildren(...Object.entries(TOYS).map(([id, icon]) => {
+    const b = Object.assign(document.createElement('button'), { innerHTML: icon + '<span></span>', onclick: () => playWith(id) });
+    b.dataset.toy = id;
+    $('span', b).textContent = T.play.toys[id];
+    return b;
+  }));
+  closeUp(false);
+  pets.setMood('calm');
+  playWith('ball');
+  inset($('#play'));
+}
+function closePlay() {
+  $('#play').hidden = true;
+  games.stop();
+}
+$('#play .main').onclick = () => {
+  closePlay();
+  $('#home').hidden = false;
+  inset($('.controls'));
+};
 
 // ---------- тетрадь ----------
 const notebook = $('#notebook');

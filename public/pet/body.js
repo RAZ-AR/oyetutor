@@ -350,6 +350,7 @@ arm(s, sh, hand, turn3(rotC, val(S['E' + s])), soften(s + 'e', clear(R.arm.palm 
     /** Для лаборатории: повернуть камеру и показать одну позу. */ yaw(v) { camYaw = camTo = v; }, show(name) { walk = idle = null; posed = true; take(name, true); },
     async setHero(next) { api.wanted = next; await model(next); if (api.wanted !== next) return; if (next !== id) become(next); things().catch(api.onItemError); await dress().catch(api.onItemError); }, // без шляпы питомец всё равно выходит
     /** Наряд: { head, neck, face } — id из каталога, neck здесь летает вокруг; stickers — [{ id, p, s, r }], без p место выберем сами. */ wear(o) { Object.assign(outfit, o); stick.set(outfit.stickers); return dress(); },
+    /** Игра: следит за точкой холста; мяч или пузырь его коснулся. */ gazeAt(x, y) { if (!M || !VP) return; const h = screen(at3(bones[2], [0, R.face.y, 0])); look = [clamp((x - h[0]) / 200, -1, 1), clamp((h[1] - y) / 200, -1, 1)]; lookFor = .4; idleIn = max(idleIn, 2); if (idle || walk) { idle = walk = null; take('stand'); } }, bump() { S.sq.v -= 1.6; petting = .8; S.tip[1].v += 2; blinkIn = 0; light = max(light, .6); },
     onStick() {}, get stickers() { return stick.saved(); },
     /** Режим наклеек: питомец стоит смирно, палец двигает наклейку, рядом с питомцем — поворачивает его. */
     setSticking(on) { if (stick.on === on) return; stick.enable(on); down = null; if (on) { walk = idle = reach = null; take('stand'); } else { camYaw = ((camYaw + PI) % (2 * PI) + 2 * PI) % (2 * PI) - PI; camTo = 0; idleIn = 2; } },

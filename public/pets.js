@@ -150,6 +150,8 @@ export function createPets(box, { onMood = () => {}, onBusy = () => {}, onError 
     setOutfit(o) { outfit = tidy(o); const e = now(); if (e) { paint(e); load('item', () => e.wear(clothes())); } },
     /** Режим наклеек: палец двигает их по телу, рядом с питомцем — поворачивает его. Итог приходит в onStick(список, выбрана ли одна). */
     setSticking(on) { for (const s of Object.values(sides)) s.engine?.setSticking?.(on && s === sides[pet.kind]); },
+    /** Игра: куда смотреть, его коснулись, свой ли у него мяч. */
+    gaze(x, y) { now()?.gazeAt?.(x, y); }, bump() { now()?.bump?.(); }, fetch(on) { const e = now(); e?.fetch?.(on); return !!e?.fetch && on; },
     /** Кнопки под питомцем: add(id), size(k), spin(рад), remove(), around(). */
     stick(what, ...a) { now()?.stick?.[what](...a); },
     setMood(id) { feel(id); now()?.setMood(id); },

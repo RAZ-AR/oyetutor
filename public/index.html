@@ -15,6 +15,7 @@
 <body>
 <div id="pet" hidden></div>
 <canvas id="signs" aria-hidden="true" hidden></canvas>
+<canvas id="toys" hidden aria-hidden="true"></canvas>
 <div id="coming" role="status" hidden><div class="paws" aria-hidden="true"></div><p data-t="coming"></p></div>
 
 <main id="loading" class="center"><p data-t="loading"></p></main>
@@ -116,6 +117,12 @@
     </div>
   </div>
 </main>
+
+<section id="play" class="panel" hidden data-label="play">
+  <p class="hint" role="status"></p>
+  <div class="toys" role="group" data-label="toys"></div>
+  <button class="main" data-t="done"></button>
+</section>
 
 <section id="closet" class="panel" hidden data-label="outfits">
   <div class="tabs" role="group" data-label="change"></div>

@@ -13,7 +13,7 @@ export function createMover({ gltf, meta, camera, calm = false, room = () => 1 }
   const body = new THREE.Group(), bone = {}, act = {}; body.add(gltf.scene); gltf.scene.traverse((o) => { if (o.isBone) bone[o.name.replace(/[._]/g, '')] = o; if (o.isMesh) o.frustumCulled = false; });
   const mixer = new THREE.AnimationMixer(gltf.scene); for (const c of gltf.animations) { const a = act[c.name] = mixer.clipAction(c); if (ONCE.includes(c.name)) { a.setLoop(THREE.LoopOnce); a.clampWhenFinished = true; } }
   let now = null, ended = null, run = null, name = '', T = 0, dt = 0; const to = (n, fade = .35) => { if (now === n) return; const a = act[n], b = act[now]; a.reset().setEffectiveTimeScale(1).setEffectiveWeight(1).play(); if (b) b.crossFadeTo(a, fade, false); now = n; }; mixer.addEventListener('finished', (e) => { ended = e.action.getClip().name; });
-  const S = { x: 0, z: 0, yaw: .4, v: 0, w: 0, pose: 'stand', goal: null, face: null, pace: 1, close: 0, closeT: 0 }, ptr = { x: 0, y: 0, t: -9 };
+  const S = { x: 0, z: 0, yaw: .4, v: 0, w: 0, pose: 'stand', goal: null, face: null, pace: 1, zest: 1, close: 0, closeT: 0 }, ptr = { x: 0, y: 0, t: -9 };
   /** Выражение тела: уши (+ вверх; odd — левое выше правого), хвост (+ вниз), виляние, наклон и кивок головы, куда смотреть. Задаёт настроение, поправляет сценка. */
   const P = { ear: 0, odd: 0, tail: 0, wag: .2, pitch: 0, roll: 0, nod: 0, tilt: 1, look: null, still: false, mood: {} }, E = { ear: spring(1.6, .6), odd: spring(1.6, .6), tail: spring(1, .7), wag: spring(.8) };
   to('idle', 0);
@@ -21,7 +21,7 @@ export function createMover({ gltf, meta, camera, calm = false, room = () => 1 }
     if (S.pose !== 'stand' || (now !== 'idle' && now !== 'walk')) { S.v = S.w = 0; return; } let turn = 0, go = 0;
     if (S.goal) { turn = wrap(Math.atan2(S.goal.x - S.x, S.goal.z - S.z) - S.yaw); go = 1; } else if (S.face != null && Math.abs(wrap(S.face - S.yaw)) > .12) { turn = wrap(S.face - S.yaw); go = .45; }
     const k = go * (Math.abs(turn) > 1.2 ? .5 : 1) * S.pace; if (go) to('walk', .35); else if (now === 'walk') to('idle', .45);
-    S.v += (meta.speed * k * (S.goal ? 1 : .5) - S.v) * (1 - Math.exp(-dt * 5)); S.w += ((go ? clamp(turn * 1.6, -1.1, 1.1) : 0) - S.w) * (1 - Math.exp(-dt * 4)); act.walk.timeScale = Math.max(.45, S.v / meta.speed + Math.abs(S.w) * .2); S.yaw += S.w * dt; S.x += Math.sin(S.yaw) * S.v * dt; S.z += Math.cos(S.yaw) * S.v * dt;
+    S.v += (meta.speed * k * (S.goal ? 1 : .5) - S.v) * (1 - Math.exp(-dt * 5)); S.w += ((go ? clamp(turn * 1.6 * S.zest, -1.1 * S.zest, 1.1 * S.zest) : 0) - S.w) * (1 - Math.exp(-dt * 4 * S.zest)); act.walk.timeScale = Math.max(.45, S.v / meta.speed + Math.abs(S.w) * .2); S.yaw += S.w * dt; S.x += Math.sin(S.yaw) * S.v * dt; S.z += Math.cos(S.yaw) * S.v * dt;
   }
   // ---------- живой слой поверх клипов: поворот в мировых осях, добавленный к кости
   const q = new THREE.Quaternion(), pw = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), add = (b, x, y, z) => { b.parent.getWorldQuaternion(pw); q.setFromEuler(e.set(x, y, z, 'YXZ')); b.quaternion.premultiply(pw.clone().invert().multiply(q).multiply(pw)); b.updateWorldMatrix(false, false); };
