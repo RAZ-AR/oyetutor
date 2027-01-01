@@ -140,6 +140,10 @@ details p+p{margin-top:10px}
 .items button{flex:none;width:92px;min-height:108px;padding:10px 6px;border-radius:32px;background:none;display:grid;justify-items:center;align-content:center;gap:8px;font-size:14px;line-height:1.15}
 .items i{width:44px;height:44px;border-radius:50%;display:grid;place-items:center}
 .items i svg{width:44px;height:44px;stroke:none}
+.stick{display:grid;gap:10px;justify-items:center}
+.stick p{font-size:16px;text-align:center;text-wrap:balance}
+.stick div{display:flex;gap:10px}
+.stick .round:disabled{opacity:.4;cursor:default}
 .items button:disabled{cursor:default}
 .items button:disabled i{opacity:.35}
 dialog{position:fixed;inset:auto 0 0;width:100%;max-width:560px;height:88%;max-height:88%;margin:0 auto;border:0;border-radius:44px 44px 0 0;background:var(--page);color:inherit;padding:24px 24px var(--bottom);overflow-y:auto}

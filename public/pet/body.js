@@ -2,13 +2,14 @@
 // Ходит, прыгает, машет, садится и встаёт питомец по клипам аниматора (clips.js), жесты заданы позами поверх живой стойки.
 // При смене движения разница между старым и новым плавно тает, само движение не размывается. Кисти находят щёку или живот сами,
 // а тело каждый кадр ложится на пол самой низкой точкой, поэтому сесть и встать можно из любой позы.
-import { STICKERS } from '../pets.js';
+import { GLOWS, STICKERS } from '../pets.js';
 import { FORMS, BONE as K, BONES, NODES, ss } from './forms.js';
 import { HAPPY, HEROES, MOODS, POSES } from './poses.js';
 import { length, sample } from './motion.js';
 import { FACE, QUICK, UNDER_LID, draw as drawFace } from './face.js';
 import { FAR, programs } from './gl.js';
 import { COATS, SCENES } from './themes.js';
+import { drawAround, WIDE, WIDTH } from './around.js';
 
 const { sin, cos, tan, abs, min, max, exp, floor, sqrt, sign, PI, hypot, random } = Math;
 const clamp = (x, a = 0, b = 1) => min(b, max(a, x)), mix = (a, b, k) => a + (b - a) * k, between = (a, b) => a + (b - a) * random();
@@ -51,7 +52,7 @@ export async function start(canvas, base, hero, lost = () => {}, onProgress = ()
   const off = new AbortController(), on = { signal: off.signal }; let dead = false;
   canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); dead = true; off.abort(); cancelAnimationFrame(raf); lost(Error('Графика остановилась')); }, on);
   const P = programs(gl), quad = gl.createVertexArray(); gl.bindVertexArray(quad); gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
-  const meshes = {}, props = {}, items = {}, loading = {}, art = Object.keys(STICKERS);
+  const meshes = {}, props = {}, items = {}, loading = {}, art = Object.keys(STICKERS), GRID = [5, Math.ceil(art.length / 5)];
   function upload({ pos, nor, idx, bones, weights, part }) {
     const vao = gl.createVertexArray(); gl.bindVertexArray(vao); const put = (i, d, n, int) => { gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, d, gl.STATIC_DRAW); gl.enableVertexAttribArray(i); int ? gl.vertexAttribIPointer(i, n, gl.UNSIGNED_BYTE, 0, 0) : gl.vertexAttribPointer(i, n, gl.FLOAT, false, 0, 0); };
     put(0, pos, 3); put(1, nor, 3); if (bones) { put(2, bones, 4, 1); put(3, weights, 4); put(4, part, 1); }
@@ -68,14 +69,14 @@ export async function start(canvas, base, hero, lost = () => {}, onProgress = ()
   /** Скачать один раз; после сбоя можно попробовать снова. */
   const once = (key, work) => loading[key] ??= work().catch((e) => { delete loading[key]; throw e; });
   const model = (id) => { const file = BODY[id] ?? id; return once(file, async () => { const f = await unpack(`${base}${file}.bin.gz`, (k) => { if (api?.wanted === id) onProgress(k); }), m = meshOf(f, f.head.rows[0]);
-    meshes[file] = { ...upload(m), J: f.head.J, core: FORMS[id].core(), probe: f.head.probe.map((i) => ({ p: [...m.pos.subarray(i * 3, i * 3 + 3)], b: [...m.bones.subarray(i * 4, i * 4 + 4)], w: [...m.weights.subarray(i * 4, i * 4 + 4)] })), surf: {} }; }); };
+    meshes[file] = { ...upload(m), skin: m, J: f.head.J, core: FORMS[id].core(), probe: f.head.probe.map((i) => ({ p: [...m.pos.subarray(i * 3, i * 3 + 3)], b: [...m.bones.subarray(i * 4, i * 4 + 4)], w: [...m.weights.subarray(i * 4, i * 4 + 4)] })), surf: {} }; }); };
   const things = () => once('props', async () => { const f = await unpack(base + 'props.bin.gz'); f.head.names.forEach((n, i) => { props[n] = upload(meshOf(f, f.head.rows[i])); }); });
   /** Вещь: { slot, cloth, top — верх, wide — ширина, axis — сколько её над самой макушкой, parts }. */
   const wearOf = (body, id) => once(body + '/' + id, async () => { const { raw, at, head } = await unpack(`${base}items/${body}/${id}.bin.gz`); return items[body + '/' + id] = { ...head, parts: head.parts.map((m) => { const vao = gl.createVertexArray(), put = (i, t, norm, o) => { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, 4, t, norm, 20, o); }; gl.bindVertexArray(vao);
     gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Uint8Array(raw, at + m.v, m.i - m.v), gl.STATIC_DRAW); put(0, gl.SHORT, true, 0); put(1, gl.BYTE, true, 8); put(2, gl.UNSIGNED_BYTE, true, 12); put(3, gl.UNSIGNED_BYTE, true, 16);
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint8Array(raw, at + m.i, m.ni * (m.big ? 4 : 2)), gl.STATIC_DRAW); gl.bindVertexArray(null); return { vao, n: m.ni, type: m.big ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT, alpha: m.alpha ?? 0 }; }) }; });
   { // наклейки: один атлас, белая кромка вокруг рисунка
-    const S = 384, c = document.createElement('canvas'); c.width = S * art.length; c.height = S; const x = c.getContext('2d'); art.forEach((id, i) => { x.setTransform(S / 116, 0, 0, S / 116, i * S + S * 8 / 116, S * 8 / 116); x.lineJoin = 'round'; const o = new Path2D(STICKERS[id][0][0]); x.strokeStyle = x.fillStyle = '#fff'; x.lineWidth = 12; x.stroke(o); x.fill(o); for (const [d, f] of STICKERS[id]) { x.fillStyle = f; x.fill(new Path2D(d)); } });
+    const S = 384, c = document.createElement('canvas'); c.width = S * GRID[0]; c.height = S * GRID[1]; const x = c.getContext('2d'); art.forEach((id, i) => { x.setTransform(S / 116, 0, 0, S / 116, i % GRID[0] * S + S * 8 / 116, floor(i / GRID[0]) * S + S * 8 / 116); x.lineJoin = 'round'; const o = new Path2D(STICKERS[id][0][0]); x.strokeStyle = x.fillStyle = '#fff'; x.lineWidth = 12; x.stroke(o); x.fill(o); for (const [d, f] of STICKERS[id]) { x.fillStyle = f; x.fill(new Path2D(d)); } });
     gl.bindTexture(gl.TEXTURE_2D, gl.createTexture()); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c); gl.generateMipmap(gl.TEXTURE_2D); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v); }
 
   let sharp = 2, id, R, H, M = null, raf = 0, last = 0, T = 0, inset = [0, 0], insetTo = [0, 0]; const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -90,7 +91,8 @@ export async function start(canvas, base, hero, lost = () => {}, onProgress = ()
   const S = { root: three(), up: spring(0), c: three(), head: three(), cam: spring(0), L: three(), R: three(), LL: three([0, -1, 0]), LR: three([0, -1, 0]), sq: spring(1), flat: spring(1), base: spring(1), press: spring(0), pawL: spring(0), pawR: spring(0), hidL: spring(0), hidR: spring(0), upL: spring(0), upR: spring(0), kit: spring(0), tip: three(), hold: spring(0), sym: spring(0), cloth: three(), sx: spring(0), sz: spring(0), FL: spring(0), FR: spring(0), EL: three(), ER: three(), len: { L: spring(0), R: spring(0) } }, more = three(), lean = spring(0), keys = {}, push = {}, face = {}; for (const k in FACE) face[k] = spring(FACE[k]); const held = { ...FACE };
   const at = { x: 0, z: 0, yaw: 0, vx: 0, mx: 0, mz: 0, top: 2, half: 1, y: 0, vy: 0 }; const dip = spring(0), droop = spring(0), nod = spring(0), lock = { L: null, R: null }, slip = { L: [0, 0], R: [0, 0] }, tipWas = [0, 0, 0]; let plant = null, twitchIn = 3, sat = true, leanTo = .8, leanIn = 2, foot = '', footZ = 0, turnStep = 0, camX = 0, gait = 0, step = 0, walk = null, idleIn = 3, idle = null;
   let blink = 9, blinkIn = 2, twice = 0, look = null, lookFor = 0, petting = 0, reach = null, speech = null, level = 0, saccade = [0, 0], saccadeIn = 1, camYaw = 0, camTo = 0, zoom = spring(1), dent = spring(0), dentTo = 0, poke = [0, 0, 1], kit = '', cueAt = 0, posed = false;
-  const outfit = { coat: 'original', scene: 'sky', head: null, neck: null, face: null, stickers: [] }; let worn = [], dressing = 0, close = 0, closeTo = 0, extra = 0, hatTop = 0, hatAxis = 0, hatWide = 0, dyed = 0, dye = [[1, 1, 1], [1, 1, 1]], dyeTo = dye, lamp = 0;
+  const outfit = { coat: 'original', scene: 'sky', head: null, neck: null, face: null, stickers: [] }; let worn = [], dressing = 0, close = 0, closeTo = 0, extra = 0, hatTop = 0, hatAxis = 0, hatWide = 0, dyed = 0, dye = [[1, 1, 1], [1, 1, 1]], dyeTo = dye, lamp = 0, orbWide = 0; const orbK = spring(0), orbX = spring(0), orbY = spring(0), balloon = three([1, 2, 0]); let orb = null, watchIn = 4;
+  const stick = { on: false, chosen: -1, list: [], drag: null, fingers: new Map(), pinch: null, saved: '' };
   let scene = structuredClone(SCENES[0]), sceneTo = SCENES[0], fx = [0, 0, 1];
   let bones = Array.from({ length: BONES }, () => scale(1, 1, 1)), rotC = scale(1, 1, 1), balls = [], VP, eye = [0, 0, 1], frames = 0, fpsAt = 0, api = null;
   const sway = (n, f = .23) => (sin(T * f * 6.283 + n * 1.7) + .6 * sin(T * f * 1.73 * 6.283 + n * 4.1) + .35 * sin(T * f * 2.9 * 6.283 + n * 2.3)) / 1.95;
@@ -138,14 +140,14 @@ export async function start(canvas, base, hero, lost = () => {}, onProgress = ()
     T += h; since += h; now.t += h; if (was !== now) was.t += h; front += h * 2.8; ring += h * .75; const D = MOODS[mood]; phase += h * D.flow[3] * 3.9; phaseOld += h * MOODS[old].flow[3] * 3.9; 
     // позы настроения сменяют друг друга; когда говорит, между ними опускает лапки, чтобы не закрывать рот
     if (speech) { const list = speech.poses ??= [D.poses[0], 'stand', 'point', 'stand', D.poses.at(-1), 'stand'], n = max(0, floor(speech.time() / 2.4)) % list.length; if (n !== cueAt) { cueAt = n; take(list[n]); } }
-    else if (!walk && !idle && !posed && D.poses.length > 1 && since > 5.2 + (now.via?.[1] ?? 0)) { turnN = (turnN + 1) % D.poses.length; take(D.poses[turnN]); }
-    const calm = mood === 'calm' && !speech && !posed; { const v = now.via, down = v && p0().floor === 'sit' && now.t > v[1] * .8; if (down && !sat) { S.sq.v -= 1.5; S.tip[1].v -= 2; } sat = !v || down; } // сел: тело мягко просело, антенка вздрогнула
+    else if (!walk && !idle && !posed && !stick.on && D.poses.length > 1 && since > 5.2 + (now.via?.[1] ?? 0)) { turnN = (turnN + 1) % D.poses.length; take(D.poses[turnN]); }
+    const calm = mood === 'calm' && !speech && !posed && !stick.on; { const v = now.via, down = v && p0().floor === 'sit' && now.t > v[1] * .8; if (down && !sat) { S.sq.v -= 1.5; S.tip[1].v -= 2; } sat = !v || down; } // сел: тело мягко просело, антенка вздрогнула
     let f = { ...FACE, ...(pose === POSES.stand || !pose.face ? D.face : {}), ...pose.face, ...(pose !== POSES.stand && D.poses.includes(poseName) ? D.face : {}) };
     const p = pose;
     f.ck = max(f.ck, R.sprout ? .68 : .8);
     if (calm && !walk && !petting && !reach && !reduced && (idleIn -= h) < 0) { // спокойные мелочи, по одной
       if (idle) { idle = null; take('stand'); idleIn = between(1.6, 3.4); }
-      else { const list = ['walk', 'walk', 'sitcute', outfit.neck ? 'sit' : 'cup', 'flower', outfit.head ? 'look' : 'phones', 'draw', 'look'], q = list[random() * 8 | 0]; if (q === 'walk') { walkTo(between(-1, 1)); idleIn = between(2, 3); } else if (q === 'look') { look = [between(-.9, .9), between(-.3, .8)]; lookFor = 1.6; idleIn = between(2, 3); } else { idle = q; take(q); idleIn = between(3.2, 5); } } }
+      else { const list = ['walk', 'walk', 'sitcute', 'cup', 'flower', outfit.head ? 'look' : 'phones', 'draw', 'look'], q = list[random() * 8 | 0]; if (q === 'walk') { walkTo(between(-1, 1)); idleIn = between(2, 3); } else if (q === 'look') { look = [between(-.9, .9), between(-.3, .8)]; lookFor = 1.6; idleIn = between(2, 3); } else { idle = q; take(q); idleIn = between(3.2, 5); } } }
     // ---- цели: сначала меняется лицо, потом голова, корпус и руки, каждый со своей задержкой
     if ((leanIn -= h) < 0) { leanTo = random() < .3 ? 0 : (leanTo > 0 ? -1 : 1) * between(.6, 1); leanIn = between(3.2, 6.5); } pull(lean, reduced ? 0 : leanTo, .55, 1, h);
     const A = goals(now), B = since < .22 ? goals(was) : A, from = (k) => (since < LAG[k] ? B : A), g = {}, key = {}, extra = [0, 0, 0];
@@ -194,6 +196,11 @@ export async function start(canvas, base, hero, lost = () => {}, onProgress = ()
       g[k].forEach((v, i) => follow(S[k][i], v, (going ? .07 : .11) * q, h, cut.legs)); follow(S['F' + s], g['F' + s] ?? 0, .09 * q, h, cut.legs); }
     pull(S.cloth[0], clamp(-S.root[1].v * .05 - at.vx * .1 + .015 * sin(T * 1.3), -.3, .3), 1.7, .28, h); pull(S.cloth[1], clamp(-hopV * .06 + abs(S.root[1].v) * .02, -.05, .35), 1.7, .28, h); pull(S.cloth[2], clamp(-abs(S.root[0].v) * .05, -.25, 0) - .01, 1.7, .28, h); // плащ и концы шарфа
     pull(droop, speech ? D.droop * .5 || 0 : D.droop ?? 0, 1.1, .55, h); if ((twitchIn -= h) < 0) { twitchIn = between(3.5, 8); if (!reduced) { S.tip[0].v += between(1.5, 2.6) * (random() < .5 ? -1 : 1); } } pull(S.sq, sq, 2.6, .5, h); S.sq.x = clamp(S.sq.x, .9, 1.08); ease(S.hold, p.hold ? 1 : 0, 1.8, h, .55); ease(S.flat, p.flat ?? (p.floor ? .94 : 1), 1.1, h, .8); if (p.set) kit = p.set; ease(S.base, p.base ?? (p.floor ? 1.05 : 1), 1.1, h, .8); ease(S.press, p.press ?? (p.floor ? .07 : 0), 1.1, h, 1); ease(S.kit, p.set && since > .25 ? 1 : 0, p.set && p.set !== kit ? 9 : 2, h, .6); ease(S.sym, p.sym && since > .5 ? 1 : 0, 2.2, h, .5); pull(dent, dentTo, 3, .5, h);
+    { // то, что летает вокруг, отстаёт от питомца и прячется, когда он ложится
+      const want = outfit.neck, lying = p.flat < .8 || p.long || D.beat === 'sleep'; if (want !== orb && orbK.x < .03) { orb = want; orbK.x = orbK.v = 0; } pull(orbK, want && want === orb && !lying ? 1 : 0, want === orb ? 1.3 : 3, .6, h); pull(orbX, at.x - at.mx, .8, .8, h); pull(orbY, hopY * .4, 1.2, .7, h);
+      const hand = at3(bones[NODES.R[4]], M.J[NODES.R[4]]); [hand[0] + .1 + .05 * sin(T * .9), hand[1] + 1.25 + .04 * sin(T * 1.4), hand[2] - .05].forEach((v, i) => pull(balloon[i], v, .9, .35, h));
+      if (orb && calm && lookFor <= 0 && (watchIn -= h) < 0) { watchIn = between(5, 9); look = [between(-.8, .8), between(.1, .7)]; lookFor = 1.4; } }
+    for (const s of stick.list) pull(s.pop, 1, 3.2, .38, h);
     for (const k in face) pull(face[k], f[k], ...QUICK[k], h);
     camX += ((calm ? at.x - clamp(at.x, -reachX(), reachX()) : at.x) - camX) * (1 - exp(-h * 1.6)); camYaw += (camTo - camYaw) * (1 - exp(-h * 5)); inset = inset.map((v, i) => v + (insetTo[i] - v) * (1 - exp(-h * 6)));
   }
@@ -257,7 +264,7 @@ arm(s, sh, hand, turn3(rotC, val(S['E' + s])), soften(s + 'e', clear(R.arm.palm 
   /** Росток выходит из макушки, а в шляпе — из её верха и короче. */
   const sproutAt = () => at3(bones[2], [0, max(R.height, hatAxis) - .01, 0]), sproutLong = () => mix(R.sprout, .16, clamp((hatAxis - R.height) * 4 + (hatAxis > 1 ? .3 : 0)));
   const reachX = () => max(0, canvas.clientWidth / 2 / pxPerUnit() - R.wide * .45) * .9;
-  const tallOf = () => R.height + extra, pxPerUnit = () => { const h = canvas.clientHeight || 1, w = canvas.clientWidth || 1, free = max(120, h - inset[0] - inset[1]); return min(free * .84 / tallOf(), w * .92 / max(R.wide, hatWide) * (1 + .1 * close)) * zoom.x; };
+  const tallOf = () => R.height + extra, pxPerUnit = () => { const h = canvas.clientHeight || 1, w = canvas.clientWidth || 1, free = max(120, h - inset[0] - inset[1]); return min(free * .84 / tallOf(), w * .92 / max(R.wide, hatWide, orbWide) * (1 + .1 * close)) * zoom.x; };
   function walkTo(x) { const wide = reachX(); walk = { to: clamp(x + camX, camX - wide, camX + wide), stage: 'look', t: 0 }; if (idle) { idle = null; take('stand'); } }
   function camera(w, h) {
     const ch = canvas.clientHeight || 1, d = ch / 2 / tan(FOV / 2) / pxPerUnit(), a = camYaw, tilt = .09, cy = R.height * .5; eye = [camX + sin(a) * d * cos(tilt), cy + d * sin(tilt), cos(a) * d * cos(tilt)];
@@ -269,8 +276,8 @@ arm(s, sh, hand, turn3(rotC, val(S['E' + s])), soften(s + 'e', clear(R.arm.palm 
   const colors = (m) => (m === 'calm' || m === 'wave' ? H : MOODS[m]).pal.flatMap(rgb);
   /** Плавно: наряд, расцветка, фон, крупный план. */
   function blend(dt) {
-    const q = 1 - exp(-dt * 7), to = (a, b) => a.map((v, i) => mix(v, b[i], q)), hat = worn.find((w) => w.slot === 'head'), aim = hat?.axis ?? 0; close = mix(close, closeTo, 1 - exp(-dt * 4)); hatTop = mix(hatTop, hat?.top ?? 0, q); hatAxis = mix(hatAxis, aim, q); hatWide = mix(hatWide, hat?.wide ?? 0, q);
-    if (M) extra = max(0, hatTop - R.height, R.sprout ? max(R.height, hatAxis) + sproutLong() + .32 - R.height : R.curl ? .3 : 0); dye = dye.map((c, i) => to(c, dyeTo[i])); dyed = mix(dyed, outfit.coat === 'original' ? 0 : 1, q);
+    const q = 1 - exp(-dt * 7), to = (a, b) => a.map((v, i) => mix(v, b[i], q)), hat = worn.find((w) => w.slot === 'head'), aim = hat?.axis ?? 0; close = mix(close, closeTo, 1 - exp(-dt * 4)); hatTop = mix(hatTop, hat?.top ?? 0, q); hatAxis = mix(hatAxis, aim, q); hatWide = mix(hatWide, hat?.wide ?? 0, q); orbWide = mix(orbWide, outfit.neck ? WIDE[outfit.neck] ?? WIDTH : 0, q);
+    if (M) extra = max(0, hatTop - R.height, R.sprout ? max(R.height, hatAxis) + sproutLong() + .32 - R.height : R.curl ? .3 : 0) + (orb === 'bowtie' ? .22 * clamp(orbK.x) : 0); dye = dye.map((c, i) => to(c, dyeTo[i])); dyed = mix(dyed, outfit.coat === 'original' ? 0 : 1, q);
     for (const k of ['key', 'skyB', 'floor']) scene[k] = to(scene[k], sceneTo[k]); scene.wall = scene.wall.map((c, i) => to(c, sceneTo.wall[i])); if (fx[1] !== sceneTo.fx) fx = [fx[2] > .5 ? fx[1] : fx[0], sceneTo.fx, 0]; fx[2] = mix(fx[2], 1, q);
   }
   /** Свет фона на питомце: оттенок прямого и рассеянного, темно ли вокруг. */
@@ -281,11 +288,11 @@ arm(s, sh, hand, turn3(rotC, val(S['E' + s])), soften(s + 'e', clear(R.arm.palm 
     const dpr = min(devicePixelRatio || 1, sharp), w = max(1, canvas.clientWidth * dpr | 0), h = max(1, canvas.clientHeight * dpr | 0); if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
     if (!M) return; VP = camera(w, h); const k = clamp(front / 2.2), F = R.face, B = balls.slice(0, 12), n = B.length, D = MOODS[mood], O = MOODS[old], common = { uPal: colors(mood), uOld: colors(old), uT: T, ...lightOf() }, skin = skinOf();
     const L = drawFace({ ...F, shine: 1, eye: [F.eye[0] * sqrt(S.flat.x), F.eye[1] / S.flat.x] }, Object.fromEntries(Object.entries(face).map(([k, v]) => [k, v.x])), lidOf());
-    const body = { ...common, uVP: VP, uB: bones.flat(), uPress: S.press.x > .01 && hopY <= 0 ? 1 : 0, uAir: .006 * sin(T * 1.9), uPoke: poke, uDent: dent.x, uFlip: 1, uEye: eye, uGlow: R.chestLight, uTouch: touch, uFlow: D.flow, uFlowOld: O.flow, uPhase: phase, uPhaseOld: phaseOld, uFront: front, uRing: ring, uLight: light, uLamp: lamp, uH: R.height, uProp: 0, uFace: 1, uBall: B.flatMap((b) => b.slice(0, 4)), uBallPart: B.map((b) => b[4]), uBalls: n,
+    const body = { ...common, uVP: VP, uB: bones.flat(), uPress: S.press.x > .01 && hopY <= 0 ? 1 : 0, uAir: .006 * sin(T * 1.9), uPoke: poke, uDent: dent.x, uFlip: 1, uEye: eye, uGlow: R.chestLight, uTouch: touch, uFlow: D.flow, uFlowOld: O.flow, uPhase: phase, uPhaseOld: phaseOld, uFront: front, uRing: ring, uLight: light, uLamp: lamp, uH: R.height, uProp: 0, uFace: 1, uBall: B.flatMap((b) => b.slice(0, 4)), uBallPart: B.map((b) => b[4]), uBalls: n, ...sticky(), uArtGrid: GRID, uSpark: 0, uGlass: 0,
       uEyes: L.eyes, uLips: L.lips, uLids: L.lids, uLook: L.look, uShine: L.shine, uOpen: L.opened, uMouth: face.mo.x, uTear: face.tr.x, uBlush: F.blush, uRouge: F.rouge, ...skin.look, uBox: L.box, uTongue: L.tongue, uLick: L.lick, uPen: L.pen, uCheek: [...F.cheek, face.ck.x], uTint: D.tint, uTintOld: O.tint };
     gl.viewport(0, 0, w, h); gl.disable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE); gl.clear(gl.DEPTH_BUFFER_BIT);
     gl.bindVertexArray(quad); gl.useProgram(P.sky.p); P.sky.set({ ...common, uK: k, uAspect: w / h, uFloor: (inset[1] + 20) / canvas.clientHeight, uLight: light, uWall: scene.wall.flat(), uGround: scene.floor, uKey: scene.key, uSky: scene.skyB, uFx: fx, uPan: camYaw }); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-    const list = [[M, body]], item = (name, m, pal) => { const v = props[name]; if (v) list.push([v, { ...body, uFace: 0, uProp: 1, uPress: 0, uB: Array.from({ length: BONES }, () => m).flat(), uDent: 0, uH: .6, uGlow: [0, 0, 0], uBalls: 0, uTint: .12, uLight: 0, ...pal }]); };
+    const list = [[M, body]], glass = [], item = (name, m, pal, clear) => { const v = props[name]; if (v) (clear ? glass : list).push([v, { ...body, uFace: 0, uProp: 1, uPress: 0, uB: Array.from({ length: BONES }, () => m).flat(), uDent: 0, uH: .6, uGlow: [0, 0, 0], uBalls: 0, uTint: .12, uLight: 0, uSticks: 0, uGlass: clear ? 1 : 0, ...pal }]); };
     const PINK = [.96, .70, .70], BALL = [.55, .78, 1], CREAM = [1, .97, .93], SETS = { // предметы: где держит и из чего собраны
       cup: (k) => { const m = all(bones[1], move(add(heartAt(), [0, -.16, .04])), scale(k, k * .9, k)); item('cup', m, stuff(PINK)); item('lid', mul(m, move([0, .22, 0])), stuff(CREAM)); item('straw', all(m, move([.03, .26, .02])), stuff([.93, .55, .58])); item('petals', all(m, move([0, 0, .19]), rx(-.04), scale(.6, .6, .4)), stuff(CREAM)); },
       flower: (k) => { const h = at3(bones[NODES.L[4]], M.J[NODES.L[4]]), m = all(move([h[0], h[1] + .06, h[2] + R.arm.palm * .9]), rz(.12), scale(k * .85, k * .85, k * .85)); item('twig', m, stuff([.62, .78, .55], .4)); item('petals', mul(m, move([0, .1, 0])), stuff(PINK)); item('dot', mul(m, move([0, .1, .03])), stuff([1, .87, .55])); },
@@ -298,14 +305,17 @@ arm(s, sh, hand, turn3(rotC, val(S['E' + s])), soften(s + 'e', clear(R.arm.palm 
       item('stem', all(move(root), lean, scale(1, l, 1)), stuff(R.skin.stem, .3)); item('ball', all(move(add(root, dir, l + .15 * b)), scale(.85 * b, .85 * b, .85 * b)), stuff(R.skin.ball, .75)); }
     { const k = R.curl ? (1 - clamp(hatAxis * 8 + (outfit.head ? 1 : 0))) * (1 - (kit === 'phones' ? S.kit.x : 0)) : 0; if (k > .02) item('curl', all(bones[2], move([0, R.height - .05, 0]), rz(clamp(-(S.tip[0].x - at.x) * .55, -.5, .5) - droop.x * .5), rx(clamp((S.tip[2].x) * .4, -.4, .4)), scale(k, k * (1 + .5 * (S.sq.x - 1)), k)), stuff([.80, .90, 1], .5)); }
     if (S.kit.x > .02) SETS[kit](S.kit.x);
-    const clothes = (flip, glass) => { gl.useProgram(P.item.p); P.item.set({ ...common, uVP: VP, uB: bones.slice(0, 3).flat(), uFlip: flip, uEye: eye, uLamp: lamp }); for (const w of worn) for (const m of w.parts) if (!!m.alpha === glass) { P.item.set({ uCloth: [...val(S.cloth), w.cloth ? 1 : 0], uAlpha: m.alpha, uStick: [w.art ?? 0, w.art === undefined ? 0 : art.length] }); gl.bindVertexArray(m.vao); gl.drawElements(gl.TRIANGLES, m.n, m.type, 0); } };
-    const paint = (flip) => { gl.useProgram(P.body.p); for (const [m, u] of list) { gl.bindVertexArray(m.vao); if (m !== M) { gl.vertexAttribI4ui(2, 0, 0, 0, 0); gl.vertexAttrib4f(3, 1, 0, 0, 0); gl.vertexAttrib1f(4, 9); } P.body.set({ ...u, uFlip: flip }); gl.drawElements(gl.TRIANGLES, m.count, gl.UNSIGNED_INT, 0); } if (flip > 0) gl.disable(gl.CULL_FACE); clothes(flip, false); gl.enable(gl.CULL_FACE); };
+    if (orb && orbK.x > .02) { const up = R.sprout ? at3(all(move(sproutAt()), arc([0, 1, 0], unit(sub(val(S.tip), sproutAt())))), [0, sproutLong() + .33, 0]) : at3(bones[2], [0, max(hatTop, R.height + .28) + .03, 0]);
+      drawAround(orb, { put: item, stuff, M: { all, move, scale, rx, ry, rz, arc, unit }, t: reduced ? T * .2 : T, k: orbK.x, c: [orbX.x, orbY.x + R.height * .4, at.z], top: up, hand: at3(bones[NODES.R[4]], M.J[NODES.R[4]]), balloon: val(balloon) }); }
+    const clothes = (flip, glass) => { gl.useProgram(P.item.p); P.item.set({ ...common, uVP: VP, uB: bones.slice(0, 3).flat(), uFlip: flip, uEye: eye, uLamp: lamp }); for (const w of worn) for (const m of w.parts) if (!!m.alpha === glass) { P.item.set({ uCloth: [...val(S.cloth), w.cloth ? 1 : 0], uAlpha: m.alpha }); gl.bindVertexArray(m.vao); gl.drawElements(gl.TRIANGLES, m.n, m.type, 0); } };
+    const paint = (flip, things = list) => { gl.useProgram(P.body.p); for (const [m, u] of things) { gl.bindVertexArray(m.vao); if (m !== M) { gl.vertexAttribI4ui(2, 0, 0, 0, 0); gl.vertexAttrib4f(3, 1, 0, 0, 0); gl.vertexAttrib1f(4, 9); } P.body.set({ ...u, uFlip: flip }); gl.drawElements(gl.TRIANGLES, m.count, gl.UNSIGNED_INT, 0); } if (things === glass) return; if (flip > 0) gl.disable(gl.CULL_FACE); clothes(flip, false); gl.enable(gl.CULL_FACE); };
     gl.enable(gl.DEPTH_TEST); gl.enable(gl.CULL_FACE); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.frontFace(gl.CW); if (fx[1] === 0) paint(-1); gl.frontFace(gl.CCW); // отражает только гладкий пол
     gl.disable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE); gl.bindVertexArray(quad); gl.useProgram(P.floor.p); P.floor.set({ ...common, uVP: VP, uBall: body.uBall, uBalls: n, uK: k, uLight: light }); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     gl.enable(gl.DEPTH_TEST); gl.enable(gl.CULL_FACE); gl.disable(gl.BLEND); gl.clear(gl.DEPTH_BUFFER_BIT); paint(1);
+    if (glass.length) { gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); paint(1, glass); gl.depthMask(true); gl.disable(gl.BLEND); }
     if (worn.some((w) => w.parts.some((m) => m.alpha))) { gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); clothes(1, true); gl.depthMask(true); gl.disable(gl.BLEND); }
   }
-  const fitZoom = (dt) => { const h = canvas.clientHeight || 1, w = canvas.clientWidth || 1, free = max(120, h - inset[0] - inset[1]), base = min(free * .84 / tallOf(), w * .92 / max(R.wide, hatWide)), tall = mix(tallOf(), at.top + extra + .1, .75), wide = max(at.half * 2 + .1, pose.set === 'draw' ? 2.7 : pose.long ? R.wide * 1.2 : 0); ease(zoom, clamp(min(free * .86 / tall, w * .94 / max(wide, hatWide)) / base, .55, 1.4), .6, dt, 1); };
+  const fitZoom = (dt) => { const h = canvas.clientHeight || 1, w = canvas.clientWidth || 1, free = max(120, h - inset[0] - inset[1]), base = min(free * .84 / tallOf(), w * .92 / max(R.wide, hatWide, orbWide)), tall = mix(tallOf(), at.top + extra + .1, .75), wide = max(at.half * 2 + .1, pose.set === 'draw' ? 2.7 : pose.long ? R.wide * 1.2 : 0); ease(zoom, clamp(min(free * .86 / tall, w * .94 / max(wide, hatWide, orbWide * orbK.x)) / base, .55, 1.4), .6, dt, 1); };
   const advance = (dt) => { blend(dt); if (!M) return; while (dt > .034) { step1(1 / 30); dt -= 1 / 30; } step1(dt); }, step1 = (dt) => { if (dt <= 0) return; for (let n = Math.ceil(dt * 90), i = 0; i < n; i++) tick(dt / n); fitZoom(dt); skeleton(dt); };
   function frame(now) { if (dead) return; raf = requestAnimationFrame(frame); if (!canvas.clientWidth) { last = now; return; } const dt = min(.08, (now - last) / 1000 || 0); last = now; advance(dt); draw(); frames++; if (now - fpsAt > 1000) { api.fps = frames * 1000 / (now - fpsAt); frames = 0; fpsAt = now; if (api.fps < 45 && T > 3) sharp = max(1, sharp - .25); } }
 
@@ -316,18 +326,59 @@ arm(s, sh, hand, turn3(rotC, val(S['E' + s])), soften(s + 'e', clear(R.arm.palm 
     const h = screen(at3(bones[2], [0, R.face.y, 0])); for (const b of balls) { const p = screen(b); if (hypot(p[0] - x, p[1] - y) < b[3] * px * 1.35) { const yy = clamp(R.face.y + (h[1] - y) / px, .1, R.height), xx = clamp((x - h[0]) / px, -.9, .9); return { body: [xx, yy, surf(abs(xx), yy)], dx: clamp((x - h[0]) / 90, -1, 1), dy: clamp((h[1] - y) / 90, -1, 1) }; } }
     return y > screen([0, 0, 0])[1] - 60 ? { floor: (x - canvas.clientWidth / 2) / px } : {};
   }
+  // ---- наклейки: место хранится на теле в покое, поэтому наклейка едет вместе с кожей
+  const MAX = 10, wrap = (a) => ((a + PI) % (2 * PI) + 2 * PI) % (2 * PI) - PI, near3 = (x) => x.map((v) => Math.round(v * 1000) / 1000);
+  /** Оси на коже: «вправо» без поворота. На самой макушке вправо — это вправо для зрителя. */
+  const rightOf = (n) => { const r = crossp([0, 1, 0], n); return hypot(...r) < .08 ? [1, 0, 0] : unit(r); };
+  const turned = (n, r) => { const x = rightOf(n), y = crossp(n, x); return x.map((v, i) => v * cos(r) + y[i] * sin(r)); };
+  function nearest(p) { const { pos } = M.skin; let b = 0, d = 1e9; for (let i = 0; i < pos.length; i += 3) { const q = (pos[i] - p[0]) ** 2 + (pos[i + 1] - p[1]) ** 2 + (pos[i + 2] - p[2]) ** 2; if (q < d) { d = q; b = i; } } return b / 3; }
+  /** Свободное место спереди: живот, бока, лоб. Если питомец повёрнут, то на той стороне, что видна. */
+  function room() { const y = R.face.mouth[0], list = [[0, y - .4], [-.55, y - .36], [.55, y - .36], [-.4, R.height - .36], [.4, R.height - .36], [0, R.height - .24], [-.95, y - .1], [.95, y - .1], [-.9, R.height - .5], [.9, R.height - .5]].map(([a, h]) => { const q = a + camTo, d = shell(q, h); return [sin(q) * d, h, cos(q) * d]; }); return list.find((p) => stick.list.every((s) => hypot(...sub(s.p, p)) > .3)) ?? list[random() * list.length | 0]; }
+  function place(o) { if (!art.includes(o.id)) return null; const raw = o.p ?? room(), v = nearest(raw), { pos, nor } = M.skin, q = [...pos.subarray(v * 3, v * 3 + 3)], n = unit([...nor.subarray(v * 3, v * 3 + 3)]), off = sub(raw, q); return { id: o.id, p: hypot(...off) < .1 ? add(raw, n, -dot(off, n)) : q, n, v, s: o.s ?? .42, r: o.r ?? between(-.18, .18), pop: spring(1) }; }
+  const saved = () => stick.list.map(({ id, p, s, r }) => ({ id, p: near3(p), s: near3([s])[0], r: near3([r])[0] }));
+  function restick() { if (!M) return; const key = JSON.stringify(outfit.stickers); if (key === stick.saved) return; stick.saved = key; stick.list = []; for (const o of outfit.stickers) { const s = place(o); if (s) stick.list.push(s); } if (stick.chosen >= stick.list.length) stick.chosen = -1; }
+  const tell = () => { outfit.stickers = saved(); stick.saved = JSON.stringify(outfit.stickers); api.onStick(outfit.stickers, stick.chosen >= 0); };
+  const sticky = () => { const L = stick.list; return { uSticks: L.length, uStickOn: stick.on ? stick.chosen : -1, uStickP: L.flatMap((s) => [...s.p, 1 / max(.01, s.s * s.pop.x)]), uStickN: L.flatMap((s) => [...s.n, art.indexOf(s.id)]), uStickX: L.flatMap((s) => [...turned(s.n, s.r), GLOWS.has(s.id) ? 1 : 0]) }; };
+  /** Точка кожи v сейчас в мире. */
+  const skinned = (v) => { const { pos, bones: b, weights: w } = M.skin, p = pos.subarray(v * 3, v * 3 + 3), o = [0, 0, 0]; for (let i = 0; i < 4; i++) { const k = w[v * 4 + i]; if (!k) continue; const q = at3(bones[b[v * 4 + i]], p); o[0] += k * q[0]; o[1] += k * q[1]; o[2] += k * q[2]; } return o; };
+  /** Какое место кожи под пальцем: настоящая поверхность в эту секунду, вместе с руками и спиной. */
+  function pick(x, y) {
+    const { pos, nor, idx, bones: b, weights: w } = M.skin, n = pos.length / 3, s = M.flat2 ??= new Float32Array(n * 3), m = bones.map((q) => mul(VP, q)), W = canvas.clientWidth / 2, H2 = canvas.clientHeight / 2; let best = null, depth = 1e9;
+    for (let v = 0; v < n; v++) { const a = pos[v * 3], c = pos[v * 3 + 1], d = pos[v * 3 + 2]; let X = 0, Y = 0, Q = 0; for (let i = v * 4; i < v * 4 + 4; i++) { const k = w[i]; if (!k) continue; const q = m[b[i]]; X += k * (q[0] * a + q[4] * c + q[8] * d + q[12]); Y += k * (q[1] * a + q[5] * c + q[9] * d + q[13]); Q += k * (q[3] * a + q[7] * c + q[11] * d + q[15]); } s[v * 3] = (X / Q + 1) * W; s[v * 3 + 1] = (1 - Y / Q) * H2; s[v * 3 + 2] = Q; }
+    for (let i = 0; i < idx.length; i += 3) { const A = idx[i] * 3, B = idx[i + 1] * 3, C = idx[i + 2] * 3, ax = s[A] - x, bx = s[B] - x, cx = s[C] - x; if ((ax > 0 && bx > 0 && cx > 0) || (ax < 0 && bx < 0 && cx < 0)) continue; const ay = s[A + 1] - y, by = s[B + 1] - y, cy = s[C + 1] - y, u = bx * cy - cx * by, v = cx * ay - ax * cy, t = ax * by - bx * ay, sum = u + v + t; if (!sum || u * sum < 0 || v * sum < 0 || t * sum < 0) continue; const z = (u * s[A + 2] + v * s[B + 2] + t * s[C + 2]) / sum; if (z < depth) { depth = z; best = [A, B, C, u / sum, v / sum, t / sum]; } }
+    if (!best) return null; const [A, B, C, u, v, t] = best, at = (d) => [0, 1, 2].map((i) => d[A + i] * u + d[B + i] * v + d[C + i] * t); return { p: at(pos), n: unit(at(nor)), v: [A, B, C][u > v ? (u > t ? 0 : 2) : v > t ? 1 : 2] / 3 };
+  }
+  /** Какая наклейка лежит в этом месте, верхняя. */
+  const onto = (q) => stick.list.findLastIndex((s) => hypot(...sub(s.p, q.p)) < s.s * .52 && dot(s.n, q.n) > .1);
+  /** Щекотно: кожа прогибается, питомец улыбается. */
+  const feel = (s) => { poke = touch = s.p; ring = 0; dent.v += 1.2; petting = .7; S.sq.v += .5; S.tip[1].v += 1; };
+  function slide(s, q) { // поворот держим относительно кожи: через макушку и на спину наклейка едет без рывка
+    const x = turned(s.n, s.r), a = unit(sub(x, q.n.map((v) => v * dot(x, q.n)))), r = rightOf(q.n); s.p = q.p; s.n = q.n; s.v = q.v; s.r = Math.atan2(dot(a, crossp(q.n, r)), dot(a, r)); }
+  const gaze = (x, y) => { const h = screen(at3(bones[2], [0, R.face.y, 0])); look = [clamp((x - h[0]) / 170, -.7, .7), clamp((h[1] - y) / 170, -.8, .8)]; lookFor = .7; };
+  function grab(e, x, y) {
+    canvas.setPointerCapture(e.pointerId); stick.fingers.set(e.pointerId, [x, y]); const s0 = stick.list[stick.chosen];
+    if (stick.fingers.size === 2 && s0) { const [a, b] = [...stick.fingers.values()]; stick.pinch = { l: hypot(a[0] - b[0], a[1] - b[1]), a: Math.atan2(b[1] - a[1], b[0] - a[0]), s: s0.s, r: s0.r }; stick.drag = null; return; }
+    if (stick.fingers.size > 1) return; const q = pick(x, y); if (!q) { stick.drag = { x, cam: camTo }; return; }
+    const i = onto(q); if (i >= 0) { const s = stick.list[i], p = screen(skinned(s.v)); stick.chosen = i; stick.drag = { s, dx: p[0] - x, dy: p[1] - y }; s.pop.v += 3; } else if (s0) { slide(s0, q); stick.drag = { s: s0, dx: 0, dy: 0 }; s0.pop.v += 3; } gaze(x, y); api.onStick(outfit.stickers, stick.chosen >= 0);
+  }
+  function drag(e, x, y) {
+    stick.fingers.set(e.pointerId, [x, y]); const s = stick.list[stick.chosen], g = stick.drag;
+    if (stick.pinch && s && stick.fingers.size > 1) { const [a, b] = [...stick.fingers.values()], k = stick.pinch; s.s = clamp(k.s * hypot(a[0] - b[0], a[1] - b[1]) / max(20, k.l), .2, .8); s.r = wrap(k.r - Math.atan2(b[1] - a[1], b[0] - a[0]) + k.a); return; }
+    if (g?.s) { const q = pick(x + g.dx, y + g.dy); if (q) slide(g.s, q); gaze(x, y); } else if (g) camTo = g.cam - (x - g.x) * .011;
+  }
+  function drop(e) { if (!stick.fingers.delete(e.pointerId)) return; const s = stick.pinch ? stick.list[stick.chosen] : stick.drag?.s; if (stick.pinch) { if (stick.fingers.size) return; stick.pinch = null; } stick.drag = null; if (s) { feel(s); tell(); } }
   let down = null; const spot = (e) => { const r = canvas.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
-  canvas.addEventListener('pointerdown', (e) => { if (!M) return; const [x, y] = spot(e); down = { x, y, x0: x, far: 0, hit: under(x, y), cam: camTo }; canvas.setPointerCapture(e.pointerId); if (down.hit.body) { touch = poke = down.hit.body; dentTo = .11; ring = 0; look = [down.hit.dx, down.hit.dy]; lookFor = 1.6; S.sq.v -= .5; } }, on);
-  canvas.addEventListener('pointermove', (e) => { if (!M) return; const [x, y] = spot(e); if (!down) { if (e.pointerType === 'mouse') { const h = screen(at3(bones[2], [0, R.face.y, 0])); look = [clamp((x - h[0]) / 260, -1, 1), clamp((h[1] - y) / 260, -1, 1)]; lookFor = 1.2; } return; }
+  canvas.addEventListener('pointerdown', (e) => { if (!M) return; const [x, y] = spot(e); if (stick.on) return grab(e, x, y); { const q = stick.list.length && pick(x, y), s = q && stick.list[onto(q)]; if (s) s.pop.v += 7; } down = { x, y, x0: x, far: 0, hit: under(x, y), cam: camTo }; canvas.setPointerCapture(e.pointerId); if (down.hit.body) { touch = poke = down.hit.body; dentTo = .11; ring = 0; look = [down.hit.dx, down.hit.dy]; lookFor = 1.6; S.sq.v -= .5; } }, on);
+  canvas.addEventListener('pointermove', (e) => { if (!M) return; const [x, y] = spot(e); if (stick.on && stick.fingers.has(e.pointerId)) return drag(e, x, y); if (!down) { if (e.pointerType === 'mouse') { const h = screen(at3(bones[2], [0, R.face.y, 0])); look = [clamp((x - h[0]) / 260, -1, 1), clamp((h[1] - y) / 260, -1, 1)]; lookFor = 1.2; } return; }
     down.far += hypot(x - down.x, y - down.y); down.x = x; down.y = y; if (down.hit.body && down.far > 14) { if (!petting) api.onPet(); petting = .7; const u = under(x, y); if (u.body) { look = [u.dx, u.dy]; lookFor = .8; if (ring > .5) { ring = 0; touch = u.body; } poke = u.body; dentTo = .06; } } else if (!down.hit.body && down.far > 10) camTo = clamp(down.cam - (x - down.x0) * .008, -1.2, 1.2); }, on);
   const lift = () => { dentTo = 0; if (!down) return; const { hit, far } = down; down = null; camTo = 0; if (far > 14) return; if (hit.hand) reach = { side: hit.hand, t: 0 }; else if (hit.floor !== undefined && !speech && mood === 'calm') walkTo(hit.floor); else if (hit.body) { S.sq.v += 1.2; blinkIn = 0; } };
-  canvas.addEventListener('pointerup', lift, on); canvas.addEventListener('pointercancel', () => { down = null; camTo = 0; dentTo = 0; }, on);
+  canvas.addEventListener('pointerup', (e) => (stick.on ? drop(e) : lift()), on); canvas.addEventListener('pointercancel', (e) => { if (stick.on) return drop(e); down = null; camTo = 0; dentTo = 0; }, on);
 
   async function dress() {
-    if (!M) return; const mine = ++dressing, body = BODY[id] ?? id, get = (n) => wearOf(body, n), got = await Promise.all([...[outfit.head, outfit.neck, outfit.face].filter(Boolean).map(get), ...outfit.stickers.map((n, i) => get('sticker' + i).then((w) => ({ ...w, art: art.indexOf(n) })))]); if (mine === dressing) worn = got;
+    if (!M) return; const mine = ++dressing, body = BODY[id] ?? id, get = (n) => wearOf(body, n), got = await Promise.all([...[outfit.head, outfit.face].filter(Boolean).map(get)]); if (mine === dressing) worn = got;
   }
   function become(next) {
-    id = next; R = FORMS[id]; H = HEROES[id]; M = meshes[BODY[id] ?? id]; worn = []; Object.assign(at, { x: 0, z: 0, vx: 0, mx: 0, mz: 0, top: R.height, half: R.wide / 2 }); walk = idle = reach = null; S.kit.x = S.kit.p = 0;
+    id = next; R = FORMS[id]; H = HEROES[id]; M = meshes[BODY[id] ?? id]; worn = []; stick.saved = ''; restick(); Object.assign(at, { x: 0, z: 0, vx: 0, mx: 0, mz: 0, top: R.height, half: R.wide / 2 }); walk = idle = reach = null; S.kit.x = S.kit.p = 0;
     for (const s of 'LR') S.len[s] = spring(R.arm.l), S[s].forEach((q, i) => { q.x = q.to = R.arm.hang[i] * R.arm.l * (i ? 1 : s === 'L' ? -1 : 1); q.v = q.o = q.ov = q.tv = 0; }); skeleton(0);
   }
   api = {
@@ -335,7 +386,16 @@ arm(s, sh, hand, turn3(rotC, val(S['E' + s])), soften(s + 'e', clear(R.arm.palm 
     /** Скачать модель заранее. */ prefetch: model,
     /** Для лаборатории: повернуть камеру и показать одну позу. */ yaw(v) { camYaw = camTo = v; }, show(name) { walk = idle = null; posed = true; take(name, true); },
     async setHero(next) { api.wanted = next; await model(next); if (api.wanted !== next) return; if (next !== id) become(next); things().catch(api.onItemError); await dress().catch(api.onItemError); }, // без шляпы питомец всё равно выходит
-    /** Наряд: { head, neck, face, stickers } — id из каталога приложения. */ wear(o) { Object.assign(outfit, o); return dress(); },
+    /** Наряд: { head, neck, face } — id из каталога, neck здесь летает вокруг; stickers — [{ id, p, s, r }], без p место выберем сами. */ wear(o) { Object.assign(outfit, o); restick(); return dress(); },
+    onStick() {}, get stickers() { return saved(); },
+    /** Режим наклеек: питомец стоит смирно, палец двигает наклейку, рядом с питомцем — поворачивает его. */
+    setSticking(on) { if (stick.on === on) return; stick.on = on; stick.chosen = -1; stick.drag = stick.pinch = down = null; stick.fingers.clear(); if (on) { walk = idle = reach = null; take('stand'); } else { camYaw = ((camYaw + PI) % (2 * PI) + 2 * PI) % (2 * PI) - PI; camTo = 0; idleIn = 2; } },
+    /** Что делают кнопки под питомцем. */
+    stick: {
+      add(name) { if (!M || stick.list.length >= MAX) return; const s = place({ id: name }); if (!s) return; stick.list.push(s); stick.chosen = stick.list.length - 1; s.pop.x = s.pop.p = .2; feel(s); tell(); },
+      size(k) { const s = stick.list[stick.chosen]; if (s) { s.s = clamp(s.s * k, .2, .8); s.pop.v += k > 1 ? 2 : -2; tell(); } }, spin(a) { const s = stick.list[stick.chosen]; if (s) { s.r = wrap(s.r + a); s.pop.v += 1.5; tell(); } },
+      remove() { if (stick.chosen < 0) return; stick.list.splice(stick.chosen, 1); stick.chosen = -1; S.sq.v += .8; tell(); }, around() { camTo = (Math.round(camTo / (PI / 2)) + 1) * PI / 2; },
+    },
     /** 'original' — свои цвета, id из COATS или '#rrggbb'. */
     setCoat(name) { const own = /^#[0-9a-f]{6}$/i.test(name), c = COATS.find((x) => x.id === name); if (!own && !c && name !== 'original') throw RangeError('Нет цвета ' + name); outfit.coat = name; if (name === 'original') return; const a = rgb(own ? name : c.c[0]); dyeTo = [a, own ? a.map((v) => v * .72) : rgb(c.c[1])]; if (dyed < .01) dye = dyeTo; },
     setScene(name) { const c = SCENES.find((x) => x.id === name); if (!c) throw RangeError('Нет фона ' + name); outfit.scene = name; sceneTo = c; },

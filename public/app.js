@@ -1,4 +1,5 @@
-import { CATALOG, createPets, STICKERS } from './pets.js';
+import { CATALOG, createPets, isBall, onFur, shownAs, STICKERS, toggleOnFur } from './pets.js';
+import { stickBar } from './sticking.js';
 import { LANGS, pickLang } from './lang.js';
 import { asking, gapOf, LESSONS, openCheck, partOf, pickLesson, stageOf } from './lessons.js';
 import { inWeek, lockOf, offerOf, PER_WEEK, TROPHIES } from './rewards.js';
@@ -74,7 +75,7 @@ const planned = () => {
 };
 $('[name=remind]').onchange = (e) => { $('#plan').hidden = !e.target.checked; };
 /** Название вещи, цвета или питомца. Русские названия лежат в самом каталоге. */
-const nameOf = (part, o) => T.names?.[part][o.id] ?? o.name;
+const nameOf = (part, o) => T.names?.[shownAs(part, me?.pet)][o.id] ?? o.name;
 
 // ---------- экраны ----------
 const screens = ['loading', 'error', 'login', 'consent', 'choose', 'story', 'report', 'home'];
@@ -122,6 +123,12 @@ function prepare(opts) {
     onBusy(k) {
       $('#coming').hidden = k === null;
       steps($('#coming .paws'), k ?? 0);
+    },
+    onStick(list, chosen) {
+      const moved = JSON.stringify(list) !== JSON.stringify(me.look.stickers);
+      me.look = { ...me.look, stickers: list };
+      drawStick(chosen);
+      if (moved) saveLook();
     },
     onError(e, what) {
       console.warn(e);
@@ -356,7 +363,7 @@ function begin(topic, question) {
 
 function openHome() {
   show('home');
-  $('#closet').hidden = true; // проверка памяти может начаться, пока ребёнок наряжает питомца
+  closeCloset(); // проверка памяти может начаться, пока ребёнок наряжает питомца
   stopPlaying();
   teaching = null;
   checking = null;
@@ -511,7 +518,7 @@ async function speak(sound, text, mood, voice = spoken) {
 /** Вещь каталога по ключу «часть/id». */
 const thing = (key) => {
   const [part, id] = key.split('/');
-  return { part, ...CATALOG[part].find((o) => o.id === id) };
+  return { part, ...CATALOG[shownAs(part, me.pet)].find((o) => o.id === id) };
 };
 const today = () => new Date().toLocaleDateString('sv');
 
@@ -824,32 +831,56 @@ $('#open-closet').onclick = () => {
   inset($('#closet'));
 };
 $('#closet .main').onclick = () => {
-  $('#closet').hidden = true;
+  closeCloset();
   $('#home').hidden = false;
   closeUp(state !== 'idle'); // ответ может ещё звучать
 };
 
+function closeCloset() {
+  $('#closet').hidden = true;
+  pets?.setSticking(false);
+}
+
+/** Наклейки на малыше ставят пальцем: под питомцем кнопки, а сам он стоит смирно. */
+let bar;
+const byHand = () => tab === 'stickers' && isBall(me.pet);
+function drawStick(chosen) {
+  const count = me.look.stickers?.length ?? 0;
+  bar?.show(count, chosen);
+  if (byHand()) for (const b of $('.items').children) b.disabled = count >= CATALOG.maxStickers;
+}
+
 function drawCloset() {
   $('.tabs').replaceChildren(Object.assign(document.createElement('button'), { textContent: T.ui.pet, onclick: changePet }), ...PARTS.map((id) => {
-    const b = Object.assign(document.createElement('button'), { textContent: T.tabs[id], ariaPressed: id === tab });
+    const b = Object.assign(document.createElement('button'), { textContent: T.tabs[shownAs(id, me.pet)], ariaPressed: id === tab });
     b.onclick = () => { tab = id; drawCloset(); };
     return b;
   }));
-  const worn = [me.look[tab] ?? { coat: 'original', scene: 'sky' }[tab] ?? []].flat();
-  $('.items').replaceChildren(...CATALOG[tab].map((o) => {
+  const worn = tab === 'stickers' ? (byHand() ? [] : onFur(me.look.stickers)) : [me.look[tab] ?? { coat: 'original', scene: 'sky' }[tab] ?? []].flat();
+  $('.items').replaceChildren(...CATALOG[shownAs(tab, me.pet)].map((o) => {
     const lock = worn.includes(o.id) ? null : lockOf(tab, o.id, me); // надетое можно снять
     const b = Object.assign(document.createElement('button'), { ariaPressed: worn.includes(o.id), disabled: !!lock });
     b.innerHTML = `<i>${o.icon ?? ''}</i><span></span>`;
     if (o.swatch) $('i', b).style.background = o.swatch;
     $('span', b).textContent = lock ? T.locks[lock] : nameOf(tab, o);
-    b.onclick = () => wear(o.id, worn);
+    b.onclick = () => (byHand() ? pets.stick('add', o.id) : wear(o.id, worn));
+    if (byHand()) b.removeAttribute('aria-pressed');
     return b;
   }));
+  $('#closet .stick')?.remove();
+  bar = null;
+  if (byHand()) {
+    bar = stickBar(T.stick, (...a) => pets.stick(...a));
+    $('#closet').prepend(bar.node);
+    drawStick(false);
+  }
+  pets.setSticking(byHand());
+  inset($('#closet'));
 }
 
 /** К выбору питомца. Наряд остаётся: он хранится отдельно от питомца. */
 function changePet() {
-  $('#closet').hidden = true;
+  closeCloset();
   leaveTalk();
   openChoose();
 }
@@ -858,7 +889,7 @@ let saving = Promise.resolve();
 function wear(id, worn) {
   const on = worn.includes(id);
   const value = tab === 'coat' || tab === 'scene' ? id
-    : tab === 'stickers' ? (on ? worn.filter((x) => x !== id) : [...worn, id].slice(-3))
+    : tab === 'stickers' ? toggleOnFur(me.look.stickers, id)
       : on ? null : id;
   me.look = { ...me.look, [tab]: value };
   pets.setOutfit(me.look);

@@ -18,7 +18,7 @@ import { POST as webhook } from '../api/telegram-webhook.js';
 import { LANGS, langOf, pickLang } from '../public/lang.js';
 import { asking, asksOf, CHECK_SAY, gapOf, LESSONS, openCheck, partOf, pickLesson, replying, stageOf } from '../public/lessons.js';
 import { GIFTS, inWeek, lockOf, offerOf, TROPHIES, weeksOf } from '../public/rewards.js';
-import { CATALOG, petId } from '../public/pets.js';
+import { CATALOG, onFur, petId, shownAs, toggleOnFur } from '../public/pets.js';
 
 test('Прежние питомцы стали монстрами, цвет Мята остался цветом', () => {
   assert.deepEqual(PETS, ['snezhok', 'mila', 'ugolek', 'gromych', 'zhuzha', 'pik']);
@@ -83,7 +83,23 @@ test('наряд: подарки и награды закрыты, пока не
   assert.deepEqual(checkLook({ head: 'crown' }, { ...NONE, lessons: { day: recalled('day') } }), { head: 'crown' });
   assert.equal(checkLook({ head: 'cap' }, { ...NONE, lessons: { day: recalled('day'), hedgehog: recalled('hedgehog') } }), null);
   assert.deepEqual(checkLook({ stickers: ['star', 'heart'] }, NONE), { stickers: ['star', 'heart'] });
-  for (const bad of [{ stickers: ['star', 'star', 'star', 'star'] }, { stickers: 'star' }, { head: 'nope' }, { moods: 'calm' }, { constructor: 'x' }]) assert.equal(checkLook(bad, NONE), null);
+  for (const bad of [{ stickers: Array(11).fill('star') }, { stickers: 'star' }, { head: 'nope' }, { moods: 'calm' }, { constructor: 'x' }]) assert.equal(checkLook(bad, NONE), null);
+});
+
+test('наклейки: место, размер и поворот сохраняются, неверные не проходят, на монстре ничего не теряется', () => {
+  const at = { id: 'cat', p: [.12345, .5, .9], s: .42, r: -.2 };
+  assert.deepEqual(checkLook({ stickers: [at, 'star', { id: 'moon' }] }, NONE), { stickers: [{ ...at, p: [.123, .5, .9] }, 'star', { id: 'moon' }] });
+  for (const bad of [{ ...at, id: 'nope' }, { ...at, p: [0, 1] }, { ...at, p: [0, 1, 9] }, { ...at, p: [0, 1, '1'] }, { ...at, s: 5 }, { ...at, s: undefined }, { ...at, r: NaN }, null, 7]) assert.equal(checkLook({ stickers: [bad] }, NONE), null, JSON.stringify(bad));
+  assert.ok(!('x' in checkLook({ stickers: [{ ...at, x: 1 }] }, NONE).stickers[0]));
+  const list = [at, { ...at, r: 1 }, { ...at, id: 'eye' }, 'star', 'heart'];
+  assert.deepEqual(onFur(list), ['cat', 'eye', 'star']);
+  assert.deepEqual(toggleOnFur(list, 'moon'), ['moon', ...list]);
+  assert.deepEqual(toggleOnFur(list, 'cat'), list.slice(2));
+});
+
+test('вокруг малыша: у каждой вещи на шею есть своя летающая', () => {
+  assert.deepEqual(CATALOG.around.map((o) => o.id).sort(), CATALOG.neck.map((o) => o.id).sort());
+  assert.deepEqual([shownAs('neck', 'mila'), shownAs('neck', 'gromych'), shownAs('head', 'mila')], ['around', 'neck', 'head']);
 });
 
 test('наряд: надетое остаётся и снимается, даже если вещь закрыта', () => {
@@ -120,7 +136,7 @@ test('языки: у всех одинаковый набор текстов, н
     assert.deepEqual(shape(rest), shape(ru), l);
     for (const n of [0, 1, 2, 5, 21]) for (const f of [rest.greet, (k) => rest.week.label(k, 2)]) assert.doesNotMatch(f(n), /undefined|NaN/);
     assert.deepEqual(Object.keys(rest.locks).sort(), ['cap', 'crown', 'gift', 'medal']);
-    if (l !== 'ru') for (const part of ['pets', 'coat', 'scene', 'head', 'neck', 'face', 'stickers']) assert.deepEqual(Object.keys(names[part]).sort(), CATALOG[part].map((o) => o.id).sort(), `${l} ${part}`);
+    if (l !== 'ru') for (const part of ['pets', 'coat', 'scene', 'head', 'neck', 'around', 'face', 'stickers']) assert.deepEqual(Object.keys(names[part]).sort(), CATALOG[part].map((o) => o.id).sort(), `${l} ${part}`);
   }
   const html = readFileSync(new URL('../public/index.html', import.meta.url), 'utf8');
   for (const [, key] of html.matchAll(/data-(?:t|label|hint)="(\w+)"/g)) assert.ok(ru.ui[key], key);
