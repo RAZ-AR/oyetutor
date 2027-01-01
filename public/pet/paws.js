@@ -1,17 +1,17 @@
-// Зефир: свой пушистый зверь на четырёх лапах. Вид — zefir-look.js, движение — mover.js, вещи — zefir-wear.js.
+// Звери на скелете: Зефир и Тинто. Кто чем отличается — paws-cast.js, вид — paws-look.js, движение — mover.js, вещи — paws-wear.js.
 // Здесь характер: чем занят, что чувствует, как слушает и говорит. Ребёнок важнее игры: заговорили — бросает всё, подходит и садится.
 import * as THREE from './vendor/three.module.js';
 import { GLTFLoader } from './vendor/GLTFLoader.js';
 import { backdrop } from './backdrop.js';
 import { clamp, createMover, rnd, spring, wrap } from './mover.js';
 import { COATS as DYES, SCENES } from './themes.js';
-import { ball as eyeball, fur, lid, plush, U } from './zefir-look.js';
-import { wardrobe } from './zefir-wear.js';
+import { CAST } from './paws-cast.js';
+import { around } from './paws-around.js';
+import { createLook } from './paws-look.js';
+import { wardrobe } from './paws-wear.js';
 import { STICKERS } from '../pets.js';
 import { createStickers } from './stickers.js';
 
-/** Свои окрасы: спина, хвост, узор; последнее — 0 мягкий переход, 1 полоски, 2 пятнышки. */
-const OWN = { cream: [0xfff0d8, 0xffdcb8, 0xf6c79c, 0], mint: [0xb9f2dc, 0x86d8e8, 0x58bfae, 1], rose: [0xffc6dc, 0xe3b6ff, 0xff8fb8, 2], sky: [0xbfe0ff, 0xa9b6ff, 0x6f9df0, 1], peach: [0xffd2a8, 0xffa9a0, 0xff8a63, 2], lilac: [0xdcc8ff, 0xffb9e6, 0xa583f0, 0], lemon: [0xfff0a0, 0xc8f0a0, 0xf2b93c, 1] };
 /**
  * Чувства. open, smile, oo — рот; brow, cheek — брови и щёки; lid, low — веки сверху и снизу; sad — веко к виску вниз (меньше нуля — сердито);
  * pupil — зрачок; blush — румянец; ear (+ вверх), odd — левое ухо выше; tail (+ вниз), wag — хвост; pitch (+ нос вниз), roll — голова; look — взгляд мимо; coat — окрас.
@@ -35,10 +35,12 @@ const FEEL = {
   sleepy: { smile: .25, lid: .74, sad: .25, blush: .3, ear: -.4, wag: 0, pitch: .08, coat: 'lilac' },
   play: { smile: .7, open: .12, lid: 0, pupil: .74, ear: .7, wag: .9, blush: .4 },
 };
-const FOV = 28, TAN = Math.tan(FOV * Math.PI / 360), HIGH = 1.62, WIDE = 1.5, HEAD_TOP = 1.16, V = (...a) => new THREE.Vector3(...a), pick = (a) => a[Math.floor(Math.random() * a.length)];
+const FOV = 28, TAN = Math.tan(FOV * Math.PI / 360), V = (...a) => new THREE.Vector3(...a), pick = (a) => a[Math.floor(Math.random() * a.length)];
 
-/** canvas, папка моделей, hero не нужен: Зефир один. lost — графика остановилась, после возврата start вызывают заново. onProgress — доля загрузки. */
+/** canvas, папка моделей, hero — имя из CAST: у каждого зверя свой движок. lost — графика остановилась, после возврата start вызывают заново. onProgress — доля загрузки. */
 export async function start(canvas, base, hero, lost = () => {}, onProgress = () => {}) {
+  const cast = CAST[hero], OWN = cast.coats, HIGH = cast.high, HEAD_TOP = cast.top, { U, plush, fur, hide, ball: eyeball, lid } = createLook();
+  let WIDE = cast.wide;
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches, off = new AbortController(), on = { signal: off.signal }; let dead = false;
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: 'high-performance', preserveDrawingBuffer: /shot/.test(location.hash) });
   canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); dead = true; renderer.setAnimationLoop(null); off.abort(); renderer.dispose(); lost(Error('Графика остановилась')); }, on);
@@ -53,54 +55,56 @@ export async function start(canvas, base, hero, lost = () => {}, onProgress = ()
     const t = new THREE.CanvasTexture(c); t.mapping = THREE.EquirectangularReflectionMapping; t.colorSpace = THREE.SRGBColorSpace; const p = new THREE.PMREMGenerator(renderer); scene.environment = p.fromEquirectangular(t).texture; p.dispose(); t.dispose(); }
 
   // ---------- загрузка
-  const SIZE = { 'zefir/body.glb.gz': 1.44e6, 'zefir/hair.gz': 2.32e6 }, TOTAL = 3.76e6, got = {};
+  const SIZE = Object.fromEntries(cast.files.map((f, i) => [f, cast.bytes[i]])), TOTAL = cast.bytes.reduce((a, b) => a + b), got = {};
   const grab = async (file) => {
     const res = await fetch(base + file); if (!res.ok) throw Error('Не загрузился ' + file); const parts = [], r = res.body.getReader(); let n = 0;
     for (let c; !(c = await r.read()).done;) { parts.push(c.value); n += c.value.length; if (SIZE[file]) { got[file] = Math.min(SIZE[file], n); onProgress(Math.min(1, Object.values(got).reduce((a, b) => a + b, 0) / TOTAL)); } }
     const raw = await new Blob(parts).arrayBuffer(), h = new Uint8Array(raw, 0, 2); return h[0] === 31 && h[1] === 139 ? new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer() : raw; };
-  const [glb, hair, meta] = await Promise.all([grab('zefir/body.glb.gz'), grab('zefir/hair.gz'), fetch(base + 'zefir/body.json').then((r) => { if (!r.ok) throw Error('Не загрузился body.json'); return r.json(); })]);
+  const [meta, glb, hair] = await Promise.all([fetch(base + hero + '/body.json').then((r) => { if (!r.ok) throw Error('Не загрузился body.json'); return r.json(); }), ...cast.files.map(grab)]);
   const gltf = await new GLTFLoader().parseAsync(glb, ''), M = createMover({ gltf, meta, camera, calm }), { S, P, L, bone } = M; scene.add(M.body);
 
   // ---------- тело, мех, глаза
-  U.uShM.value = key.shadow.matrix; U.uNose.value.set(...meta.nose); meta.cheeks.forEach((c, i) => U.uCheek.value[i].set(...c)); meta.eyes.forEach((e, i) => U.uEye.value[i].set(...e.c, e.r)); U.uWave.value = 9;
+  U.uShM.value = key.shadow.matrix; U.uNose.value.set(...meta.nose); meta.cheeks.forEach((c, i) => U.uCheek.value[i].set(...c)); meta.eyes.forEach((e, i) => U.uEye.value[i].set(...e.c, e.r)); U.uWave.value = 9; U.uNoseOn.value = cast.beak ? 0 : 1; U.uSkin.value.setRGB(...(cast.skin ?? [1, 1, 1]));
   const morph = []; let skin; gltf.scene.traverse((o) => { if (!o.isMesh) return; if (o.morphTargetDictionary) morph.push(o); const k = o.material.name.split('.')[0]; if (k === 'skin') skin = o;
     else if (k === 'mouth') { const uv = o.geometry.attributes.uv, c = new Float32Array(uv.count * 3); for (let i = 0; i < uv.count; i++) { const v = uv.getY(i), e = Math.min(v, 1 - v), q = Math.exp(-Math.max(0, e - .02) * 9); c.set([.10 + .50 * q, .012 + .10 * q, .03 + .13 * q], i * 3); } o.geometry.setAttribute('color', new THREE.BufferAttribute(c, 3)); o.material = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }); }
+    else if (k === 'dark') o.material = new THREE.MeshBasicMaterial({ color: 0x4a1420 });
+    else if (k === 'beak') { o.material = new THREE.MeshPhysicalMaterial({ color: cast.beak, roughness: .38, clearcoat: .5, clearcoatRoughness: .3, envMapIntensity: .5 }); o.castShadow = true; }
     else o.material = new THREE.MeshPhysicalMaterial(k === 'tongue' ? { color: 0xf08a94, roughness: .45, clearcoat: .6, clearcoatRoughness: .3, envMapIntensity: .3 } : { color: 0xfffaf0, roughness: .3, clearcoat: .5, envMapIntensity: .4 }); });
   skin.castShadow = true; skin.material = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
-  const names = skin.skeleton.bones.map((b) => b.name.replace(/[._]/g, '')), order = meta.joints.map((j) => names.indexOf(j.replace('.', ''))), short = plush(skin), long = fur(hair, meta.hair, skin, meta, order); skin.parent.add(short, long);
+  const names = skin.skeleton.bones.map((b) => b.name.replace(/[._]/g, '')), order = meta.joints.map((j) => names.indexOf(j.replace('.', ''))), short = cast.fur ? plush(skin) : hide(skin), long = cast.fur ? fur(hair, meta.hair, skin, meta, order) : { userData: { quality() {} } }; skin.parent.add(short); if (cast.fur) skin.parent.add(long);
   // глаза, веки, усы и шляпы живут на кости головы, но заданы в позе покоя
   const H = new THREE.Group(); H.matrixAutoUpdate = false; H.matrix.copy(skin.skeleton.boneInverses[names.indexOf('head')]); bone.head.add(H);
   const Up = V(0, 1, 0), O0 = V(), eyes = meta.eyes.map((e) => { const at = new THREE.Group(), dir = V(...e.dir), m4 = new THREE.Matrix4(); at.position.set(...e.c); at.quaternion.setFromRotationMatrix(m4.lookAt(dir, O0, Up)); const aim = new THREE.Group(), fwd = dir.clone().multiplyScalar(.7).add(V(0, .02, .7)).normalize(); aim.quaternion.copy(at.quaternion).invert().multiply(new THREE.Quaternion().setFromRotationMatrix(m4.lookAt(fwd, O0, Up)));
-    const b = new THREE.Mesh(new THREE.SphereGeometry(e.r, 48, 32), eyeball()); aim.add(b); const up = lid(e.r * 1.04, .10), low = lid(e.r * 1.03, .07), tilt = new THREE.Group(); tilt.add(up, low); at.add(aim, tilt); H.add(at); return { b, up, low, tilt, s: Math.sign(e.dir[0]) || 1 }; });
-  { const mat = new THREE.MeshStandardMaterial({ color: 0xfffaf2, transparent: true, opacity: .8, roughness: .4, side: THREE.DoubleSide }); for (const s of [-1, 1]) for (let i = 0; i < 5; i++) { const y = meta.nose[1] - .045 - (i % 3) * .016, x = s * (.070 + .012 * (i >> 1)), z = meta.nose[2] - .030 - .010 * (i >> 1), l = .22 - .02 * (i % 3), c = new THREE.QuadraticBezierCurve3(V(x, y, z), V(x + s * l * .55, y - .02 + .025 * (1 - i % 3), z + .02), V(x + s * l, y - .07 + .04 * (1 - i % 3), z - .09)), w = new THREE.Mesh(new THREE.TubeGeometry(c, 12, .0013, 4), mat); w.renderOrder = 5; H.add(w); } }
-  const wear = wardrobe({ base, grab, skin, meta, H, U });
+    const b = new THREE.Mesh(new THREE.SphereGeometry(e.r, 48, 32), eyeball()); aim.add(b); const up = lid(e.r * 1.04, .10, cast.fur), low = lid(e.r * 1.03, .07, cast.fur), tilt = new THREE.Group(); tilt.add(up, low); at.add(aim, tilt); H.add(at); return { b, up, low, tilt, s: Math.sign(e.dir[0]) || 1 }; });
+  if (cast.whiskers) { const mat = new THREE.MeshStandardMaterial({ color: 0xfffaf2, transparent: true, opacity: .8, roughness: .4, side: THREE.DoubleSide }); for (const s of [-1, 1]) for (let i = 0; i < 5; i++) { const y = meta.nose[1] - .045 - (i % 3) * .016, x = s * (.070 + .012 * (i >> 1)), z = meta.nose[2] - .030 - .010 * (i >> 1), l = .22 - .02 * (i % 3), c = new THREE.QuadraticBezierCurve3(V(x, y, z), V(x + s * l * .55, y - .02 + .025 * (1 - i % 3), z + .02), V(x + s * l, y - .07 + .04 * (1 - i % 3), z - .09)), w = new THREE.Mesh(new THREE.TubeGeometry(c, 12, .0013, 4), mat); w.renderOrder = 5; H.add(w); } }
+  const wear = wardrobe({ grab, skin, meta, H, U, cast }), halo = cast.round ? around({ scene, grab, size: cast.round, state: () => ({ at: new THREE.Vector3(S.x, 0, S.z), top: at('top'), hand: bone.handL.getWorldPosition(new THREE.Vector3()), hidden: S.pose === 'lie' }) }) : null, ringing = () => halo?.set(look.neck);
 
   // ---------- наклейки пальцем: питомец стоит смирно и поворачивается за пальцем
-  const view = new THREE.Matrix4(), UNIT = .58, hands = createStickers(canvas, { ids: Object.keys(STICKERS), skin: () => wear.flat, up: [0, 1, 0], front: [0, 0, 1], unit: UNIT, ring: true, view: () => -(held ?? S.face ?? S.yaw), to: ([x, y, z]) => [x * .5, y * .66, z * .62], from: ([x, y, z]) => [x / .5, y / .66, z / .62],
-    spots: () => [[0, .36], [-.12, .44], [.12, .44], [0, 1.06], [-.2, .74], [.2, .74], [-.34, 1.24], [.34, 1.24], [-.1, .28], [.1, .28]], mats: () => skin.skeleton.bones.map((b, i) => view.copy(camera.projectionMatrix).multiply(camera.matrixWorldInverse).multiply(b.matrixWorld).multiply(skin.skeleton.boneInverses[i]).multiply(skin.bindMatrix).toArray()),
+  const UN = cast.units ?? [.5, .66, .62], view = new THREE.Matrix4(), UNIT = .58, hands = createStickers(canvas, { ids: Object.keys(STICKERS), skin: () => wear.flat, up: [0, 1, 0], front: [0, 0, 1], unit: UNIT, ring: true, view: () => -(held ?? S.face ?? S.yaw), to: ([x, y, z]) => [x * UN[0], y * UN[1], z * UN[2]], from: ([x, y, z]) => [x / UN[0], y / UN[1], z / UN[2]],
+    spots: () => cast.spots ?? [[0, .36], [-.12, .44], [.12, .44], [0, 1.06], [-.2, .74], [.2, .74], [-.34, 1.24], [.34, 1.24], [-.1, .28], [.1, .28]], mats: () => skin.skeleton.bones.map((b, i) => view.copy(camera.projectionMatrix).multiply(camera.matrixWorldInverse).multiply(b.matrixWorld).multiply(skin.skeleton.boneInverses[i]).multiply(skin.bindMatrix).toArray()),
     turn(a) { M.S.yaw += a; held = null; }, feel() { stroke = .7; M.flick(2); }, gaze(x, y) { M.ptr.x = x / canvas.clientWidth * 2 - 1; M.ptr.y = 1 - y / canvas.clientHeight * 2; M.ptr.t = T; }, tell(l, one) { look.stickers = l; api.onStick(l, one); } }); let held = null;
   /** Стоит боком, как поставили. held — куда повернуться по кнопке. */
   function* still() { yield* M.go(0, .1, { tol: .2, max: 4 }); yield* M.face(toCam, 2); for (;;) { if (held !== null) { const a = held; held = null; S.face = a; for (let t = 0; t < 4 && held === null && Math.abs(wrap(a - S.yaw)) > .14; t += dt) yield; S.face = null; } yield; } }
 
   // ---------- окрас: новый цвет бежит волной от носа к хвосту
   const look = { coat: 'original', scene: 'sky', head: null, neck: null, face: null, stickers: [] }; let coat = '', waiting = null;
-  const mixed = (a, b, k) => new THREE.Color(a).lerp(new THREE.Color(b), k), dye = (id) => { if (OWN[id]) return OWN[id]; const own = /^#/.test(id), c = own ? [id, id] : DYES.find((x) => x.id === id).c, i = own ? 0 : DYES.findIndex((x) => x.id === id); return [mixed(c[0], '#ffffff', .12), mixed(c[0], c[1], .55), c[1], i % 3]; };
+  const mixed = (a, b, k) => new THREE.Color(a).lerp(new THREE.Color(b), k), dye = (id) => { if (OWN[id]) return OWN[id]; if (id.startsWith('scene ')) return cast.scene[id.slice(6)]; const own = /^#/.test(id), c = own ? [id, id] : DYES.find((x) => x.id === id).c, i = own ? 0 : DYES.findIndex((x) => x.id === id); return [mixed(c[0], '#ffffff', .12), mixed(c[0], c[1], .55), c[1], i % 3]; };
   function paint(id, fast) { if (id === coat) { waiting = null; return; } if (!fast && U.uWave.value < 1.5) { waiting = id; return; } coat = id; waiting = null; const d = dye(id); ['uA', 'uB', 'uC'].forEach((k, j) => { U[k].value[0].copy(U[k].value[1]); U[k].value[1].set(d[j]); if (fast) U[k].value[0].copy(U[k].value[1]); }); U.uKind.value.set(fast ? d[3] : U.uKind.value.y, d[3]); U.uWave.value = fast ? 9 : -.85; }
-  const recolor = (fast) => paint(look.coat === 'original' ? FEEL[mood].coat ?? 'cream' : look.coat, fast);
+  const recolor = (fast) => paint(look.coat === 'original' ? FEEL[mood].coat ?? (cast.scene ? 'scene ' + look.scene : 'cream') : look.coat, fast);
 
   // ---------- состояние
   let mood = 'calm', T = 0, dt = 0, speech = null, level = 0, close = false, lamp = 0, inset = [0, 0], insetTo = [0, 0], zoom = 1, fast = true, said = null, px = 200, hat = 0, tap = null, stroke = 0, fluffT = -9, blinkAt = 1.5, started = false; const sp2 = (hz, z) => { const s = { x: 0, v: 0, to(t, h) { const n = Math.ceil(h / .012), q = spring(hz, z); for (let i = 0; i < n; i++) { q.x = s.x; q.v = s.v; q.to(t, h / n); s.x = q.x; s.v = q.v; } return s.x; } }; return s; };
   const F = {}, HZ = { open: 2.6, oo: 2.6, lid: 3, pupil: 1.4, blush: .9, sad: 1.6, brow: 2, smile: 1.8 }; for (const k in CALM) if (typeof CALM[k] === 'number') { F[k] = sp2(HZ[k] ?? 1.5, .85); F[k].x = CALM[k]; }
   const puff = sp2(1.7, .32), drag = [sp2(2, .35), sp2(2.4, .35), sp2(2, .35)], blinkS = sp2(8, .95), yawn = sp2(1.2, 1); let yawnT = 0, was = null, gaze = null, bounce = 0;
   /** Вдох, шерсть прижалась — и дыбом, потом мягко опала. */
-  const fluff = () => { fluffT = T; M.flick(3.5); };
+  const fluff = () => { fluffT = T; M.flick(3.5); if (!cast.fur && U.uWave.value > 1.5) { for (const k of ['uA', 'uB', 'uC']) U[k].value[0].copy(U[k].value[1]); U.uKind.value.x = U.uKind.value.y; U.uWave.value = -.85; } }; // без меха по чешуе пробегает радужная волна
   const half = () => Math.max(.12, canvas.clientWidth / 2 / px - .85), { wait, go, face, pose, once, toCam } = M;
   const front = function* (side = 0) { if (Math.hypot(S.x, S.z - .1) > .4) yield* go(0, .1, { tol: .2 }); yield* face(() => toCam() + side); }, seat = function* () { if (S.pose !== 'sit') { yield* front(.12); yield* pose('sit'); } else if (Math.abs(wrap(toCam() + .12 - S.yaw)) > .6) { yield* front(.12); yield* pose('sit'); } };
   const nods = function* (n = 2, k = .14) { for (let i = 0; i < n; i++) { P.nod = k; yield* wait(.22); P.nod = 0; yield* wait(.26); } };
 
   // ---------- игрушки: простые, живут на сцене, пока идёт игра
   const toys = new Set(), drop = (o) => { if (!toys.delete(o)) return; scene.remove(o); o.traverse((m) => { m.geometry?.dispose(); m.material?.dispose?.(); }); }, clear = () => { for (const o of [...toys]) drop(o); gaze = null; }, put = (o, tick) => { o.userData.tick = tick; toys.add(o); scene.add(o); return o; };
-  const at = (k) => { const v = V(); (k === 'top' ? v.set(0, HEAD_TOP + .07, .16) : v.set(...meta.nose).add(V(0, .03, .03))).applyMatrix4(H.matrixWorld); return v; }, mouth = () => (H.updateWorldMatrix(true, false), V(0, meta.nose[1] - .105, meta.nose[2] + .06).applyMatrix4(H.matrixWorld)), watch = (o) => { gaze = typeof o === 'function' ? o : () => o.position; };
+  const at = (k) => { const v = V(); (k === 'top' ? v.set(0, HEAD_TOP + .07, .16) : v.set(...meta.nose).add(V(0, .03, .03))).applyMatrix4(H.matrixWorld); return v; }, mouth = () => (H.updateWorldMatrix(true, false), V(0, meta.nose[1] + (cast.nose ?? -.105), meta.nose[2] + .06).applyMatrix4(H.matrixWorld)), watch = (o) => { gaze = typeof o === 'function' ? o : () => o.position; };
   function toyBall(r = .15) {
     const g = new THREE.Group(), a = new THREE.Mesh(new THREE.SphereGeometry(r, 40, 28), new THREE.MeshPhysicalMaterial({ color: pick([0xff7a6b, 0x5fa8ff, 0xffc24d]), roughness: .45, clearcoat: .6 })), b = new THREE.Mesh(new THREE.TorusGeometry(r * .985, .016, 10, 48), new THREE.MeshPhysicalMaterial({ color: 0xfffaf0, roughness: .5 })); a.castShadow = true; g.add(a, b); const q = { o: g, v: V(), r, free: false }, ax = V(), turn = new THREE.Quaternion();
     put(g, () => { if (q.held || q.carry) { q.grip = q.carry ? Math.min(1, (q.grip ?? 0) + dt * 5) : 0; g.position.lerp(q.held ? q.to : mouth(), q.held ? 1 - Math.exp(-dt * 26) : q.grip ** 2); q.v.set(0, 0, 0); return; } q.v.y -= 6 * dt; q.v.x *= Math.exp(-dt * .55); q.v.z *= Math.exp(-dt * .55); g.position.addScaledVector(q.v, dt); if (g.position.y < r) { g.position.y = r; q.v.y = Math.abs(q.v.y) > .5 ? -q.v.y * .5 : 0; }
@@ -186,29 +190,29 @@ export async function start(canvas, base, hero, lost = () => {}, onProgress = ()
   // ---------- камера: питомец стоит между текстом сверху и кнопками снизу
   function frame() {
     const w = canvas.clientWidth || 1, h = canvas.clientHeight || 1, k = fast ? 1 : 1 - Math.exp(-dt * 5); if (canvas.width !== Math.floor(w * sharp) || canvas.height !== Math.floor(h * sharp)) { renderer.setPixelRatio(sharp); renderer.setSize(w, h, false); }
-    inset = inset.map((v, i) => v + (insetTo[i] - v) * k); hat += (wear.top - hat) * k; const free = Math.max(120, h - inset[0] - inset[1]), want = Math.min(free * .84 / (HIGH + hat), w * .92 / WIDE) * (1 + .08 * S.close), to = S.pose === 'lie' ? Math.min(want * 1.12, w * .92 / WIDE * 1.1) : want; zoom = fast ? to : zoom + (to - zoom) * (1 - Math.exp(-dt * 2.5)); px = zoom; fast = false;
+    inset = inset.map((v, i) => v + (insetTo[i] - v) * k); hat += (wear.top - hat) * k; WIDE += ((cast.round && look.neck ? cast.orbit : cast.wide) - WIDE) * k; const free = Math.max(120, h - inset[0] - inset[1]), want = Math.min(free * .84 / (HIGH + hat), w * .92 / WIDE) * (1 + .08 * S.close), to = S.pose === 'lie' ? Math.min(want * 1.12, w * .92 / WIDE * 1.1) : want; zoom = fast ? to : zoom + (to - zoom) * (1 - Math.exp(-dt * 2.5)); px = zoom; fast = false;
     const d = h / 2 / TAN / px, tilt = .10; camera.aspect = w / h; camera.position.set(0, .6 + d * Math.sin(tilt), d * Math.cos(tilt)); camera.lookAt(0, .6, 0); camera.updateProjectionMatrix(); camera.updateMatrixWorld();
     const p = V(0, 0, .1).project(camera), y = -1 + 2 * (inset[1] + free * .10) / h; camera.projectionMatrix.elements[9] = -(y - p.y); camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
   }
   // ---------- лицо
   function express() {
     const f = { ...CALM, ...FEEL[mood] }, petted = stroke > 0, a = T - fluffT, big = a > .2 && a < 2.2; if (petted) Object.assign(f, { lid: .60, sad: .1, low: 1.16, smile: 1, blush: .85, open: 0, oo: 0, ear: -.25, wag: .8, roll: .10 });
-    let talk = 0, seal = 0; if (speech) { const q = speech.time(); level = speech.level(); if (q > speech.duration + .15) { speech = null; level = 0; if (!close) direct(); } else if (q > 0) { const c = speech.cues(q) ?? {}; seal = c.seal ?? 0; talk = clamp(Math.max(c.jaw ?? 0, level * .55) * 1.05, 0, 1) * (1 - seal); f.open = talk * .78; f.oo = talk * (c.round ?? 0) * .85; f.smile = clamp(f.smile, -.3, .7) * (1 - .5 * talk) + .18 * (c.spread ?? 0); P.beat = .05 * level; } else f.open = f.oo = 0; } else { level *= Math.exp(-dt * 8); P.beat = 0; }
+    let talk = 0, seal = 0; if (speech) { const q = speech.time(); level = speech.level(); if (q > speech.duration + .15) { speech = null; level = 0; if (!close) direct(); } else if (q > 0) { const c = speech.cues(q) ?? {}; seal = c.seal ?? 0; talk = clamp(Math.max(c.jaw ?? 0, level * .55) * 1.05, 0, 1) * (1 - seal); f.open = talk * (cast.beak ? 1.25 : .78); f.oo = talk * (c.round ?? 0) * .85; f.smile = clamp(f.smile, -.3, .7) * (1 - .5 * talk) + .18 * (c.spread ?? 0); P.beat = .05 * level; } else f.open = f.oo = 0; } else { level *= Math.exp(-dt * 8); P.beat = 0; }
     if (mood === 'sleepy' && S.pose === 'lie') f.lid = 1;
     const y = yawn.to(T < yawnT ? 1 : 0, dt); if (y > .01) { f.open = Math.max(f.open, y); f.lid = Math.max(f.lid, y * .9); f.smile *= 1 - y; }
     const quick = speech ? 7 : 0; for (const k in F) { const s = F[k]; if (quick && (k === 'open' || k === 'oo')) { s.x += (f[k] - s.x) * (1 - Math.exp(-dt * (f[k] > s.x ? 34 : 24))); s.v = 0; } else s.to(f[k], dt); }
     const v = (k) => F[k].x, m = { open: v('open'), smile: v('smile'), brow: v('brow'), puff: v('cheek') + (big ? .4 : 0) + .08 * Math.max(0, Math.sin(T * 24)) * (Math.sin(T * .8) > .75 && !speech ? 1 : 0), oo: v('oo') }; for (const o of morph) for (const k in m) { const i = o.morphTargetDictionary[k]; if (i != null) o.morphTargetInfluences[i] = m[k]; } U.uBlush.value = v('blush');
-    if (T > blinkAt + .15) blinkAt = T + (Math.random() < .15 ? .32 : rnd(2, 5)); const b = blinkS.to(T > blinkAt ? 1 : 0, dt), u = Math.max(v('lid'), clamp(b, 0, 1)), lo = Math.max(v('low'), .56 * clamp((u - .55) / .4, 0, 1)); for (const e of eyes) { e.up.visible = u > .03; e.up.rotation.x = -1.05 + Math.min(1.02, u) * 1.60; e.low.visible = lo > .03; e.low.rotation.x = Math.PI + 1.05 - lo * 1.02; e.tilt.rotation.z = -e.s * v('sad') * .55; e.b.rotation.set(L.gy.x * 1.2, L.gx.x * 1.4, 0); const c = e.b.material.uniforms; c.uPupil.value = v('pupil') + .01 * Math.sin(T * 1.3); c.uI.value.lerp(U.uC.value[1], Math.min(1, dt * 2)); }
-    Object.assign(P, { ear: f.ear, odd: f.odd, tail: f.tail, wag: f.wag, pitch: f.pitch - (P.beat ?? 0) + (bounce ? .05 * Math.sin(T * 13) : 0), roll: f.roll + (P.roll2 ?? 0), look: P.look2 ?? f.look });
+    if (T > blinkAt + .15) blinkAt = T + (Math.random() < .15 ? .32 : rnd(2, 5)); const b = blinkS.to(T > blinkAt ? 1 : 0, dt), u = Math.max(v('lid'), clamp(b, 0, 1)), lo = Math.max(v('low'), .56 * clamp((u - .55) / .4, 0, 1)); for (const e of eyes) { e.up.visible = u > .03; e.up.rotation.x = -1.05 + Math.min(1.02, u) * 1.60; e.low.visible = lo > .03; e.low.rotation.x = Math.PI + 1.05 - lo * 1.02; e.tilt.rotation.z = -e.s * v('sad') * .55; e.b.rotation.set(L.gy.x * 1.2, L.gx.x * 1.4, 0); const c = e.b.material.uniforms; c.uPupil.value = v('pupil') + .01 * Math.sin(T * 1.3); c.uI.value.lerp(U.uC.value[1], Math.min(1, dt * 2)); } if (cast.lids) { const w = U.uWave.value > -.35 ? 1 : 0; U.uSkin.value.lerp(U.uA.value[w], Math.min(1, dt * 5)); }
+    Object.assign(P, { ear: f.ear, odd: f.odd, flap: clamp(f.wag - .7, 0, 1) + (big ? .8 : 0), tail: f.tail, wag: f.wag, pitch: f.pitch - (P.beat ?? 0) + (bounce ? .05 * Math.sin(T * 13) : 0), roll: f.roll + (P.roll2 ?? 0), look: P.look2 ?? f.look });
     if (gaze) { const g = gaze(), h = bone.head.getWorldPosition(V()); P.look = [wrap(Math.atan2(g.x - h.x, g.z - h.z) - S.yaw), -Math.atan2(g.y - h.y - .1, Math.hypot(g.x - h.x, g.z - h.z))]; M.ptr.t = -9; }
   }
   // ---------- свет фона ложится на мех
   const LUM = (c, k, keep) => { const m = Math.max(c.x, c.y, c.z) || 1, p = Math.min(1, Math.max(...sceneKey()) / 5) ** .35; return keep.set(...[c.x, c.y, c.z].map((v) => (1 + (v / m - 1) * k) * p)); }, sceneKey = () => { const c = back.now.cKEY; return [c.x, c.y, c.z]; };
-  function lights() { LUM(back.now.cKEY, .30, U.uKeyT.value); LUM(back.now.uSkyB, .45, U.uAmbT.value); U.uLamp.value = lamp; key.color.setRGB(...U.uKeyT.value.toArray()); key.intensity = 3.2; sky.color.setRGB(...U.uAmbT.value.toArray()); sky.intensity = .9 + lamp; rim.intensity = 1.5 * U.uAmbT.value.y; scene.environmentIntensity = .35 + .65 * U.uAmbT.value.y; }
+  function lights() { LUM(back.now.cKEY, .30, U.uKeyT.value); LUM(back.now.uSkyB, .45, U.uAmbT.value); U.uLamp.value = lamp; U.uDay.value = clamp((back.now.wall1.z - .02) / .28, 0, 1); key.color.setRGB(...U.uKeyT.value.toArray()); key.intensity = 3.2; sky.color.setRGB(...U.uAmbT.value.toArray()); sky.intensity = .9 + lamp; rim.intensity = 1.5 * U.uAmbT.value.y; scene.environmentIntensity = .35 + .65 * U.uAmbT.value.y; }
 
   function step(h) {
     T += h; dt = h; stroke = Math.max(0, stroke - h); S.close += ((close ? 1 : 0) - S.close) * (1 - Math.exp(-h * 2.4)); S.closeT = close ? 1 : 0; frame(); if (S.back && S.pose === 'stand') { S.x -= Math.sin(S.yaw) * S.back * h * .3; S.z -= Math.cos(S.yaw) * S.back * h * .3; }
-    express(); M.tick(T, h); hands.tick(h); wear.stickers(hands.list, UNIT, hands.axes, .9 * (1 - clamp((back.now.wall1.z - .02) / .28, 0, 1))); for (const o of [...toys]) o.userData.tick?.();
+    express(); M.tick(T, h); hands.tick(h); wear.stickers(hands.list, UNIT, hands.axes, .9 * (1 - clamp((back.now.wall1.z - .02) / .28, 0, 1))); for (const o of [...toys]) o.userData.tick?.(); halo?.tick(h, calm);
     const a = T - fluffT; U.uTime.value = T; U.uPuff.value = puff.to(a < 0 ? 0 : a < .22 ? -.45 : a < 2.4 ? 1 : 0, h) + .05 * Math.sin(T * 1.9); U.uPx.value = TAN / (canvas.height || 1); if (U.uWave.value < 1.6) U.uWave.value += h * .95; else if (waiting) paint(waiting);
     if (was) { const vx = (S.x - was[0]) / h, vz = (S.z - was[1]) / h; U.uDrag.value.set(drag[0].to(-vx * .7, h), drag[1].to(-puff.v * .05, h), drag[2].to(-vz * .7, h)); } was = [S.x, S.z];
     { const t = U.uTouch.value; t.w += ((stroke > 0 && tap?.on ? 1 : 0) - t.w) * Math.min(1, h * 8); if (stroke > 0 && tap?.on) { const q = hitAt.clone(); M.body.worldToLocal(q); t.x = q.x; t.y = q.y; t.z = q.z; } }
@@ -222,19 +226,20 @@ export async function start(canvas, base, hero, lost = () => {}, onProgress = ()
   const loop = (now) => { if (dead) return; if (!canvas.clientWidth || canvas.hidden) { last = now; return; } const h = Math.min(.08, (now - last) / 1000 || 0); last = now; advance(h); draw(); n++; if (now - t0 > 1500) { api.fps = n * 1000 / (now - t0); n = 0; t0 = now; pace(api.fps); } };
 
   const api = {
-    fps: 0, get quality() { return lv; }, onPet() {}, onItemError() {}, wanted: 'zefir', M, S, look, game: (k) => { clear(); ease(); M.play((function* () { yield* GAME[k](); clear(); yield* live(); })(), 'live'); }, life: (k) => { clear(); ease(); M.play((function* () { yield* LIFE[k](); yield* wait(1e9); })(), 'live'); }, GAMES: Object.keys(GAME), LIFE: Object.keys(LIFE), fluff, advance, draw, setMood, get mood() { return mood; },
-    async prefetch() {}, async setHero() { hands.set(look.stickers); await wear.dress(look).catch((e) => api.onItemError(e)); if (M.name === '') direct(); },
-    /** Наряд: { head, neck, face, stickers } — id из каталога приложения. */ wear(o) { Object.assign(look, o); hands.set(look.stickers); return wear.dress(look); },
+    fps: 0, get quality() { return lv; }, onPet() {}, onItemError() {}, wanted: hero, M, S, look, game: (k) => { clear(); ease(); M.play((function* () { yield* GAME[k](); clear(); yield* live(); })(), 'live'); }, life: (k) => { clear(); ease(); M.play((function* () { yield* LIFE[k](); yield* wait(1e9); })(), 'live'); }, GAMES: Object.keys(GAME), LIFE: Object.keys(LIFE), fluff, advance, draw, setMood, get mood() { return mood; },
+    async prefetch() {}, async setHero() { hands.set(look.stickers); await Promise.all([wear.dress(look), ringing()]).catch((e) => api.onItemError(e)); if (M.name === '') direct(); },
+    /** Наряд: { head, neck, face, stickers } — id из каталога приложения. */ wear(o) { Object.assign(look, o); hands.set(look.stickers); return Promise.all([wear.dress(look), ringing()]); },
     /** Игра: следит за точкой холста; пузырь его коснулся; on — носит мяч. */ gazeAt(x, y) { M.ptr.x = x / canvas.clientWidth * 2 - 1; M.ptr.y = 1 - y / canvas.clientHeight * 2; M.ptr.t = T; if (M.name === 'live') { clear(); ease(); M.play((function* () { yield* seat(); yield* wait(4); yield* live(); })(), 'watch'); } }, bump() { stroke = .7; M.flick(3); puff.v += 2; }, center() { if (M.name !== 'fetch') { clear(); ease(); M.play((function* () { yield* seat(); yield* wait(1e9); })(), 'watch'); } }, fetch(on) { if (playing === on) return; playing = on; grip = toss = null; mood = 'calm'; recolor(); direct(); }, get toss() { return toss; }, set sfx(f) { sound = f; },
     onStick() {}, get stickers() { return hands.saved(); },
     /** Режим наклеек: стоит смирно, палец двигает наклейку, рядом с питомцем — поворачивает его. */ setSticking(on) { if (hands.on === on) return; hands.enable(on); tap = null; held = null; started = on; direct(); },
     /** Что делают кнопки под питомцем. */ stick: { add: (id) => hands.add(id), size: (k) => hands.size(k), spin: (a) => hands.spin(a), remove: () => hands.remove(), around() { held = wrap(Math.round(((held ?? S.face ?? S.yaw) + Math.PI / 2) / (Math.PI / 2)) * Math.PI / 2); } },
     /** 'original' — свой окрас, он меняется с настроением; id из COATS или '#rrggbb' держится всегда. */ setCoat(id) { if (id !== 'original' && !/^#[0-9a-f]{6}$/i.test(id) && !DYES.some((c) => c.id === id)) throw RangeError('Нет цвета ' + id); look.coat = id; recolor(!coat); },
-    setScene(id) { if (!SCENES.some((c) => c.id === id)) throw RangeError('Нет фона ' + id); look.scene = id; back.set(id, T === 0); }, settle() { fast = true; back.set(look.scene, true); inset = [...insetTo]; },
+    setScene(id) { if (!SCENES.some((c) => c.id === id)) throw RangeError('Нет фона ' + id); look.scene = id; back.set(id, T === 0); if (cast.scene && look.coat === 'original') recolor(T === 0); }, settle() { fast = true; back.set(look.scene, true); inset = [...insetTo]; },
     setInsets(a, b) { insetTo = [a, b]; }, setClose(on) { if (on === close) return; close = on; direct(); }, setGlow(k) { lamp = k; },
     /** Макушка в пикселях холста: u — рост питомца, hat — насколько выше шляпа. */ crown() { const v = at('top').project(camera); return { x: (v.x * .5 + .5) * canvas.clientWidth, y: (.5 - v.y * .5) * canvas.clientHeight, u: px * 1.25, hat: hat * px }; },
     say(s) { speech = s; if (s.mood && s.mood !== mood) setMood(s.mood); else if (M.name !== 'attend') direct(); }, hush() { if (!speech) return; speech = null; level = 0; },
     run() { renderer.setAnimationLoop(loop); }, stop() { renderer.setAnimationLoop(null); },
+    /** Питомца сменили: отдать память телефона. */ free() { dead = true; renderer.setAnimationLoop(null); off.abort(); scene.traverse((o) => { o.geometry?.dispose(); [o.material].flat().forEach((m) => m?.dispose?.()); }); renderer.dispose(); renderer.forceContextLoss(); },
   };
   recolor(true); frame(); M.tick(0, 1e-3); await renderer.compileAsync(scene, camera).catch(() => {}); await api.setHero(); return api;
 }

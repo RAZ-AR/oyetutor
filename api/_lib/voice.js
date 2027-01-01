@@ -11,6 +11,8 @@ const VOICES = { intro: { sid: 2, pitch: 1.25, tempo: 0.92 },
   gromych: { sid: 8, pitch: 0.94, tempo: 0.94 }, zhuzha: { sid: 2, pitch: 1.34, tempo: 1.12 }, pik: { sid: 4, pitch: 1.55, tempo: 1.1 },
   snezhok: { sid: 9, pitch: 1.3, tempo: 0.92, bounce: -0.15 }, mila: { sid: 2, pitch: 1.22, tempo: 0.92, bounce: -0.15 }, ugolek: { sid: 6, pitch: 1.2, tempo: 0.9, bounce: -0.15 },
   zefir: { sid: 7, pitch: 1.42, tempo: 0.94, bounce: -0.05 },
+  tinto: { sid: 4, pitch: 1.36, tempo: 1.0, bounce: 0.1 },
+  lila: { sid: 1, pitch: 1.34, tempo: 0.9, bounce: -0.1 },
   narrator: { sid: 0, pitch: 1, tempo: 0.95 } }; // читает историю и вопросы экзамена, только в записях
 let tts;
 

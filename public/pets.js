@@ -48,6 +48,8 @@ const PETS = [
   { id: 'mila', name: 'Мила', hero: 'mila', kind: 'body' },
   { id: 'ugolek', name: 'Уголёк', hero: 'ugolek', kind: 'body' },
   { id: 'zefir', name: 'Зефир', hero: 'zefir', kind: 'zefir' },
+  { id: 'tinto', name: 'Тинто', hero: 'tinto', kind: 'tinto' },
+  { id: 'lila', name: 'Лила', hero: 'lila', kind: 'lila', round: true },
   { id: 'gromych', name: 'Громыч', hero: 'D', kind: 'monsters' },
   { id: 'zhuzha', name: 'Жужа', hero: 'E', kind: 'monsters' },
   { id: 'pik', name: 'Пик', hero: 'F', kind: 'monsters' },
@@ -57,7 +59,7 @@ const WAS = new Map([['mint', 'gromych'], ['frost', 'gromych'], ['puff', 'zhuzha
 export const petId = (id) => WAS.get(id) ?? id;
 
 /** Цвет места на живой плитке: виден, пока она грузится. */
-const PLACE = { snezhok: '#8ba6bd', mila: '#6da3cf', ugolek: '#a86a7c', zefir: '#69c6ec', gromych: '#3f6876', zhuzha: '#cc7d90', pik: '#183a63' };
+const PLACE = { snezhok: '#8ba6bd', mila: '#6da3cf', ugolek: '#a86a7c', zefir: '#69c6ec', tinto: '#5b9bd0', lila: '#cf9ec4', gromych: '#3f6876', zhuzha: '#cc7d90', pik: '#183a63' };
 const wear = (slot) => ITEMS.filter((o) => o.slot === slot).map(({ id, name, icon }) => ({ id, name, icon: svg(icon) }));
 export const CATALOG = {
   pets: PETS.map(({ id, name }) => ({ id, name, image: `/pet/${id}.jpg`, live: `/pet/tiles/${id}.webp`, color: PLACE[id] })),
@@ -68,7 +70,7 @@ export const CATALOG = {
   maxStickers: 10,
 };
 /** Малыши — шарики: вместо шеи у них «Вокруг». */
-const isBall = (pet) => PETS.find((p) => p.id === petId(pet))?.kind === 'body';
+const isBall = (pet) => { const p = PETS.find((p) => p.id === petId(pet)); return p?.kind === 'body' || !!p?.round; };
 /** Как часть наряда выглядит на этом питомце: имя списка в каталоге. */
 export const shownAs = (part, pet) => (part === 'neck' && isBall(pet) ? 'around' : part);
 /** Наклейка: { id, p — место на теле, s — размер, r — поворот }. Раньше хранили только id, место тогда выбирает движок. */
@@ -80,7 +82,7 @@ function tidy(o = {}) {
   return { coat: has('coat', o.coat) ?? 'original', scene: has('scene', o.scene) ?? 'sky', head: has('head', o.head), neck: has('neck', o.neck), face: has('face', o.face), stickers: (Array.isArray(o.stickers) ? o.stickers : []).map(sticker).filter((s) => has('stickers', s?.id)).slice(0, CATALOG.maxStickers) };
 }
 
-const LOAD = { body: () => import('./pet/body.js'), monsters: () => import('./pet/monsters.js'), zefir: () => import('./pet/zefir.js') };
+const LOAD = { body: () => import('./pet/body.js'), monsters: () => import('./pet/monsters.js'), zefir: () => import('./pet/paws.js'), tinto: () => import('./pet/paws.js'), lila: () => import('./pet/paws.js') };
 /**
  * Питомец в box. Команды можно слать сразу: пока модель грузится, запоминается последнее состояние.
  * У малышей и монстров разные движки, у каждого свой холст: пока новый питомец не готов, виден прежний.
@@ -128,7 +130,7 @@ export function createPets(box, { onMood = () => {}, onBusy = () => {}, onError 
     await e.setHero(next.hero);
     if (next !== pet) return;
     place(); if (!shown) e.settle(); e.setMood(mood); ready = true; onMood(mood);
-    for (const o of Object.values(sides)) if (o !== s) o.canvas.hidden = true;
+    for (const o of Object.values(sides)) if (o !== s) { o.canvas.hidden = true; if (o.engine?.free) { delete sides[o.kind]; o.engine.free(); o.canvas.remove(); } } // тяжёлых держим по одному: у телефона мало места для графики
     if (!e.look) e.wear(clothes()).catch(e.onItemError); // монстры одеваются ещё в setHero
   });
   /** Телефон забрал графику, например пока приложение было свёрнуто. Обычно сразу возвращает: ждём и собираем питомца заново. */

@@ -105,17 +105,16 @@ details p+p{margin-top:10px}
 #choose .bubble{position:absolute;top:calc(var(--top) + 24px);left:24px;right:24px;font-size:36px}
 .panel{position:absolute;left:0;right:0;bottom:0;padding:24px 24px var(--bottom);display:grid;gap:18px}
 @media (max-height:680px){#choose .bubble{top:var(--top);font-size:25px}#choose .panel{gap:12px;padding-top:0}#pet-rule{font-size:14px}}
-/* Все питомцы: плитка на весь экран, последняя без пары — во всю ширину. */
+/* Все питомцы: плитка на весь экран. */
 #all{gap:16px;padding:calc(var(--top) + 16px) 16px max(16px,env(safe-area-inset-bottom));background:radial-gradient(circle at 10% 2%,var(--sky) 0 8%,transparent 46%),radial-gradient(circle at 96% 70%,var(--pink),transparent 34%),var(--page)}
 #all header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:0 8px;min-height:56px}
 #all h1{font-size:30px;outline:0}
 #all .small{padding:0 8px}
-.pets{flex:1;display:grid;grid-template-columns:1fr 1fr;grid-auto-rows:minmax(136px,1fr);gap:12px}
-.pets button{position:relative;overflow:hidden;padding:0;border-radius:32px;isolation:isolate;transition:scale .2s}
+.pets{flex:1;display:grid;grid-template-columns:repeat(3,1fr);grid-auto-rows:minmax(150px,1fr);gap:10px}
+.pets button{position:relative;overflow:hidden;padding:0;border-radius:26px;isolation:isolate;transition:scale .2s}
 .pets button:active{scale:.97}
-.pets button:last-child:nth-child(odd){grid-column:span 2}
 .pets img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-.pets span{position:absolute;left:8px;bottom:8px;max-width:calc(100% - 16px);padding:7px 13px;border-radius:18px;background:#ffffffe0;font-size:15px;line-height:1.15}
+.pets span{position:absolute;left:50%;bottom:8px;translate:-50%;max-width:calc(100% - 12px);padding:6px 11px;border-radius:16px;background:#ffffffe8;font-size:13px;line-height:1.15;white-space:nowrap}
 .pets [aria-current=true]{box-shadow:0 0 0 3px var(--page),0 0 0 6px var(--ink)}
 .pets :disabled{cursor:default}
 .pets :disabled img{filter:grayscale(.75) opacity(.5)}
