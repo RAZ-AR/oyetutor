@@ -1,7 +1,8 @@
 // Гардероб Зефира. Вещи сшиты на прежнего героя ростом 1 (art/frost), здесь их перегибают по телу Зефира.
 // Шляпы и очки сидят на кости головы, ленты и плащ — на скелете: веса берут у кожи под ними. Мех под вещью приминается.
 import * as THREE from './vendor/three.module.js';
-import { STICKERS } from '../pets.js';
+import { GLOWS, STICKERS } from '../pets.js';
+import { sheet } from './stickers.js';
 
 const V = (...a) => new THREE.Vector3(...a), sm = (a, b, x) => { x = Math.max(0, Math.min(1, (x - a) / (b - a))); return x * x * (3 - 2 * x); }, mix = (a, b, k) => a + (b - a) * k;
 /** Посадка шляпы: [вбок, вверх, вперёд, размер, наклон вперёд, вбок]. */
@@ -22,7 +23,7 @@ function material(alpha, swing) {
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vMat;').replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=vMat>.9?.22:vMat>.4?.24:vMat>.15?.5:.88;').replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor=step(.9,vMat);').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\nif(vMat>.65&&vMat<.9)totalEmissiveRadiance+=vColor*.9;'); };
   m.customProgramCacheKey = () => 'zefir-item' + (swing ? 1 : 0); return m;
 }
-const pictures = {}, picture = (id) => pictures[id] ??= (() => { const c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d'); x.scale(2.56, 2.56); x.translate(8, 8); x.scale(.84, .84); const p = STICKERS[id].map(([d, k]) => [new Path2D(d), k]); x.lineJoin = 'round'; x.lineWidth = 14; x.strokeStyle = x.fillStyle = '#fff'; x.stroke(p[0][0]); x.fill(p[0][0]); for (const [d, k] of p) { x.fillStyle = k; x.fill(d); } const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; })();
+const pictures = {}, picture = (id) => pictures[id] ??= (() => { const c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d'); x.scale(2.56, 2.56); x.translate(8, 8); x.scale(.84, .84); const p = STICKERS[id].map(([d, k]) => [new Path2D(d), k]); x.lineJoin = 'round'; x.lineWidth = 14; x.strokeStyle = x.fillStyle = '#fff'; x.stroke(p[0][0]); x.fill(p[0][0]); for (const [d, k] of p) { x.fillStyle = k; x.fill(d); } const t = new THREE.CanvasTexture(c); t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; })();
 
 export function wardrobe({ grab, skin, meta, H, U }) {
   const swing = { uSwing: { value: new THREE.Vector2() }, uTime: U.uTime }, files = {}, sewn = {}; let job = 0, worn = [];
@@ -69,17 +70,22 @@ export function wardrobe({ grab, skin, meta, H, U }) {
     else if (slot === 'face') { const f = face(raw); keep = f.keep; list = f.geos.map((q, i) => new THREE.Mesh(q, material(alphas[i]))); }
     else { const f = HAT[id] ?? HAT.default, k = f[3]; list = raw.map((q, i) => new THREE.Mesh(q, material(alphas[i]))); g.scale.setScalar(k); g.rotation.set(f[4], 0, f[5]); g.position.set(f[0], f[1], f[2]).add(V(0, -.925 * k, 0).applyEuler(g.rotation)); if (!/bow|flower|headphones/.test(id)) keep = [new THREE.Vector4(f[0], f[1], f[2], .24)]; else if (id !== 'headphones') keep = [new THREE.Vector4(f[0], f[1], f[2], .10)]; }
     list.forEach((m, i) => { m.castShadow = !alphas[i]; m.receiveShadow = true; m.frustumCulled = false; if (alphas[i]) m.renderOrder = 7; g.add(m); }); return { g, keep, home, top: slot === 'head' ? TALL[id] ?? .05 : 0 }; }).catch((e) => { delete sewn[id]; throw e; });
-  /** Наклейки: на груди и на боках. */
-  const PLACE = [[[.62, .37, .8], { chest: 1 }], [[1, .44, -.02], { chest: .5, spine: .5 }], [[-1, .44, -.02], { chest: .5, spine: .5 }]], patches = {};
-  function patch(id, i) {
-    const [from, hold] = PLACE[i], dir = V(...from).setY(0).normalize(), c = V(0, from[1], i ? from[2] : 0), s = body.filter((q) => { const d = V(q.x, q.y, q.z).sub(c); return d.dot(dir) > .05 && d.addScaledVector(dir, -d.dot(dir)).length() < .07; }), far = Math.max(...s.map((q) => V(q.x, q.y, q.z).sub(c).dot(dir))), n = dir.clone().setY(i ? .12 : .18).normalize(), g = patches[i] ??= new THREE.PlaneGeometry(.22, .22, 10, 10), m = g.clone(), q = m.attributes.position, x = V(0, 1, 0).cross(n).normalize(), y = n.clone().cross(x), o = V();
-    for (let k = 0; k < q.count; k++) { const u = q.getX(k), v = q.getY(k); o.copy(c).addScaledVector(dir, far + .085 - (u * u + v * v) * 1.6).addScaledVector(x, u).addScaledVector(y, v); q.setXYZ(k, o.x, o.y, o.z); }
-    const mat = new THREE.MeshPhysicalMaterial({ map: picture(id), alphaTest: .5, side: THREE.DoubleSide, roughness: .4, clearcoat: .6, envMapIntensity: .5 }), b = onBones(m, mat, null, () => at(hold)); b.frustumCulled = false; b.receiveShadow = true; const k = c.clone().addScaledVector(dir, far); return { g: b, keep: [new THREE.Vector4(k.x, k.y, k.z, .12)], home: skin.parent, top: 0 };
+  /** Наклейка лежит поверх примятого меха. Лист строим заново, когда её передвинули. */
+  function patch(s, size, axes) {
+    const q = sheet(flat, s, axes, size, .055), g = new THREE.BufferGeometry(); for (const [n, a, k] of [['position', q.pos, 3], ['normal', q.nor, 3], ['uv', q.uv, 2], ['skinIndex', q.bones, 4], ['skinWeight', q.weights, 4]]) g.setAttribute(n, new THREE.BufferAttribute(a, k)); g.setIndex(new THREE.BufferAttribute(q.idx, 1));
+    if (s.node) { s.node.geometry.dispose(); s.node.geometry = g; s.mid.value.set(...s.p); return; }
+    const mat = new THREE.MeshPhysicalMaterial({ map: picture(s.id), alphaTest: .5, side: THREE.DoubleSide, roughness: .4, clearcoat: .6, envMapIntensity: .5 }); if (GLOWS.has(s.id)) { mat.emissiveMap = mat.map; mat.emissive = new THREE.Color(0xffffff); } s.mid = { value: V(...s.p) }; s.grow = { value: s.pop };
+    mat.onBeforeCompile = (o) => { o.uniforms.uMid = s.mid; o.uniforms.uGrow = s.grow; o.vertexShader = o.vertexShader.replace('#include <common>', '#include <common>\nuniform vec3 uMid;uniform float uGrow;varying vec3 vRest;').replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed=uMid+(transformed-uMid)*uGrow;vRest=transformed;'); o.uniforms.uEye = U.uEye; o.uniforms.uNose = U.uNose; o.fragmentShader = o.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vRest;uniform vec4 uEye[2];uniform vec3 uNose;').replace('#include <map_fragment>', '#include <map_fragment>\nif(vRest.z>.3){if(length(vRest.xy-uEye[0].xy)<uEye[0].w*1.02||length(vRest.xy-uEye[1].xy)<uEye[1].w*1.02||length((vRest.xy-uNose.xy)*vec2(13.,19.))<1.||length((vRest.xy-uNose.xy+vec2(0.,.085))*vec2(9.5,18.))<1.)discard;}'); }; mat.customProgramCacheKey = () => 'zefir-sticker'; const m = s.node = new THREE.SkinnedMesh(g, mat); m.bind(skin.skeleton, skin.bindMatrix); m.frustumCulled = false; m.receiveShadow = true;
   }
+  const flat = { pos: p.array, nor: nr.array, idx: skin.geometry.index.array, bones: new Uint8Array(si.array), weights: sw.array }; let keeps = [], shown = [];
+  const press = () => { const k = keeps.concat(shown.map((s) => new THREE.Vector4(...s.p, s.size * .85))).slice(0, U.uKeep.value.length); k.forEach((v, i) => U.uKeep.value[i].copy(v)); U.uKeeps.value = k.length; };
   const turn = { x: 0, v: 0 }, fwd = { x: 0, v: 0 }, sway = (s, to, h) => { s.v += ((to - s.x) * 110 - s.v * 7) * h; s.x += s.v * h; return s.x; };
   return {
     top: 0,
-    async dress(look) { const mine = ++job, got = (await Promise.all(['head', 'neck', 'face'].filter((s) => look[s]).map((s) => sew(look[s], s)))).concat((look.stickers ?? []).slice(0, 3).map((id, i) => patch(id, i))); if (mine !== job) return; for (const w of worn) w.g.removeFromParent(); worn = got; for (const w of worn) w.home.add(w.g); this.top = Math.max(0, ...worn.map((w) => w.top)); const keep = worn.flatMap((w) => w.keep); U.uKeep.value.forEach((v, i) => (keep[i] ? v.copy(keep[i]) : v.set(0, 0, 0, 0))); },
+    async dress(look) { const mine = ++job, got = await Promise.all(['head', 'neck', 'face'].filter((s) => look[s]).map((s) => sew(look[s], s))); if (mine !== job) return; for (const w of worn) w.g.removeFromParent(); worn = got; for (const w of worn) w.home.add(w.g); this.top = Math.max(0, ...worn.map((w) => w.top)); keeps = worn.flatMap((w) => w.keep); press(); },
+    /** Кожа в покое для пальца. */ flat,
+    /** list — наклейки из stickers.js, unit — мерка, axes — их оси, glow — как сильно светятся. */
+    stickers(list, unit, axes, glow) { for (const s of shown) if (!list.includes(s)) { s.node?.removeFromParent(); s.node?.geometry.dispose(); s.node?.material.dispose(); } let fresh = shown.length !== list.length || shown.some((s, i) => s !== list[i]); for (const s of list) { if (s.dirty || !s.node) { s.dirty = false; fresh = true; patch(s, s.size = s.s * unit, axes(s)); if (!s.node.parent) skin.parent.add(s.node); } s.grow.value = s.pop; if (s.node.material.emissiveMap) s.node.material.emissiveIntensity = glow; } if (fresh) { shown = [...list]; press(); } },
     tick(t, h, { turn: w, go }) { swing.uSwing.value.set(sway(turn, -w * .18, h), sway(fwd, -go * .5, h)); },
   };
 }

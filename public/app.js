@@ -1,4 +1,4 @@
-import { CATALOG, createPets, isBall, onFur, shownAs, STICKERS, toggleOnFur } from './pets.js';
+import { CATALOG, createPets, shownAs, STICKERS } from './pets.js';
 import { stickBar } from './sticking.js';
 import { LANGS, pickLang } from './lang.js';
 import { asking, gapOf, LESSONS, openCheck, partOf, pickLesson, stageOf } from './lessons.js';
@@ -852,9 +852,9 @@ function closeCloset() {
   pets?.setSticking(false);
 }
 
-/** Наклейки на малыше ставят пальцем: под питомцем кнопки, а сам он стоит смирно. */
+/** Наклейки ставят пальцем: под питомцем кнопки, а сам он стоит смирно. */
 let bar;
-const byHand = () => tab === 'stickers' && isBall(me.pet);
+const byHand = () => tab === 'stickers';
 function drawStick(chosen) {
   const count = me.look.stickers?.length ?? 0;
   bar?.show(count, chosen);
@@ -867,7 +867,7 @@ function drawCloset() {
     b.onclick = () => { tab = id; drawCloset(); };
     return b;
   }));
-  const worn = tab === 'stickers' ? (byHand() ? [] : onFur(me.look.stickers)) : [me.look[tab] ?? { coat: 'original', scene: 'sky' }[tab] ?? []].flat();
+  const worn = byHand() ? [] : [me.look[tab] ?? { coat: 'original', scene: 'sky' }[tab] ?? []].flat();
   $('.items').replaceChildren(...CATALOG[shownAs(tab, me.pet)].map((o) => {
     const lock = worn.includes(o.id) ? null : lockOf(tab, o.id, me); // надетое можно снять
     const b = Object.assign(document.createElement('button'), { ariaPressed: worn.includes(o.id), disabled: !!lock });
@@ -900,8 +900,7 @@ let saving = Promise.resolve();
 function wear(id, worn) {
   const on = worn.includes(id);
   const value = tab === 'coat' || tab === 'scene' ? id
-    : tab === 'stickers' ? toggleOnFur(me.look.stickers, id)
-      : on ? null : id;
+    : on ? null : id;
   me.look = { ...me.look, [tab]: value };
   pets.setOutfit(me.look);
   theme(true);

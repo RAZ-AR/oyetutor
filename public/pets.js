@@ -67,18 +67,12 @@ export const CATALOG = {
   stickers: Object.entries({ star: 'Звезда', heart: 'Сердце', bolt: 'Молния', moon: 'Луна', flower: 'Цветок', paw: 'Лапка', smile: 'Улыбка', eye: 'Глазик', cat: 'Котик', frog: 'Лягушонок', rainbow: 'Радуга', cloud: 'Облачко', rocket: 'Ракета', planet: 'Планета', donut: 'Пончик', strawberry: 'Клубника', icecream: 'Мороженое', mushroom: 'Грибок', crown: 'Корона' }).map(([id, name]) => ({ id, name, icon: svg(layers(STICKERS[id])) })),
   maxStickers: 10,
 };
-/** У монстров мех: наклейки держатся только на трёх местах. */
-const SPOTS = 3;
-/** Малыши — шарики: наклейки ставят пальцем куда угодно, вместо шеи — «Вокруг». */
-export const isBall = (pet) => PETS.find((p) => p.id === petId(pet))?.kind === 'body';
+/** Малыши — шарики: вместо шеи у них «Вокруг». */
+const isBall = (pet) => PETS.find((p) => p.id === petId(pet))?.kind === 'body';
 /** Как часть наряда выглядит на этом питомце: имя списка в каталоге. */
 export const shownAs = (part, pet) => (part === 'neck' && isBall(pet) ? 'around' : part);
 /** Наклейка: { id, p — место на теле, s — размер, r — поворот }. Раньше хранили только id, место тогда выбирает движок. */
 const sticker = (o) => (typeof o === 'string' ? { id: o } : o);
-/** Какие наклейки видны на монстре. */
-export const onFur = (list = []) => [...new Set(list.map((o) => sticker(o).id))].slice(0, SPOTS);
-/** Нажали на наклейку у монстра: новая встаёт первой, расставленные на малыше остаются. */
-export const toggleOnFur = (list = [], id) => (onFur(list).includes(id) ? list.filter((o) => sticker(o).id !== id) : [id, ...list].slice(0, CATALOG.maxStickers));
 
 /** Чего нет в каталоге, то не надеваем: старое приложение не ломается о новый наряд. */
 function tidy(o = {}) {
@@ -102,7 +96,7 @@ export function createPets(box, { onMood = () => {}, onBusy = () => {}, onError 
   const place = () => now()?.setInsets(inset[0] + (room ? box.clientHeight * .12 : 0), inset[1]);
   const feel = (id) => { const same = id === mood; mood = id; if (ready && !same) onMood(id); };
   const paint = (e) => { e.setCoat(outfit.coat); e.setScene(outfit.scene); };
-  const clothes = () => ({ head: outfit.head, neck: outfit.neck, face: outfit.face, stickers: pet.kind === 'body' ? outfit.stickers : onFur(outfit.stickers) });
+  const clothes = () => ({ head: outfit.head, neck: outfit.neck, face: outfit.face, stickers: outfit.stickers });
   let progress = 0, visible = false;
   async function load(what, work) {
     const mine = ++job[what], isPet = what === 'pet', slow = setTimeout(() => { if (isPet && mine === job.pet) { visible = true; onBusy(progress); } }, 300);

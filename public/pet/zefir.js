@@ -7,6 +7,8 @@ import { clamp, createMover, rnd, spring, wrap } from './mover.js';
 import { COATS as DYES, SCENES } from './themes.js';
 import { ball as eyeball, fur, lid, plush, U } from './zefir-look.js';
 import { wardrobe } from './zefir-wear.js';
+import { STICKERS } from '../pets.js';
+import { createStickers } from './stickers.js';
 
 /** Свои окрасы: спина, хвост, узор; последнее — 0 мягкий переход, 1 полоски, 2 пятнышки. */
 const OWN = { cream: [0xfff0d8, 0xffdcb8, 0xf6c79c, 0], mint: [0xb9f2dc, 0x86d8e8, 0x58bfae, 1], rose: [0xffc6dc, 0xe3b6ff, 0xff8fb8, 2], sky: [0xbfe0ff, 0xa9b6ff, 0x6f9df0, 1], peach: [0xffd2a8, 0xffa9a0, 0xff8a63, 2], lilac: [0xdcc8ff, 0xffb9e6, 0xa583f0, 0], lemon: [0xfff0a0, 0xc8f0a0, 0xf2b93c, 1] };
@@ -72,6 +74,13 @@ export async function start(canvas, base, hero, lost = () => {}, onProgress = ()
     const b = new THREE.Mesh(new THREE.SphereGeometry(e.r, 48, 32), eyeball()); aim.add(b); const up = lid(e.r * 1.04, .10), low = lid(e.r * 1.03, .07), tilt = new THREE.Group(); tilt.add(up, low); at.add(aim, tilt); H.add(at); return { b, up, low, tilt, s: Math.sign(e.dir[0]) || 1 }; });
   { const mat = new THREE.MeshStandardMaterial({ color: 0xfffaf2, transparent: true, opacity: .8, roughness: .4, side: THREE.DoubleSide }); for (const s of [-1, 1]) for (let i = 0; i < 5; i++) { const y = meta.nose[1] - .045 - (i % 3) * .016, x = s * (.070 + .012 * (i >> 1)), z = meta.nose[2] - .030 - .010 * (i >> 1), l = .22 - .02 * (i % 3), c = new THREE.QuadraticBezierCurve3(V(x, y, z), V(x + s * l * .55, y - .02 + .025 * (1 - i % 3), z + .02), V(x + s * l, y - .07 + .04 * (1 - i % 3), z - .09)), w = new THREE.Mesh(new THREE.TubeGeometry(c, 12, .0013, 4), mat); w.renderOrder = 5; H.add(w); } }
   const wear = wardrobe({ base, grab, skin, meta, H, U });
+
+  // ---------- наклейки пальцем: питомец стоит смирно и поворачивается за пальцем
+  const view = new THREE.Matrix4(), UNIT = .58, hands = createStickers(canvas, { ids: Object.keys(STICKERS), skin: () => wear.flat, up: [0, 1, 0], front: [0, 0, 1], unit: UNIT, ring: true, view: () => -(held ?? S.face ?? S.yaw), to: ([x, y, z]) => [x * .5, y * .66, z * .62], from: ([x, y, z]) => [x / .5, y / .66, z / .62],
+    spots: () => [[0, .36], [-.12, .44], [.12, .44], [0, 1.06], [-.2, .74], [.2, .74], [-.34, 1.24], [.34, 1.24], [-.1, .28], [.1, .28]], mats: () => skin.skeleton.bones.map((b, i) => view.copy(camera.projectionMatrix).multiply(camera.matrixWorldInverse).multiply(b.matrixWorld).multiply(skin.skeleton.boneInverses[i]).multiply(skin.bindMatrix).toArray()),
+    turn(a) { M.S.yaw += a; held = null; }, feel() { stroke = .7; M.flick(2); }, gaze(x, y) { M.ptr.x = x / canvas.clientWidth * 2 - 1; M.ptr.y = 1 - y / canvas.clientHeight * 2; M.ptr.t = T; }, tell(l, one) { look.stickers = l; api.onStick(l, one); } }); let held = null;
+  /** Стоит боком, как поставили. held — куда повернуться по кнопке. */
+  function* still() { yield* M.go(0, .1, { tol: .2, max: 4 }); yield* M.face(toCam, 2); for (;;) { if (held !== null) { const a = held; held = null; S.face = a; for (let t = 0; t < 4 && held === null && Math.abs(wrap(a - S.yaw)) > .14; t += dt) yield; S.face = null; } yield; } }
 
   // ---------- окрас: новый цвет бежит волной от носа к хвосту
   const look = { coat: 'original', scene: 'sky', head: null, neck: null, face: null, stickers: [] }; let coat = '', waiting = null;
@@ -142,16 +151,16 @@ export async function start(canvas, base, hero, lost = () => {}, onProgress = ()
   function* attend() { M.flick(4); if (S.pose === 'lie' || Math.hypot(S.x, S.z - .1) > .4) yield* front(.12); yield* seat(); for (;;) { if (said) { const m = said; said = null; ease(); if (ACT[m]) { const g = ACT[m](); while (!said && !g.next().done) yield; ease(); if (m !== 'sleepy') yield* seat(); } } const k = mood === 'listen' ? pick([-1, 0, 1]) * .14 : 0; P.roll2 = k; for (let t = 0, n = rnd(2.4, 4.4); t < n && !said; t += dt) yield; if (!said && mood === 'listen' && Math.random() < .5) yield* nods(1, .12); } }
   /** Чувство на главном экране: показал и сидит, пока настроение не сменят. */
   function* show(m) { clear(); ease(); yield* seat(); if (ACT[m]) yield* ACT[m](); ease(); if (m !== 'sleepy' && m !== 'sad') yield* seat(); yield* wait(1e9); }
-  const direct = () => { clear(); ease(); said = null; if (close || speech) { said = mood; M.play(attend(), 'attend'); } else if (mood !== 'calm') M.play(show(mood), 'show'); else M.play(live(!started), 'live'); started = true; };
+  const direct = () => { clear(); ease(); said = null; if (hands.on) M.play(still(), 'still'); else if (close || speech) { said = mood; M.play(attend(), 'attend'); } else if (mood !== 'calm') M.play(show(mood), 'show'); else M.play(live(!started), 'live'); started = true; };
   function setMood(m) { if (!FEEL[m]) return; const same = m === mood && M.name !== 'live'; mood = m; recolor(); if (same) return; if (M.name === 'attend' && (close || speech)) { said = m; clear(); } else direct(); if (m === 'surprised' || m === 'joy') fluff(); }
 
   // ---------- палец: погладить, ткнуть, позвать
   const ray = new THREE.Raycaster(), p2 = new THREE.Vector2(), hitAt = V(), spot = (e) => { const r = canvas.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; }, aim = (x, y) => { p2.set(x / canvas.clientWidth * 2 - 1, 1 - y / canvas.clientHeight * 2); ray.setFromCamera(p2, camera); }, ground = new THREE.Plane(V(0, 1, 0), 0);
   const touch = (x, y) => { aim(x, y); for (const [b, up, r] of [[bone.head, .15, .36], [bone.chest, 0, .30], [bone.hips, 0, .30]]) if (ray.ray.intersectSphere(new THREE.Sphere(b.getWorldPosition(V()).add(V(0, up, 0)), r), hitAt)) return true; return false; };
-  canvas.addEventListener('pointerdown', (e) => { const [x, y] = spot(e); canvas.setPointerCapture(e.pointerId); tap = { x, y, far: 0, on: touch(x, y), told: false }; if (tap.on) { stroke = .5; blinkAt = T; M.flick(1.5); } }, on);
-  canvas.addEventListener('pointermove', (e) => { const [x, y] = spot(e); M.ptr.x = x / canvas.clientWidth * 2 - 1; M.ptr.y = 1 - y / canvas.clientHeight * 2; M.ptr.t = T; if (!tap) return; tap.far += Math.hypot(x - tap.x, y - tap.y); tap.x = x; tap.y = y; if (tap.on && tap.far > 14 && touch(x, y)) { stroke = .9; if (!tap.told) { tap.told = true; api.onPet(); } } }, on);
+  canvas.addEventListener('pointerdown', (e) => { const [x, y] = spot(e); canvas.setPointerCapture(e.pointerId); if (hands.on) return hands.down(e, x, y); hands.poke(x, y); tap = { x, y, far: 0, on: touch(x, y), told: false }; if (tap.on) { stroke = .5; blinkAt = T; M.flick(1.5); } }, on);
+  canvas.addEventListener('pointermove', (e) => { const [x, y] = spot(e); if (hands.on) return hands.move(e, x, y); M.ptr.x = x / canvas.clientWidth * 2 - 1; M.ptr.y = 1 - y / canvas.clientHeight * 2; M.ptr.t = T; if (!tap) return; tap.far += Math.hypot(x - tap.x, y - tap.y); tap.x = x; tap.y = y; if (tap.on && tap.far > 14 && touch(x, y)) { stroke = .9; if (!tap.told) { tap.told = true; api.onPet(); } } }, on);
   const release = () => { const t = tap; tap = null; if (!t || t.far > 14) return; if (t.on) { stroke = .8; if (Math.random() < .4) fluff(); } else if (mood === 'calm' && !close && !speech) { aim(t.x, t.y); if (ray.ray.intersectPlane(ground, hitAt)) { const x = clamp(hitAt.x, -half(), half()), z = clamp(hitAt.z, -1, .3); clear(); ease(); M.play((function* () { gaze = () => V(x, .2, z + .4); yield* wait(.25); gaze = null; yield* go(x, z); yield* face(toCam); yield* wait(2); yield* live(); })(), 'live'); } } };
-  canvas.addEventListener('pointerup', release, on); canvas.addEventListener('pointercancel', () => { tap = null; }, on);
+  canvas.addEventListener('pointerup', (e) => (hands.on ? hands.up(e) : release()), on); canvas.addEventListener('pointercancel', (e) => { if (hands.on) hands.up(e); tap = null; }, on);
 
   // ---------- камера: питомец стоит между текстом сверху и кнопками снизу
   function frame() {
@@ -178,7 +187,7 @@ export async function start(canvas, base, hero, lost = () => {}, onProgress = ()
 
   function step(h) {
     T += h; dt = h; stroke = Math.max(0, stroke - h); S.close += ((close ? 1 : 0) - S.close) * (1 - Math.exp(-h * 2.4)); S.closeT = close ? 1 : 0; frame(); if (S.back && S.pose === 'stand') { S.x -= Math.sin(S.yaw) * S.back * h * .3; S.z -= Math.cos(S.yaw) * S.back * h * .3; }
-    express(); M.tick(T, h); for (const o of [...toys]) o.userData.tick?.();
+    express(); M.tick(T, h); hands.tick(h); wear.stickers(hands.list, UNIT, hands.axes, .9 * (1 - clamp((back.now.wall1.z - .02) / .28, 0, 1))); for (const o of [...toys]) o.userData.tick?.();
     const a = T - fluffT; U.uTime.value = T; U.uPuff.value = puff.to(a < 0 ? 0 : a < .22 ? -.45 : a < 2.4 ? 1 : 0, h) + .05 * Math.sin(T * 1.9); U.uPx.value = TAN / (canvas.height || 1); if (U.uWave.value < 1.6) U.uWave.value += h * .95; else if (waiting) paint(waiting);
     if (was) { const vx = (S.x - was[0]) / h, vz = (S.z - was[1]) / h; U.uDrag.value.set(drag[0].to(-vx * .7, h), drag[1].to(-puff.v * .05, h), drag[2].to(-vz * .7, h)); } was = [S.x, S.z];
     { const t = U.uTouch.value; t.w += ((stroke > 0 && tap?.on ? 1 : 0) - t.w) * Math.min(1, h * 8); if (stroke > 0 && tap?.on) { const q = hitAt.clone(); M.body.worldToLocal(q); t.x = q.x; t.y = q.y; t.z = q.z; } }
@@ -193,8 +202,11 @@ export async function start(canvas, base, hero, lost = () => {}, onProgress = ()
 
   const api = {
     fps: 0, get quality() { return lv; }, onPet() {}, onItemError() {}, wanted: 'zefir', M, S, look, game: (k) => { clear(); ease(); M.play((function* () { yield* GAME[k](); clear(); yield* live(); })(), 'live'); }, life: (k) => { clear(); ease(); M.play((function* () { yield* LIFE[k](); yield* wait(1e9); })(), 'live'); }, GAMES: Object.keys(GAME), LIFE: Object.keys(LIFE), fluff, advance, draw, setMood, get mood() { return mood; },
-    async prefetch() {}, async setHero() { await wear.dress(look).catch((e) => api.onItemError(e)); if (M.name === '') direct(); },
-    /** Наряд: { head, neck, face, stickers } — id из каталога приложения. */ wear(o) { Object.assign(look, o); return wear.dress(look); },
+    async prefetch() {}, async setHero() { hands.set(look.stickers); await wear.dress(look).catch((e) => api.onItemError(e)); if (M.name === '') direct(); },
+    /** Наряд: { head, neck, face, stickers } — id из каталога приложения. */ wear(o) { Object.assign(look, o); hands.set(look.stickers); return wear.dress(look); },
+    onStick() {}, get stickers() { return hands.saved(); },
+    /** Режим наклеек: стоит смирно, палец двигает наклейку, рядом с питомцем — поворачивает его. */ setSticking(on) { if (hands.on === on) return; hands.enable(on); tap = null; held = null; started = on; direct(); },
+    /** Что делают кнопки под питомцем. */ stick: { add: (id) => hands.add(id), size: (k) => hands.size(k), spin: (a) => hands.spin(a), remove: () => hands.remove(), around() { held = wrap(Math.round(((held ?? S.face ?? S.yaw) + Math.PI / 2) / (Math.PI / 2)) * Math.PI / 2); } },
     /** 'original' — свой окрас, он меняется с настроением; id из COATS или '#rrggbb' держится всегда. */ setCoat(id) { if (id !== 'original' && !/^#[0-9a-f]{6}$/i.test(id) && !DYES.some((c) => c.id === id)) throw RangeError('Нет цвета ' + id); look.coat = id; recolor(!coat); },
     setScene(id) { if (!SCENES.some((c) => c.id === id)) throw RangeError('Нет фона ' + id); look.scene = id; back.set(id, T === 0); }, settle() { fast = true; back.set(look.scene, true); inset = [...insetTo]; },
     setInsets(a, b) { insetTo = [a, b]; }, setClose(on) { if (on === close) return; close = on; direct(); }, setGlow(k) { lamp = k; },

@@ -93,9 +93,9 @@ class Face:
 # ---------- посадка на каждого
 OPEN = {'crown', 'headphones', 'bow', 'bow-blue', 'bow-yellow', 'flower'}      # из-под них шерсть торчит
 FIT = {  # шляпа: место, масштаб, наклон назад, кость · шея: линия, отступы, длина, над шерстью · очки: размер линзы · наклейки: x, z, размер
- 'D': dict(hat=((0, -.055, .880), 1.08, .10, 'head'), neck=(.527, .66), k=1.1, tall=1.0, lift=.022, lens=14.6, stick=[(-.120, .300, .142), (.122, .315, .136), (.005, .205, .126)]),
- 'E': dict(hat=((0, -.045, .930), .70, .06, 'eye0'), neck=(.440, .16), k=.95, tall=.92, lift=.001, lens=15.2, stick=[(-.082, .325, .094), (.086, .300, .092), (.0, .195, .086)]),
- 'F': dict(hat=((0, .035, .705), 1.0, .20, 'head'), neck=(.405, .56), least=.195, k=1.0, tall=.85, lift=.004, lens=14.2, stick=[(-.300, .800, .125), (.305, .815, .120), (.180, .425, .105)]),
+ 'D': dict(hat=((0, -.055, .880), 1.08, .10, 'head'), neck=(.527, .66), k=1.1, tall=1.0, lift=.022, lens=14.6),
+ 'E': dict(hat=((0, -.045, .930), .70, .06, 'eye0'), neck=(.440, .16), k=.95, tall=.92, lift=.001, lens=15.2),
+ 'F': dict(hat=((0, .035, .705), 1.0, .20, 'head'), neck=(.405, .56), least=.195, k=1.0, tall=.85, lift=.004, lens=14.2),
 }
 OWN = {  # отдельная посадка: (hero, вещь) → место, масштаб (число или по осям), наклон
  ('D', 'headphones'): ((0, -.02, .800), (1.18, 1.0, .92), 0, 'head', .72), ('E', 'headphones'): ((0, .055, .580), (1.10, 1, .62), .0, 'head', .72), ('F', 'headphones'): ((0, -.045, .555), (1.02, .95, .92), 0, 'head', .72),
@@ -150,18 +150,6 @@ def dress(hero, out, only=()):
                     else: w = np.round(U.mixed(s['p']) * 255).astype(int); w[np.arange(len(w)), w.argmax(1)] += 255 - w.sum(1); w = np.pad(w, ((0, 0), (0, 4 - w.shape[1]))); bw = (np.tile([names[e['bone']] for e in U.E] + [0] * (4 - len(U.E)), (len(w), 1)).astype('u1'), w.astype('u1'))
                     done.append(dict(s, p=go(s['p']), n=normals(go, s['p'], s['n']), bw=bw))
         save(id_, done, fur, slot=slot, cloth=src['attach'] == 'cloth', top=round(top, 3))
-    if not only or 'stickers' in only:
-        parts = []
-        for i, (x, z, size) in enumerate(F['stick']):
-            c = np.array([[x, -.6, z]], np.float32)
-            for _ in range(200): c[:, 1] += np.clip(full(c), -.02, .05) * .8
-            n = full.normal(c, .02)[0]; a = (.12, -.10, .06)[i]; r = unit(np.cross(n, [0, 0, 1])[None])[0] * -1; r = r if r[0] > 0 else -r; u = np.cross(r, n) * np.sign(np.cross(r, n)[2]); r, u = r * np.cos(a) + u * np.sin(a), u * np.cos(a) - r * np.sin(a); M = 14
-            U, W = np.meshgrid(np.linspace(0, 1, M + 1), np.linspace(0, 1, M + 1)); p = c + n * .05 + ((U.ravel() - .5) * size)[:, None] * r + ((.5 - W.ravel()) * size)[:, None] * u; p = p.astype(np.float32)
-            for _ in range(80): p -= n * np.clip(full(p) - .004, -.02, .03)[:, None] * .7
-            k = np.arange((M + 1) ** 2).reshape(M + 1, -1); q0, q1, q2, q3 = (s.ravel() for s in (k[:-1, :-1], k[:-1, 1:], k[1:, :-1], k[1:, 1:])); C = np.zeros((len(p), 4), 'u1'); C[:, 0], C[:, 1] = np.round(U.ravel() * 255), np.round(W.ravel() * 255)
-            parts.append(dict(p=p, a=np.full(len(p), 32000), n=np.tile(n, (len(p), 1)) * .4 + full.normal(p, .015) * .6, m=np.full(len(p), 64), c=C, t=np.concatenate([np.stack([q0, q2, q1], -1), np.stack([q1, q2, q3], -1)]), bw=weights(B, p, names), sticker=i))
-        # маска шерсти у каждой наклейки своя: клеят и по одной
-        for q in parts: save(f'sticker{q["sticker"]}', [q], slot='stickers', top=0)
 if __name__ == '__main__':
     a = sys.argv[2:]; t = time.time()
     for h in [x for x in a if x in HEROES] or HEROES: dress(h, sys.argv[1], [x for x in a if x not in HEROES])

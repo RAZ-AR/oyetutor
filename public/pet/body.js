@@ -10,6 +10,7 @@ import { FACE, QUICK, UNDER_LID, draw as drawFace } from './face.js';
 import { FAR, programs } from './gl.js';
 import { COATS, SCENES } from './themes.js';
 import { drawAround, WIDE, WIDTH } from './around.js';
+import { createStickers } from './stickers.js';
 
 const { sin, cos, tan, abs, min, max, exp, floor, sqrt, sign, PI, hypot, random } = Math;
 const clamp = (x, a = 0, b = 1) => min(b, max(a, x)), mix = (a, b, k) => a + (b - a) * k, between = (a, b) => a + (b - a) * random();
@@ -92,7 +93,6 @@ export async function start(canvas, base, hero, lost = () => {}, onProgress = ()
   const at = { x: 0, z: 0, yaw: 0, vx: 0, mx: 0, mz: 0, top: 2, half: 1, y: 0, vy: 0 }; const dip = spring(0), droop = spring(0), nod = spring(0), lock = { L: null, R: null }, slip = { L: [0, 0], R: [0, 0] }, tipWas = [0, 0, 0]; let plant = null, twitchIn = 3, sat = true, leanTo = .8, leanIn = 2, foot = '', footZ = 0, turnStep = 0, camX = 0, gait = 0, step = 0, walk = null, idleIn = 3, idle = null;
   let blink = 9, blinkIn = 2, twice = 0, look = null, lookFor = 0, petting = 0, reach = null, speech = null, level = 0, saccade = [0, 0], saccadeIn = 1, camYaw = 0, camTo = 0, zoom = spring(1), dent = spring(0), dentTo = 0, poke = [0, 0, 1], kit = '', cueAt = 0, posed = false;
   const outfit = { coat: 'original', scene: 'sky', head: null, neck: null, face: null, stickers: [] }; let worn = [], dressing = 0, close = 0, closeTo = 0, extra = 0, hatTop = 0, hatAxis = 0, hatWide = 0, dyed = 0, dye = [[1, 1, 1], [1, 1, 1]], dyeTo = dye, lamp = 0, orbWide = 0; const orbK = spring(0), orbX = spring(0), orbY = spring(0), balloon = three([1, 2, 0]); let orb = null, watchIn = 4;
-  const stick = { on: false, chosen: -1, list: [], drag: null, fingers: new Map(), pinch: null, saved: '' };
   let scene = structuredClone(SCENES[0]), sceneTo = SCENES[0], fx = [0, 0, 1];
   let bones = Array.from({ length: BONES }, () => scale(1, 1, 1)), rotC = scale(1, 1, 1), balls = [], VP, eye = [0, 0, 1], frames = 0, fpsAt = 0, api = null;
   const sway = (n, f = .23) => (sin(T * f * 6.283 + n * 1.7) + .6 * sin(T * f * 1.73 * 6.283 + n * 4.1) + .35 * sin(T * f * 2.9 * 6.283 + n * 2.3)) / 1.95;
@@ -200,7 +200,7 @@ export async function start(canvas, base, hero, lost = () => {}, onProgress = ()
       const want = outfit.neck, lying = p.flat < .8 || p.long || D.beat === 'sleep'; if (want !== orb && orbK.x < .03) { orb = want; orbK.x = orbK.v = 0; } pull(orbK, want && want === orb && !lying ? 1 : 0, want === orb ? 1.3 : 3, .6, h); pull(orbX, at.x - at.mx, .8, .8, h); pull(orbY, hopY * .4, 1.2, .7, h);
       const hand = at3(bones[NODES.R[4]], M.J[NODES.R[4]]); [hand[0] + .1 + .05 * sin(T * .9), hand[1] + 1.25 + .04 * sin(T * 1.4), hand[2] - .05].forEach((v, i) => pull(balloon[i], v, .9, .35, h));
       if (orb && calm && lookFor <= 0 && (watchIn -= h) < 0) { watchIn = between(5, 9); look = [between(-.8, .8), between(.1, .7)]; lookFor = 1.4; } }
-    for (const s of stick.list) pull(s.pop, 1, 3.2, .38, h);
+    stick.tick(h);
     for (const k in face) pull(face[k], f[k], ...QUICK[k], h);
     camX += ((calm ? at.x - clamp(at.x, -reachX(), reachX()) : at.x) - camX) * (1 - exp(-h * 1.6)); camYaw += (camTo - camYaw) * (1 - exp(-h * 5)); inset = inset.map((v, i) => v + (insetTo[i] - v) * (1 - exp(-h * 6)));
   }
@@ -326,59 +326,22 @@ arm(s, sh, hand, turn3(rotC, val(S['E' + s])), soften(s + 'e', clear(R.arm.palm 
     const h = screen(at3(bones[2], [0, R.face.y, 0])); for (const b of balls) { const p = screen(b); if (hypot(p[0] - x, p[1] - y) < b[3] * px * 1.35) { const yy = clamp(R.face.y + (h[1] - y) / px, .1, R.height), xx = clamp((x - h[0]) / px, -.9, .9); return { body: [xx, yy, surf(abs(xx), yy)], dx: clamp((x - h[0]) / 90, -1, 1), dy: clamp((h[1] - y) / 90, -1, 1) }; } }
     return y > screen([0, 0, 0])[1] - 60 ? { floor: (x - canvas.clientWidth / 2) / px } : {};
   }
-  // ---- наклейки: место хранится на теле в покое, поэтому наклейка едет вместе с кожей
-  const MAX = 10, wrap = (a) => ((a + PI) % (2 * PI) + 2 * PI) % (2 * PI) - PI, near3 = (x) => x.map((v) => Math.round(v * 1000) / 1000);
-  /** Оси на коже: «вправо» без поворота. На самой макушке вправо — это вправо для зрителя. */
-  const rightOf = (n) => { const r = crossp([0, 1, 0], n); return hypot(...r) < .08 ? [1, 0, 0] : unit(r); };
-  const turned = (n, r) => { const x = rightOf(n), y = crossp(n, x); return x.map((v, i) => v * cos(r) + y[i] * sin(r)); };
-  function nearest(p) { const { pos } = M.skin; let b = 0, d = 1e9; for (let i = 0; i < pos.length; i += 3) { const q = (pos[i] - p[0]) ** 2 + (pos[i + 1] - p[1]) ** 2 + (pos[i + 2] - p[2]) ** 2; if (q < d) { d = q; b = i; } } return b / 3; }
-  /** Свободное место спереди: живот, бока, лоб. Если питомец повёрнут, то на той стороне, что видна. */
-  function room() { const y = R.face.mouth[0], list = [[0, y - .4], [-.55, y - .36], [.55, y - .36], [-.4, R.height - .36], [.4, R.height - .36], [0, R.height - .24], [-.95, y - .1], [.95, y - .1], [-.9, R.height - .5], [.9, R.height - .5]].map(([a, h]) => { const q = a + camTo, d = shell(q, h); return [sin(q) * d, h, cos(q) * d]; }); return list.find((p) => stick.list.every((s) => hypot(...sub(s.p, p)) > .3)) ?? list[random() * list.length | 0]; }
-  function place(o) { if (!art.includes(o.id)) return null; const raw = o.p ?? room(), v = nearest(raw), { pos, nor } = M.skin, q = [...pos.subarray(v * 3, v * 3 + 3)], n = unit([...nor.subarray(v * 3, v * 3 + 3)]), off = sub(raw, q); return { id: o.id, p: hypot(...off) < .1 ? add(raw, n, -dot(off, n)) : q, n, v, s: o.s ?? .42, r: o.r ?? between(-.18, .18), pop: spring(1) }; }
-  const saved = () => stick.list.map(({ id, p, s, r }) => ({ id, p: near3(p), s: near3([s])[0], r: near3([r])[0] }));
-  function restick() { if (!M) return; const key = JSON.stringify(outfit.stickers); if (key === stick.saved) return; stick.saved = key; stick.list = []; for (const o of outfit.stickers) { const s = place(o); if (s) stick.list.push(s); } if (stick.chosen >= stick.list.length) stick.chosen = -1; }
-  const tell = () => { outfit.stickers = saved(); stick.saved = JSON.stringify(outfit.stickers); api.onStick(outfit.stickers, stick.chosen >= 0); };
-  const sticky = () => { const L = stick.list; return { uSticks: L.length, uStickOn: stick.on ? stick.chosen : -1, uStickP: L.flatMap((s) => [...s.p, 1 / max(.01, s.s * s.pop.x)]), uStickN: L.flatMap((s) => [...s.n, art.indexOf(s.id)]), uStickX: L.flatMap((s) => [...turned(s.n, s.r), GLOWS.has(s.id) ? 1 : 0]) }; };
-  /** Точка кожи v сейчас в мире. */
-  const skinned = (v) => { const { pos, bones: b, weights: w } = M.skin, p = pos.subarray(v * 3, v * 3 + 3), o = [0, 0, 0]; for (let i = 0; i < 4; i++) { const k = w[v * 4 + i]; if (!k) continue; const q = at3(bones[b[v * 4 + i]], p); o[0] += k * q[0]; o[1] += k * q[1]; o[2] += k * q[2]; } return o; };
-  /** Какое место кожи под пальцем: настоящая поверхность в эту секунду, вместе с руками и спиной. */
-  function pick(x, y) {
-    const { pos, nor, idx, bones: b, weights: w } = M.skin, n = pos.length / 3, s = M.flat2 ??= new Float32Array(n * 3), m = bones.map((q) => mul(VP, q)), W = canvas.clientWidth / 2, H2 = canvas.clientHeight / 2; let best = null, depth = 1e9;
-    for (let v = 0; v < n; v++) { const a = pos[v * 3], c = pos[v * 3 + 1], d = pos[v * 3 + 2]; let X = 0, Y = 0, Q = 0; for (let i = v * 4; i < v * 4 + 4; i++) { const k = w[i]; if (!k) continue; const q = m[b[i]]; X += k * (q[0] * a + q[4] * c + q[8] * d + q[12]); Y += k * (q[1] * a + q[5] * c + q[9] * d + q[13]); Q += k * (q[3] * a + q[7] * c + q[11] * d + q[15]); } s[v * 3] = (X / Q + 1) * W; s[v * 3 + 1] = (1 - Y / Q) * H2; s[v * 3 + 2] = Q; }
-    for (let i = 0; i < idx.length; i += 3) { const A = idx[i] * 3, B = idx[i + 1] * 3, C = idx[i + 2] * 3, ax = s[A] - x, bx = s[B] - x, cx = s[C] - x; if ((ax > 0 && bx > 0 && cx > 0) || (ax < 0 && bx < 0 && cx < 0)) continue; const ay = s[A + 1] - y, by = s[B + 1] - y, cy = s[C + 1] - y, u = bx * cy - cx * by, v = cx * ay - ax * cy, t = ax * by - bx * ay, sum = u + v + t; if (!sum || u * sum < 0 || v * sum < 0 || t * sum < 0) continue; const z = (u * s[A + 2] + v * s[B + 2] + t * s[C + 2]) / sum; if (z < depth) { depth = z; best = [A, B, C, u / sum, v / sum, t / sum]; } }
-    if (!best) return null; const [A, B, C, u, v, t] = best, at = (d) => [0, 1, 2].map((i) => d[A + i] * u + d[B + i] * v + d[C + i] * t); return { p: at(pos), n: unit(at(nor)), v: [A, B, C][u > v ? (u > t ? 0 : 2) : v > t ? 1 : 2] / 3 };
-  }
-  /** Какая наклейка лежит в этом месте, верхняя. */
-  const onto = (q) => stick.list.findLastIndex((s) => hypot(...sub(s.p, q.p)) < s.s * .52 && dot(s.n, q.n) > .1);
-  /** Щекотно: кожа прогибается, питомец улыбается. */
-  const feel = (s) => { poke = touch = s.p; ring = 0; dent.v += 1.2; petting = .7; S.sq.v += .5; S.tip[1].v += 1; };
-  function slide(s, q) { // поворот держим относительно кожи: через макушку и на спину наклейка едет без рывка
-    const x = turned(s.n, s.r), a = unit(sub(x, q.n.map((v) => v * dot(x, q.n)))), r = rightOf(q.n); s.p = q.p; s.n = q.n; s.v = q.v; s.r = Math.atan2(dot(a, crossp(q.n, r)), dot(a, r)); }
-  const gaze = (x, y) => { const h = screen(at3(bones[2], [0, R.face.y, 0])); look = [clamp((x - h[0]) / 170, -.7, .7), clamp((h[1] - y) / 170, -.8, .8)]; lookFor = .7; };
-  function grab(e, x, y) {
-    canvas.setPointerCapture(e.pointerId); stick.fingers.set(e.pointerId, [x, y]); const s0 = stick.list[stick.chosen];
-    if (stick.fingers.size === 2 && s0) { const [a, b] = [...stick.fingers.values()]; stick.pinch = { l: hypot(a[0] - b[0], a[1] - b[1]), a: Math.atan2(b[1] - a[1], b[0] - a[0]), s: s0.s, r: s0.r }; stick.drag = null; return; }
-    if (stick.fingers.size > 1) return; const q = pick(x, y); if (!q) { stick.drag = { x, cam: camTo }; return; }
-    const i = onto(q); if (i >= 0) { const s = stick.list[i], p = screen(skinned(s.v)); stick.chosen = i; stick.drag = { s, dx: p[0] - x, dy: p[1] - y }; s.pop.v += 3; } else if (s0) { slide(s0, q); stick.drag = { s: s0, dx: 0, dy: 0 }; s0.pop.v += 3; } gaze(x, y); api.onStick(outfit.stickers, stick.chosen >= 0);
-  }
-  function drag(e, x, y) {
-    stick.fingers.set(e.pointerId, [x, y]); const s = stick.list[stick.chosen], g = stick.drag;
-    if (stick.pinch && s && stick.fingers.size > 1) { const [a, b] = [...stick.fingers.values()], k = stick.pinch; s.s = clamp(k.s * hypot(a[0] - b[0], a[1] - b[1]) / max(20, k.l), .2, .8); s.r = wrap(k.r - Math.atan2(b[1] - a[1], b[0] - a[0]) + k.a); return; }
-    if (g?.s) { const q = pick(x + g.dx, y + g.dy); if (q) slide(g.s, q); gaze(x, y); } else if (g) camTo = g.cam - (x - g.x) * .011;
-  }
-  function drop(e) { if (!stick.fingers.delete(e.pointerId)) return; const s = stick.pinch ? stick.list[stick.chosen] : stick.drag?.s; if (stick.pinch) { if (stick.fingers.size) return; stick.pinch = null; } stick.drag = null; if (s) { feel(s); tell(); } }
+  const stick = createStickers(canvas, { ids: art, skin: () => M?.skin, mats: () => bones.map((b) => mul(VP, b)), up: [0, 1, 0], front: [0, 0, 1], view: () => camTo, turn: (a) => { camTo -= a; },
+    spots() { const y = R.face.mouth[0], t = R.height; return [[0, y - .4], [-.5, y - .36], [.5, y - .36], [-.38, t - .36], [.38, t - .36], [0, t - .24], [-.78, y - .1], [.78, y - .1], [-.72, t - .5], [.72, t - .5]]; },
+    feel(s) { poke = touch = s.p; ring = 0; dent.v += 1.2; petting = .7; S.sq.v += .5; S.tip[1].v += 1; }, gaze(x, y) { const h = screen(at3(bones[2], [0, R.face.y, 0])); look = [clamp((x - h[0]) / 170, -.7, .7), clamp((h[1] - y) / 170, -.8, .8)]; lookFor = .7; }, tell(l, one) { outfit.stickers = l; api.onStick(l, one); } });
+  const sticky = () => { const L = stick.list; return { uSticks: L.length, uStickOn: stick.on ? stick.chosen : -1, uStickP: L.flatMap((s) => [...s.p, 1 / max(.01, s.s * s.pop)]), uStickN: L.flatMap((s) => [...s.n, art.indexOf(s.id)]), uStickX: L.flatMap((s) => [...stick.axes(s)[0], GLOWS.has(s.id) ? 1 : 0]) }; };
   let down = null; const spot = (e) => { const r = canvas.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
-  canvas.addEventListener('pointerdown', (e) => { if (!M) return; const [x, y] = spot(e); if (stick.on) return grab(e, x, y); { const q = stick.list.length && pick(x, y), s = q && stick.list[onto(q)]; if (s) s.pop.v += 7; } down = { x, y, x0: x, far: 0, hit: under(x, y), cam: camTo }; canvas.setPointerCapture(e.pointerId); if (down.hit.body) { touch = poke = down.hit.body; dentTo = .11; ring = 0; look = [down.hit.dx, down.hit.dy]; lookFor = 1.6; S.sq.v -= .5; } }, on);
-  canvas.addEventListener('pointermove', (e) => { if (!M) return; const [x, y] = spot(e); if (stick.on && stick.fingers.has(e.pointerId)) return drag(e, x, y); if (!down) { if (e.pointerType === 'mouse') { const h = screen(at3(bones[2], [0, R.face.y, 0])); look = [clamp((x - h[0]) / 260, -1, 1), clamp((h[1] - y) / 260, -1, 1)]; lookFor = 1.2; } return; }
+  canvas.addEventListener('pointerdown', (e) => { if (!M) return; const [x, y] = spot(e); if (stick.on) { canvas.setPointerCapture(e.pointerId); return stick.down(e, x, y); } stick.poke(x, y); down = { x, y, x0: x, far: 0, hit: under(x, y), cam: camTo }; canvas.setPointerCapture(e.pointerId); if (down.hit.body) { touch = poke = down.hit.body; dentTo = .11; ring = 0; look = [down.hit.dx, down.hit.dy]; lookFor = 1.6; S.sq.v -= .5; } }, on);
+  canvas.addEventListener('pointermove', (e) => { if (!M) return; const [x, y] = spot(e); if (stick.on) return stick.move(e, x, y); if (!down) { if (e.pointerType === 'mouse') { const h = screen(at3(bones[2], [0, R.face.y, 0])); look = [clamp((x - h[0]) / 260, -1, 1), clamp((h[1] - y) / 260, -1, 1)]; lookFor = 1.2; } return; }
     down.far += hypot(x - down.x, y - down.y); down.x = x; down.y = y; if (down.hit.body && down.far > 14) { if (!petting) api.onPet(); petting = .7; const u = under(x, y); if (u.body) { look = [u.dx, u.dy]; lookFor = .8; if (ring > .5) { ring = 0; touch = u.body; } poke = u.body; dentTo = .06; } } else if (!down.hit.body && down.far > 10) camTo = clamp(down.cam - (x - down.x0) * .008, -1.2, 1.2); }, on);
   const lift = () => { dentTo = 0; if (!down) return; const { hit, far } = down; down = null; camTo = 0; if (far > 14) return; if (hit.hand) reach = { side: hit.hand, t: 0 }; else if (hit.floor !== undefined && !speech && mood === 'calm') walkTo(hit.floor); else if (hit.body) { S.sq.v += 1.2; blinkIn = 0; } };
-  canvas.addEventListener('pointerup', (e) => (stick.on ? drop(e) : lift()), on); canvas.addEventListener('pointercancel', (e) => { if (stick.on) return drop(e); down = null; camTo = 0; dentTo = 0; }, on);
+  canvas.addEventListener('pointerup', (e) => (stick.on ? stick.up(e) : lift()), on); canvas.addEventListener('pointercancel', (e) => { if (stick.on) return stick.up(e); down = null; camTo = 0; dentTo = 0; }, on);
 
   async function dress() {
     if (!M) return; const mine = ++dressing, body = BODY[id] ?? id, get = (n) => wearOf(body, n), got = await Promise.all([...[outfit.head, outfit.face].filter(Boolean).map(get)]); if (mine === dressing) worn = got;
   }
   function become(next) {
-    id = next; R = FORMS[id]; H = HEROES[id]; M = meshes[BODY[id] ?? id]; worn = []; stick.saved = ''; restick(); Object.assign(at, { x: 0, z: 0, vx: 0, mx: 0, mz: 0, top: R.height, half: R.wide / 2 }); walk = idle = reach = null; S.kit.x = S.kit.p = 0;
+    id = next; R = FORMS[id]; H = HEROES[id]; M = meshes[BODY[id] ?? id]; worn = []; stick.set(outfit.stickers, true); Object.assign(at, { x: 0, z: 0, vx: 0, mx: 0, mz: 0, top: R.height, half: R.wide / 2 }); walk = idle = reach = null; S.kit.x = S.kit.p = 0;
     for (const s of 'LR') S.len[s] = spring(R.arm.l), S[s].forEach((q, i) => { q.x = q.to = R.arm.hang[i] * R.arm.l * (i ? 1 : s === 'L' ? -1 : 1); q.v = q.o = q.ov = q.tv = 0; }); skeleton(0);
   }
   api = {
@@ -386,16 +349,11 @@ arm(s, sh, hand, turn3(rotC, val(S['E' + s])), soften(s + 'e', clear(R.arm.palm 
     /** Скачать модель заранее. */ prefetch: model,
     /** Для лаборатории: повернуть камеру и показать одну позу. */ yaw(v) { camYaw = camTo = v; }, show(name) { walk = idle = null; posed = true; take(name, true); },
     async setHero(next) { api.wanted = next; await model(next); if (api.wanted !== next) return; if (next !== id) become(next); things().catch(api.onItemError); await dress().catch(api.onItemError); }, // без шляпы питомец всё равно выходит
-    /** Наряд: { head, neck, face } — id из каталога, neck здесь летает вокруг; stickers — [{ id, p, s, r }], без p место выберем сами. */ wear(o) { Object.assign(outfit, o); restick(); return dress(); },
-    onStick() {}, get stickers() { return saved(); },
+    /** Наряд: { head, neck, face } — id из каталога, neck здесь летает вокруг; stickers — [{ id, p, s, r }], без p место выберем сами. */ wear(o) { Object.assign(outfit, o); stick.set(outfit.stickers); return dress(); },
+    onStick() {}, get stickers() { return stick.saved(); },
     /** Режим наклеек: питомец стоит смирно, палец двигает наклейку, рядом с питомцем — поворачивает его. */
-    setSticking(on) { if (stick.on === on) return; stick.on = on; stick.chosen = -1; stick.drag = stick.pinch = down = null; stick.fingers.clear(); if (on) { walk = idle = reach = null; take('stand'); } else { camYaw = ((camYaw + PI) % (2 * PI) + 2 * PI) % (2 * PI) - PI; camTo = 0; idleIn = 2; } },
-    /** Что делают кнопки под питомцем. */
-    stick: {
-      add(name) { if (!M || stick.list.length >= MAX) return; const s = place({ id: name }); if (!s) return; stick.list.push(s); stick.chosen = stick.list.length - 1; s.pop.x = s.pop.p = .2; feel(s); tell(); },
-      size(k) { const s = stick.list[stick.chosen]; if (s) { s.s = clamp(s.s * k, .2, .8); s.pop.v += k > 1 ? 2 : -2; tell(); } }, spin(a) { const s = stick.list[stick.chosen]; if (s) { s.r = wrap(s.r + a); s.pop.v += 1.5; tell(); } },
-      remove() { if (stick.chosen < 0) return; stick.list.splice(stick.chosen, 1); stick.chosen = -1; S.sq.v += .8; tell(); }, around() { camTo = (Math.round(camTo / (PI / 2)) + 1) * PI / 2; },
-    },
+    setSticking(on) { if (stick.on === on) return; stick.enable(on); down = null; if (on) { walk = idle = reach = null; take('stand'); } else { camYaw = ((camYaw + PI) % (2 * PI) + 2 * PI) % (2 * PI) - PI; camTo = 0; idleIn = 2; } },
+    /** Что делают кнопки под питомцем. */ stick: { add: (id) => stick.add(id), size: (k) => stick.size(k), spin: (a) => stick.spin(a), remove: () => stick.remove(), around() { camTo = (Math.round(camTo / (PI / 2)) + 1) * PI / 2; } },
     /** 'original' — свои цвета, id из COATS или '#rrggbb'. */
     setCoat(name) { const own = /^#[0-9a-f]{6}$/i.test(name), c = COATS.find((x) => x.id === name); if (!own && !c && name !== 'original') throw RangeError('Нет цвета ' + name); outfit.coat = name; if (name === 'original') return; const a = rgb(own ? name : c.c[0]); dyeTo = [a, own ? a.map((v) => v * .72) : rgb(c.c[1])]; if (dyed < .01) dye = dyeTo; },
     setScene(name) { const c = SCENES.find((x) => x.id === name); if (!c) throw RangeError('Нет фона ' + name); outfit.scene = name; sceneTo = c; },
