@@ -5,8 +5,8 @@ const BALLS = [['#ffb3a7', '#ff7a6b', '#d94e46'], ['#a9d2ff', '#5fa8ff', '#2f76d
 /** Сколько секунд играют, прежде чем питомец предложит отдохнуть. */
 const TIRED = 150;
 
-/** crown() — где питомец, low() — где начинаются кнопки, gaze(x, y) — смотрит туда, bump() — его коснулись: он рад, fetch(on) → true, если мяч у него свой, sfx(звук), onTired() — наигрался. */
-export function createGames(canvas, { crown, low, gaze, bump, fetch, sfx, onTired }) {
+/** crown() — где питомец, low() — где начинаются кнопки, gaze(x, y) — смотрит туда, reach(x, y) → где его кисти: тянется к предмету, без точки — опустил, swat() — ударил рукой, bump() — его коснулись: он рад, fetch(on) → true, если мяч у него свой, sfx(звук), onTired() — наигрался. */
+export function createGames(canvas, { crown, low, gaze, reach, swat, bump, fetch, sfx, onTired }) {
   const ctx = canvas.getContext('2d'); let kind = null, own = false, raf = 0, last = 0, T = 0, balloon = null, bubbles = [], drops = [], blow = null, nextAt = 0, touched = -9, told = false;
   const spot = (e) => { const r = canvas.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; }, size = () => [canvas.clientWidth, canvas.clientHeight];
   /** Тело питомца — овал. Меньше 1 — внутри. */
@@ -22,6 +22,8 @@ export function createGames(canvas, { crown, low, gaze, bump, fetch, sfx, onTire
   function moveBalloon(c, h) {
     const b = balloon, u = c.u, [l, r] = field(c), g = groundOf(c); b.vy = min(u * .36, b.vy + u * .78 * h); b.vx *= Math.exp(-h * .7); b.vx += sin(T * 1.1) * u * .03 * h; b.x += b.vx * h; b.y += b.vy * h; if (b.x < l + b.r) { b.x = l + b.r; b.vx = abs(b.vx) * .8; } if (b.x > r - b.r) { b.x = r - b.r; b.vx = -abs(b.vx) * .8; } if (b.y < b.r + 6) { b.y = b.r + 6; b.vy = abs(b.vy) * .3; }
     if (b.y > g - b.r) { b.y = g - b.r; b.vy = 0; b.vx *= Math.exp(-h * 3); if (!b.down) { b.row = 0; sfx('pat'); b.sv -= 4; } b.down += h; if (b.down > 2.6) { bump(); touched = T; sfx('boing'); hit(b.x < c.x ? .35 : -.35, 1.25, c); } } // упал — не беда: питомец сам его подкинет
+    const hands = b.vy > -u * .3 && b.y < g - b.r * 1.2 ? reach(b.x, b.y + b.r * .55) : reach(), palm = hands.find(([x, y]) => hypot(x - b.x, y - b.y) < b.r + u * .035); // тянется навстречу и бьёт ладонью
+    if (palm && b.vy > -u * .12 && nudge(.4)) { swat(); sfx('boing'); spark(palm[0], palm[1] - 4, 5); hit(clamp((b.x - palm[0]) / b.r, -1, 1) * .55 + clamp((c.x - b.x) / (u * .5), -1, 1) * .55, between(.95, 1.12), c); }
     else if (b.vy > u * .05 && b.y < c.y + u * .35 && inside(c, b.x, b.y + b.r * .5, b.r * .35) < 1 && nudge(.35)) { sfx('boing'); hit(clamp((b.x - c.x) / (u * .4), -.8, .8) * .7 + between(-.25, .25), between(.86, 1.02), c); }
     b.sv += (-b.sq * 190 - b.sv * 9) * h; b.sq += b.sv * h; b.tilt += (clamp(b.vx / u * .9, -.5, .5) - b.tilt) * min(1, h * 5); gaze(b.x, b.y); moveDrops(c, h);
   }
@@ -37,9 +39,9 @@ export function createGames(canvas, { crown, low, gaze, bump, fetch, sfx, onTire
   function moveBubbles(c, h) {
     const [W, H] = size(); if (T > nextAt && bubbles.length < 5) { nextAt = T + between(1.6, 2.8); const s = random() < .5 ? -1 : 1; bubble(clamp(c.x + s * c.u * between(.35, .6), 30, W - 30), c.y + c.u * between(.7, .95), c.u * between(.055, .10)); }
     if (blow) { blow.b.x = blow.x; blow.b.y = blow.y; blow.b.r = min(c.u * .17, blow.b.r + c.u * .11 * h); blow.b.t = 1; }
-    for (const b of bubbles) { b.t += h; if (b === blow?.b) continue; b.y -= c.u * .10 * h; b.x += sin(T * 1.3 + b.seed) * c.u * .05 * h; if (b.y < -b.r) bubbles = bubbles.filter((x) => x !== b); else if (b.t > .8 && inside(c, b.x, b.y, b.r * .6) < 1) { pop(b); nudge(.9); } } void H;
+    for (const b of bubbles) { b.t += h; if (b === blow?.b) continue; b.y -= c.u * .10 * h; b.x += (sin(T * 1.3 + b.seed) * c.u * .05 + (c.x - b.x) * .10) * h; if (b.y < -b.r) bubbles = bubbles.filter((x) => x !== b); else if (b.t > .8 && inside(c, b.x, b.y, b.r * .6) < 1) { pop(b); nudge(.9); } } void H;
     moveDrops(c, h);
-    const b = blow?.b ?? bubbles.filter((x) => x.t > .4).sort((p, q) => hypot(p.x - c.x, p.y - c.y - c.u * .3) - hypot(q.x - c.x, q.y - c.y - c.u * .3))[0]; if (b) gaze(b.x, b.y);
+    const b = blow?.b ?? bubbles.filter((x) => x.t > .4).sort((p, q) => hypot(p.x - c.x, p.y - c.y - c.u * .3) - hypot(q.x - c.x, q.y - c.y - c.u * .3))[0]; if (b) gaze(b.x, b.y); const near = b && b !== blow?.b ? b : null, hands = near ? reach(near.x, near.y) : reach(), got = near && hands.find(([x, y]) => hypot(x - near.x, y - near.y) < near.r + c.u * .03); if (got) { swat(); pop(near); nudge(.9); } // лопает пальцем, лапой или крылом
   }
   function drawBubbles() {
     for (const b of bubbles) { const r = b.r * min(1, .2 + b.t * 1.8), w = 1 + .03 * sin(T * 5 + b.seed); ctx.save(); ctx.translate(b.x, b.y); ctx.scale(w, 2 - w); const g = ctx.createRadialGradient(0, 0, r * .55, 0, 0, r); g.addColorStop(0, '#ffffff0a'); g.addColorStop(.72, '#d6f2ff30'); g.addColorStop(.88, '#ffd0f26e'); g.addColorStop(.96, '#b4fff0a8'); g.addColorStop(1, '#ffffffd8'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, r, 0, 2 * PI); ctx.fill(); ctx.fillStyle = '#ffffffe8'; ctx.beginPath(); ctx.ellipse(-r * .42, -r * .46, r * .20, r * .11, -.75, 0, 2 * PI); ctx.fill(); ctx.fillStyle = '#ffffff90'; ctx.beginPath(); ctx.ellipse(r * .48, r * .50, r * .10, r * .05, -.75, 0, 2 * PI); ctx.fill(); ctx.restore(); }
@@ -69,6 +71,6 @@ export function createGames(canvas, { crown, low, gaze, bump, fetch, sfx, onTire
   return {
     get kind() { return kind; }, /** Для проверки. */ get state() { return { balloon, bubbles, own }; },
     start(next) { if (!kind) { T = 0; told = false; } reset(); own = fetch(next === 'ball'); kind = next; nextAt = T + .3; touched = -9; canvas.hidden = own; cancelAnimationFrame(raf); last = performance.now(); raf = requestAnimationFrame(frame); },
-    stop() { if (!kind) return; kind = null; cancelAnimationFrame(raf); reset(); canvas.hidden = true; fetch(false); },
+    stop() { if (!kind) return; kind = null; cancelAnimationFrame(raf); reset(); canvas.hidden = true; fetch(false); reach(); },
   };
 }

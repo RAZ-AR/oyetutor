@@ -59,7 +59,7 @@ const WAS = new Map([['mint', 'gromych'], ['frost', 'gromych'], ['puff', 'zhuzha
 export const petId = (id) => WAS.get(id) ?? id;
 
 /** Цвет места на живой плитке: виден, пока она грузится. */
-const PLACE = { snezhok: '#8ba6bd', mila: '#6da3cf', ugolek: '#a86a7c', zefir: '#69c6ec', tinto: '#5b9bd0', lila: '#cf9ec4', gromych: '#3f6876', zhuzha: '#cc7d90', pik: '#183a63' };
+const PLACE = { snezhok: '#8ba6bd', mila: '#6da3cf', ugolek: '#a86a7c', zefir: '#69c6ec', tinto: '#1d3a78', lila: '#cf9ec4', gromych: '#3f6876', zhuzha: '#cc7d90', pik: '#183a63' };
 const wear = (slot) => ITEMS.filter((o) => o.slot === slot).map(({ id, name, icon }) => ({ id, name, icon: svg(icon) }));
 export const CATALOG = {
   pets: PETS.map(({ id, name }) => ({ id, name, image: `/pet/${id}.jpg`, live: `/pet/tiles/${id}.webp`, color: PLACE[id] })),
@@ -153,7 +153,7 @@ export function createPets(box, { onMood = () => {}, onBusy = () => {}, onError 
     /** Режим наклеек: палец двигает их по телу, рядом с питомцем — поворачивает его. Итог приходит в onStick(список, выбрана ли одна). */
     setSticking(on) { for (const s of Object.values(sides)) s.engine?.setSticking?.(on && s === sides[pet.kind]); },
     /** Игра: куда смотреть, его коснулись, свой ли у него мяч. */
-    gaze(x, y) { now()?.gazeAt?.(x, y); }, bump() { now()?.bump?.(); }, fetch(on) { const e = now(); e?.fetch?.(on); return !!e?.fetch && on; }, get fetches() { return !!now()?.fetch; }, /** Встать посередине. */ center() { now()?.center?.(); },
+    gaze(x, y) { now()?.gazeAt?.(x, y); }, bump() { now()?.bump?.(); }, reach(x, y) { return now()?.reachAt?.(x, y) ?? []; }, swat() { now()?.swat?.(); }, fetch(on) { const e = now(); e?.fetch?.(on); return !!e?.fetch && on; }, get fetches() { return !!now()?.fetch; }, /** Встать посередине. */ center() { now()?.center?.(); },
     /** Кнопки под питомцем: add(id), size(k), spin(рад), remove(), around(). */
     stick(what, ...a) { now()?.stick?.[what](...a); },
     setMood(id) { feel(id); now()?.setMood(id); },

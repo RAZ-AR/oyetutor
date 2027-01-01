@@ -89,6 +89,8 @@ export async function start(canvas, base, first = 'D', lost = () => {}, onProgre
   const feet = [-1, 1].map((s) => ({ s, off: [0, 0, 0], from: [0, 0, 0], to: [0, 0, 0], t: 1, a: 0 })), eyes = [0, 1, 2].map(() => ({ g: spring(8, .9, 2), lid: .3, low: 0, wait: 0 }));
   const HZ = 1 / 120, LAB = { reduced: matchMedia('(prefers-reduced-motion: reduce)').matches }; let acc = 0, pose = { ...REST }, actor = null, head = [0, 0, 0], vin = 0;
   const bone = (n, R, t) => { const i = hero.name[n]; if (i === undefined) return; const m = about(R, hero.J[i], t); hero.M[i] = hero.up[i] < 0 ? m : mul(hero.M[hero.up[i]], m); };
+  const grab = { side: null, a: 1, L: { k: 0, a: 1 }, R: { k: 0, a: 1 } }; let swing = 0, leaped = -9; // рука тянется к шарику или пузырю
+  const onScreen = (p) => { const v = [0, 1, 3].map((i) => VP[i] * p[0] + VP[4 + i] * p[1] + VP[8 + i] * p[2] + VP[12 + i]); return [(v[0] / v[2] * .5 + .5) * canvas.clientWidth, (.5 - v[1] / v[2] * .5) * canvas.clientHeight]; };
   const rot = (n) => { const m = hero.M[hero.name[n]]; return [m[0], m[1], m[2], m[4], m[5], m[6], m[8], m[9], m[10]]; }, joint = (n, up = n) => at4(hero.M[hero.name[up]], hero.J[hero.name[n]]);
 
   function rig(h, tw) {
@@ -128,7 +130,7 @@ export async function start(canvas, base, first = 'D', lost = () => {}, onProgre
 
   function sim(h) {
     B.t += h; const talk = B.voice, C = hero.C;
-    if (actor) pose = { ...REST, ...actor.step(h, { level: talk ? talk.level : 0, speechTime: talk ? talk.time() : null, look: B.stroke || B.t - B.pointerT < 2.5 ? [clamp(B.pointer[0] - S.spin.x[0], -.9, .9), B.pointer[1]] : null, petting: B.petting, reduced: LAB.reduced }) }; if (LAB.pose) pose = { ...pose, ...LAB.pose };
+    if (actor) pose = { ...REST, ...actor.step(h, { level: talk ? talk.level : 0, speechTime: talk ? talk.time() : null, look: B.stroke || B.t - B.pointerT < 2.5 ? [clamp(B.pointer[0] - S.spin.x[0], -.9, .9), B.pointer[1]] : null, petting: B.petting, reduced: LAB.reduced }) }; if (LAB.pose) pose = { ...pose, ...LAB.pose }; for (const s of ['L', 'R']) { const q = grab[s], on = grab.side === s ? 1 : 0; q.k += (on - q.k) * (1 - Math.exp(-h * 11)); if (on) q.a += (grab.a - q.a) * (1 - Math.exp(-h * 16)); if (q.k > .01) { swing = Math.max(0, swing - h * .5); const up = on && swing > 0 ? Math.sin(swing / .22 * Math.PI) : 0, a = pose['arm' + s], k = q.k; pose['arm' + s] = { out: mix(a.out, clamp(q.a * .92 + up * .5, .1, 2.5), k), fwd: mix(a.fwd, .55 + up * .5, k), bend: mix(a.bend, .25, k), twist: mix(a.twist, .1, k) }; pose.leanSide += (s === 'L' ? -1 : 1) * .05 * k; } }
     B.petting += ((B.stroke && B.stroke.f > .05 ? 1 : 0) - B.petting) * (1 - Math.exp(-h * (B.stroke ? 5 : 1.2))); if (B.petting > .6 && !B.petted) { B.petted = true; api.onPet(); } else if (B.petting < .1) B.petted = false;
     if (pose.hopV != null && !B.air) { B.vz = pose.hopV; B.air = true; B.own = true; } if (pose.shake) B.shake = 0;
     if (B.crouch > 0) { B.crouch -= h; S.jolt.t[0] = -.16; if (B.crouch <= 0) { B.vz = 2.5; B.air = true; B.own = false; S.jolt.t[0] = 0; S.jolt.v[0] = 1.7; } }
@@ -260,6 +262,9 @@ export async function start(canvas, base, first = 'D', lost = () => {}, onProgre
     /** Наряд: { head, neck, face, stickers } — id из каталога приложения. */
     wear(o) { Object.assign(look, o); hands.set(look.stickers); return dress(); },
     /** Игра: следит за точкой холста; мяч или пузырь его коснулся. */ gazeAt(x, y) { B.pointer = [clamp(x / canvas.clientWidth * 2.2 - 1.1, -.9, .9), clamp(.45 - y / canvas.clientHeight * 1.1, -.5, .5)]; B.pointerT = B.t; }, bump() { S.jolt.v[0] -= .9; S.ear.v[0] += 2; actor.poke('top'); },
+    /** Тянется рукой к точке холста, без точки — опускает. Возвращает, где его кисти. */
+    reachAt(x, y) { if (!hero || !VP || x === undefined) { grab.side = null; return []; } const u = canvas.clientWidth / width / pixel, mid = onScreen(joint('chest'))[0], side = grab.side && Math.abs(x - mid) < u * .07 ? grab.side : x < mid ? 'L' : 'R', s = onScreen(joint('arm' + side)), dx = (x - s[0]) * (side === 'L' ? -1 : 1), dy = s[1] - y, d = Math.hypot(dx, dy) / u; if (d > .82) { grab.side = null; return []; } grab.side = side; grab.a = Math.atan2(Math.max(dx, u * .02), -dy); if (d > .5 && dy > u * .3 && !B.air && B.crouch <= 0 && B.t - leaped > 1.8 && !LAB.reduced) { leaped = B.t; api.jump(); } const J = joint('hand' + side), E = joint('fore' + side); return [onScreen(J.map((v, i) => v + (v - E[i]) * .45))]; },
+    swat() { swing = .22; S.jolt.v[0] += .5; },
     onStick() {}, get stickers() { return hands.saved(); },
     /** Режим наклеек: палец двигает наклейку, рядом с питомцем — поворачивает его. */ setSticking(on) { if (hands.on === on) return; hands.enable(on); B.stroke = B.drag = tap = null; if (!on) S.spin.t[0] = Math.round(S.spin.t[0] / (2 * Math.PI)) * 2 * Math.PI; },
     /** Что делают кнопки под питомцем. */ stick: { add: (id) => hands.add(id), size: (k) => hands.size(k), spin: (a) => hands.spin(a), remove: () => hands.remove(), around() { S.spin.t[0] = (Math.round(S.spin.t[0] / (Math.PI / 2)) + 1) * Math.PI / 2; } },

@@ -18,7 +18,7 @@ function lips(skin) {
 const small = innerWidth < 700, LAYERS = small ? 9 : 13;
 const col = () => ({ value: [new THREE.Color(), new THREE.Color()] });
 /** Общие для кожи и меха. */
-const shared = () => ({ uA: col(), uB: col(), uC: col(), uKind: { value: new THREE.Vector2() }, uWave: { value: 9 }, uTime: { value: 0 }, uPuff: { value: 0 }, uDrag: { value: new THREE.Vector3() }, uTouch: { value: new THREE.Vector4() }, uKey: { value: new THREE.Vector3(2.7, 4.3, 2.6).normalize() }, uShMap: { value: null }, uShM: { value: null }, uShOn: { value: 0 }, uPx: { value: .001 }, uBlush: { value: .25 }, uNose: { value: new THREE.Vector3() }, uCheek: { value: [new THREE.Vector3(), new THREE.Vector3()] }, uEye: { value: [new THREE.Vector4(), new THREE.Vector4()] }, uKeep: { value: Array.from({ length: 18 }, () => new THREE.Vector4()) }, uKeeps: { value: 0 }, uKeyT: { value: new THREE.Vector3(1, 1, 1) }, uAmbT: { value: new THREE.Vector3(1, 1, 1) }, uLamp: { value: 0 }, uSkin: { value: new THREE.Color(.93, .875, .84) }, uDay: { value: 1 }, uNoseOn: { value: 1 } });
+const shared = () => ({ uA: col(), uB: col(), uC: col(), uKind: { value: new THREE.Vector2() }, uWave: { value: 9 }, uTime: { value: 0 }, uPuff: { value: 0 }, uDrag: { value: new THREE.Vector3() }, uTouch: { value: new THREE.Vector4() }, uKey: { value: new THREE.Vector3(2.7, 4.3, 2.6).normalize() }, uShMap: { value: null }, uShM: { value: null }, uShOn: { value: 0 }, uPx: { value: .001 }, uBlush: { value: .25 }, uNose: { value: new THREE.Vector3() }, uCheek: { value: [new THREE.Vector3(), new THREE.Vector3()] }, uEye: { value: [new THREE.Vector4(), new THREE.Vector4()] }, uKeep: { value: Array.from({ length: 18 }, () => new THREE.Vector4()) }, uKeeps: { value: 0 }, uKeyT: { value: new THREE.Vector3(1, 1, 1) }, uAmbT: { value: new THREE.Vector3(1, 1, 1) }, uLamp: { value: 0 }, uSkin: { value: new THREE.Color(.93, .875, .84) }, uDay: { value: 1 }, uNoseOn: { value: 1 }, uVoice: { value: 0 } });
 /** Каждому холсту свой набор: скрытый питомец не меняет цвет видимого. */
 export function createLook() {
 const U = shared();
@@ -115,13 +115,13 @@ function lid(r, lash, furry = true) {
       vec3 c=uSkin*mix(.94,1.05,r);c=mix(c,vec3(.10,.045,.05),1.-smoothstep(uLash*.55,uLash,y));float fu=mix(1.,vH,uFur);c*=mix(.80,1.03,smoothstep(0.,.55,fu));vec3 V=normalize(cameraPosition-vW);gl_FragColor=vec4(shade(c,N,N,V,mix(.72,1.,fu),1.,max(fu*uFur,.15),r),vH>0.?a:1.);${OUT}}` })); m.frustumCulled = false; return m;
 }
 
-/** Чешуя: выпуклые чешуйки, переливчатый край, просвечивающие перепонки. Узор хамелеона ярче, чем у меха, и светится в темноте. */
+/** Гладкая кожа ночного леса: тёмные полосы, перепонки с прожилками и живые огоньки. Огоньки дышат, бегут волной от носа к хвосту и разгораются от голоса. */
 function hide(src) {
   src.geometry.setAttribute('_lip', lips(src));
   const m = new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { ...U }, vertexShader: `#include <common>
     #include <morphtarget_pars_vertex>
     #include <skinning_pars_vertex>
-    attribute float _lip;attribute vec4 color;varying vec3 vP,vN,vW,vM,vQ;varying float vLip;
+    attribute float _lip;attribute vec4 color;varying vec3 vP,vN,vW,vM;varying float vLip;
     void main(){
       #include <beginnormal_vertex>
       #include <morphnormal_vertex>
@@ -130,21 +130,27 @@ function hide(src) {
       #include <begin_vertex>
       #include <morphtarget_vertex>
       #include <skinning_vertex>
-      vP=position;vQ=normal;vM=color.rgb;vLip=_lip;vN=mat3(modelMatrix)*objectNormal;vec4 w=modelMatrix*vec4(transformed,1.);w.y=max(w.y,.003);vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`,
-    fragmentShader: `uniform vec3 uNose,uCheek[2];uniform vec4 uEye[2];uniform float uBlush,uDay;varying vec3 vP,vN,vW,vM,vQ;varying float vLip;${SHADE}${GLOSS}${COAT}${LIGHT}
-    // чешуйки: ближайшая и вторая точка случайной сетки
-    vec3 cells(vec3 p){vec3 i=floor(p),f=fract(p);float a=9.,b=9.,id=0.;for(int x=-1;x<2;x++)for(int y=-1;y<2;y++)for(int z=-1;z<2;z++){vec3 g=vec3(x,y,z),o=vec3(h3(i+g),h3(i+g+3.7),h3(i+g+9.1))*.7+.15;vec3 r=g+o-f;float d=dot(r,r);if(d<a){b=a;a=d;id=h3(i+g+5.3);}else b=min(b,d);}return vec3(sqrt(a),sqrt(b),id);}
+      vP=position;vM=color.rgb;vLip=_lip;vN=mat3(modelMatrix)*objectNormal;vec4 w=modelMatrix*vec4(transformed,1.);w.y=max(w.y,.003);vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`,
+    fragmentShader: `uniform vec3 uNose,uCheek[2];uniform vec4 uEye[2];uniform float uBlush,uDay,uVoice;varying vec3 vP,vN,vW,vM;varying float vLip;${SHADE}${GLOSS}${COAT}${LIGHT}
+    // огоньки: круглые точки разного размера, одинаковые слева и справа. x — ядро, y — ореол, z — своё мерцание
+    vec3 lamps(vec3 p,float k){p.x=abs(p.x);p*=k;vec3 i=floor(p),f=fract(p),o=vec3(0.);for(int x=-1;x<2;x++)for(int y=-1;y<2;y++)for(int z=-1;z<2;z++){vec3 g=vec3(x,y,z),c=i+g;float h=h3(c+5.3);if(h<.38)continue;vec3 r=g+vec3(h3(c),h3(c+3.7),h3(c+9.1))*.6+.2-f;float d=length(r),s=mix(.16,.42,pow(fract(h*17.3),1.6));float a=smoothstep(s,s*.55,d);if(a>o.x)o=vec3(a,o.y,fract(h*31.7));o.y=max(o.y,smoothstep(s*2.7,s*.6,d));}return o;}
     vec3 bump(vec3 N,float h,float k){vec3 x=dFdx(vW),y=dFdy(vW),a=cross(y,N),b=cross(N,x);float d=dot(x,a);vec3 g=sign(d)*(dFdx(h)*a+dFdy(h)*b);return normalize(abs(d)*N-k*g);}
-    void main(){vec3 N=normalize(vN);if(!gl_FrontFacing)N=-N;vec3 V=normalize(cameraPosition-vW);float face=smoothstep(.64,.70,vP.y)*smoothstep(.12,.30,vP.z),thin=vM.g,crest=vM.b;
-      vec3 q=cells(vP*mix(38.,58.,face));float e=smoothstep(.0,.30,q.y-q.x),px=length(fwidth(vP))*mix(50.,90.,face),rough=(1.-thin*.8)*(1.-crest*.6)*(1.-smoothstep(.35,1.2,px));N=bump(N,e*.0020*mix(1.,.16,face)*rough,1.);
-      vec3 base=coat(vP,vM.r,q.z);base=mix(base*vec3(1.05,1.,.90)+mix(uA[1],uA[0],step(uWave,-vP.z))*.07,base,vM.r);vec3 c=base*mix(1.,mix(.88,1.05,e)*mix(.95,1.06,q.z),rough*mix(1.,.35,face));float w=-vP.z+(n3(vP*5.)-.5)*.30;vec3 C=mix(uC[1],uC[0],smoothstep(uWave-.10,uWave+.10,w)),A=mix(uA[1],uA[0],smoothstep(uWave-.10,uWave+.10,w));
-      float dots=smoothstep(.62,.80,q.z)*(1.-face)*(1.-crest)*vM.r*rough;c=mix(c,mix(C,vec3(1.),.25),dots*.55*e);c=mix(c,C*1.02,crest*.9);c=mix(c,mix(A,C,smoothstep(.2,.9,thin))*1.04,thin*.75);
-      for(int i=0;i<2;i++){vec3 x=vP-uCheek[i];c=mix(c,vec3(1.,.42,.46),exp(-dot(x,x)/.0042)*uBlush*.75);vec3 d=vP-uEye[i].xyz;c=mix(c,A*.42,smoothstep(1.17,1.0,length(d)/uEye[i].w)*.7);}
-      vec3 n0=vP-uNose;vec2 nh=vec2(abs(n0.x)-.030,n0.y-.012)*vec2(70.,95.);c*=1.-.75*exp(-dot(nh,nh))*step(.4,vP.z);c=mix(c,A*.35,smoothstep(.0085,.002,vLip)*.8);
+    float veins(vec3 p){float a=abs(n3(p*17.)-.5),b=abs(n3(p*31.+7.)-.5);return smoothstep(.07,.0,a)*.8+smoothstep(.06,.0,b)*.4;}
+    void main(){vec3 N=normalize(vN);if(!gl_FrontFacing)N=-N;vec3 V=normalize(cameraPosition-vW),p=vP,s=vec3(abs(p.x),p.yz);float face=smoothstep(.64,.70,p.y)*smoothstep(.12,.30,p.z),thin=vM.g,crest=vM.b,back=vM.r,px=length(fwidth(vP));
+      float w=-p.z+(n3(p*5.)-.5)*.30,sw=smoothstep(uWave-.10,uWave+.10,w);vec3 A=mix(uA[1],uA[0],sw),B=mix(uB[1],uB[0],sw),C=mix(uC[1],uC[0],sw);float edge=exp(-pow((w-uWave)/.10,2.));
+      // цвет: спина глубокая, живот и мордочка светлее, поперёк спины — мягкие тигровые полосы
+      vec3 deep=mix(A,B,smoothstep(-.15,.75,-p.z)),pale=mix(mix(A,C,.35),vec3(.90,.95,.94),.52),c=mix(pale,deep,back);float n=n3(s*vec3(5.,4.,7.)),band=sin(p.z*23.+n*5.+s.x*7.-p.y*6.),str=smoothstep(.25,.75,band)*back*(1.-thin)*(1.-crest)*mix(1.,.55,face)*smoothstep(.0,.08,s.x+.08*(1.-face));c=mix(c,deep*.34,str*.85);
+      c*=mix(.93,1.06,n3(p*60.));float vn=veins(s)*thin;c=mix(c,mix(B,C,.42+.35*smoothstep(.2,.9,thin)),thin*.85);c=mix(c,C,vn*.55);c=mix(c,mix(A,C,.72),crest*.85);
+      N=bump(N,(n3(p*95.)*.0011+n3(p*42.)*.0016)*(1.-thin*.6)*(1.-.5*face)*(1.-smoothstep(.006,.02,px)),1.);
+      // где живут огоньки: вдоль полос, по бровям и щекам, на хвосте, лапах и кончиках перепонок
+      float line=exp(-pow((band-.05)/.38,2.)),brow=exp(-pow((length((s.xy-vec2(.165,.895))*vec2(1.,1.05))-.150)/.022,2.))*face,tail=smoothstep(.55,.75,-p.z);float live=clamp(back*(line*.9+tail*.5)*(1.-face)+face*(brow*1.1+.28*line*back)+thin*.55*smoothstep(.35,.9,thin)+crest*.3,0.,1.);
+      vec3 L=lamps(p,mix(27.,40.,face));float run=.5+.5*sin(uTime*1.5+p.z*7.+L.z*5.),on=(.55+.45*run)*(1.+1.3*uVoice),core=L.x*smoothstep(.22,.55,live),halo=L.y*smoothstep(.12,.6,live);c=mix(c,mix(C,vec3(1.),.45),core*.9);
+      for(int i=0;i<2;i++){vec3 x=p-uCheek[i];c=mix(c,vec3(1.,.50,.58),exp(-dot(x,x)/.0042)*uBlush*.65);vec3 d=p-uEye[i].xyz;c=mix(c,A*.62,smoothstep(1.34,1.06,length(d)/uEye[i].w));}
+      vec3 n0=p-uNose;vec2 nh=vec2(abs(n0.x)-.030,n0.y-.012)*vec2(70.,95.);c*=1.-.75*exp(-dot(nh,nh))*step(.4,p.z);c=mix(c,B*.30,smoothstep(.0085,.002,vLip)*.8);
       vec3 sp=shAt(vW+N*.02);float sh=1.,r=fract(sin(dot(gl_FragCoord.xy,vec2(12.9,78.2)))*43758.5);if(shIn(sp)>0.){sh=0.;for(int i=0;i<6;i++){float an=float(i)*2.4+r*6.28;sh+=shTap(vec3(sp.xy+vec2(cos(an),sin(an))*.0042*sqrt(float(i)+.5),sp.z-.0016));}sh/=6.;}
-      float ao=mix(.72,1.,smoothstep(0.,.35,vP.y))*mix(.86,1.,mix(1.,e,rough)),nv=clamp(dot(N,V),0.,1.);vec3 l=shade(c,N,N,V,ao,sh,.55,r);
-      l+=c*thin*uKeyT*pow(clamp(dot(-V,uKey)*.5+.5,0.,1.),2.)*.55;vec3 H=normalize(uKey+V);float s=pow(max(0.,dot(N,H)),48.)*.42+pow(max(0.,dot(N,H)),9.)*.10;l+=s*sh*uKeyT*vec3(1.,.96,.9)*(1.-thin*.5);
-      float fr=pow(1.-nv,2.4);vec3 film=.5+.5*cos(6.283*(vec3(0.,.33,.67)+nv*1.5+vP.y*.9-vP.z*.6+uTime*.03));l+=(film*.34+.08)*fr*uAmbT*mix(c,vec3(1.),.45);l+=mix(c,C,.5)*(1.-uDay)*(.22*crest+.30*dots*e+.16*thin);
+      float ao=mix(.74,1.,smoothstep(0.,.35,p.y)),nv=clamp(dot(N,V),0.,1.);vec3 l=shade(c,N,N,V,ao,sh,.55,r);l+=c*thin*uKeyT*pow(clamp(dot(-V,uKey)*.5+.5,0.,1.),2.)*.9;
+      vec3 H=normalize(uKey+V);float g=pow(max(0.,dot(N,H)),70.)*.55+pow(max(0.,dot(N,H)),14.)*.13;l+=g*sh*uKeyT*vec3(.92,1.,1.)*(1.-thin*.4);float fr=pow(1.-nv,2.6);l+=mix(C,vec3(.7,.9,1.),.4)*fr*uAmbT*.34;
+      float dark=1.-uDay;l+=C*(core*on*mix(.60,2.1,dark)+halo*on*mix(.12,.75,dark)+vn*mix(.06,.85,dark)*on+crest*mix(.12,.75,dark)*on+thin*.20*dark+line*back*(1.-thin)*(1.-face*.6)*.16*dark*on)+C*edge*.55;
       gl_FragColor=vec4(l,1.);${OUT}}` });
   const q = new THREE.SkinnedMesh(src.geometry, m); q.bind(src.skeleton, src.bindMatrix); q.morphTargetDictionary = src.morphTargetDictionary; q.morphTargetInfluences = src.morphTargetInfluences; q.frustumCulled = false; q.userData.quality = () => {}; return q;
 }

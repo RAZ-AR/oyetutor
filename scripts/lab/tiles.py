@@ -10,7 +10,7 @@ PETS = {
     'mila': ['friends', 'mila', 'meadow', "pet.setMood('joy')", .5],
     'ugolek': ['friends', 'ugolek', 'sunset', "pet.show('phones')", 1.6],
     'zefir': ['paws', 'zefir', 'sky', "pet.setClose(true);STEP(5);pet.setMood('wave')", .15],
-    'tinto': ['paws', 'tinto', 'sky', "pet.setClose(true);STEP(5);pet.setMood('wave')", .15],
+    'tinto': ['paws', 'tinto', 'night', "pet.setClose(true);STEP(5);pet.setMood('wave')", .15],
     'lila': ['paws', 'lila', 'party', "pet.setClose(true);STEP(5);pet.setMood('wave')", .15],
     'gromych': ['index', 'D', 'studio', "pet.setMood('laugh')", .6],
     'zhuzha': ['index', 'E', 'party', "pet.setMood('joy')", 1],
