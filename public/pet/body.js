@@ -88,7 +88,7 @@ export async function start(canvas, base, hero, lost = () => {}, onProgress = ()
   const ease = (s, to, hz, h, z) => { const w = hz * 2.2 * 2 * PI; s.q = (s.q + h * w * w * (to - s.p)) / (1 + 2 * h * w + h * h * w * w); s.p += h * s.q; pull(s, s.p, hz, z, h); };
   const three = (a = [0, 0, 0]) => a.map(spring), val = (a) => a.map((s) => s.x);
   const S = { root: three(), up: spring(0), c: three(), head: three(), cam: spring(0), L: three(), R: three(), LL: three([0, -1, 0]), LR: three([0, -1, 0]), sq: spring(1), flat: spring(1), base: spring(1), press: spring(0), pawL: spring(0), pawR: spring(0), hidL: spring(0), hidR: spring(0), upL: spring(0), upR: spring(0), kit: spring(0), tip: three(), hold: spring(0), sym: spring(0), cloth: three(), sx: spring(0), sz: spring(0), FL: spring(0), FR: spring(0), EL: three(), ER: three(), len: { L: spring(0), R: spring(0) } }, more = three(), lean = spring(0), keys = {}, push = {}, face = {}; for (const k in FACE) face[k] = spring(FACE[k]); const held = { ...FACE };
-  const at = { x: 0, z: 0, yaw: 0, vx: 0, mx: 0, mz: 0, top: 2, half: 1, y: 0, vy: 0 }; const dip = spring(0); let leanTo = .8, leanIn = 2, foot = '', footZ = 0, turnStep = 0, camX = 0, gait = 0, step = 0, walk = null, idleIn = 3, idle = null;
+  const at = { x: 0, z: 0, yaw: 0, vx: 0, mx: 0, mz: 0, top: 2, half: 1, y: 0, vy: 0 }; const dip = spring(0), droop = spring(0), nod = spring(0), lock = { L: null, R: null }, slip = { L: [0, 0], R: [0, 0] }, tipWas = [0, 0, 0]; let plant = null, twitchIn = 3, sat = true, leanTo = .8, leanIn = 2, foot = '', footZ = 0, turnStep = 0, camX = 0, gait = 0, step = 0, walk = null, idleIn = 3, idle = null;
   let blink = 9, blinkIn = 2, twice = 0, look = null, lookFor = 0, petting = 0, reach = null, speech = null, level = 0, saccade = [0, 0], saccadeIn = 1, camYaw = 0, camTo = 0, zoom = spring(1), dent = spring(0), dentTo = 0, poke = [0, 0, 1], kit = '', cueAt = 0, posed = false;
   const outfit = { coat: 'original', scene: 'sky', head: null, neck: null, face: null, stickers: [] }; let worn = [], dressing = 0, close = 0, closeTo = 0, extra = 0, hatTop = 0, hatAxis = 0, hatWide = 0, dyed = 0, dye = [[1, 1, 1], [1, 1, 1]], dyeTo = dye, lamp = 0;
   let scene = structuredClone(SCENES[0]), sceneTo = SCENES[0], fx = [0, 0, 1];
@@ -111,6 +111,7 @@ export async function start(canvas, base, hero, lost = () => {}, onProgress = ()
     const w = spec.to === 'top' ? at3(bones[K.head], [s * (M.side ??= sideOf()), R.height - .22 + d[1], .12]) : /* hip */ at3(bones[K.pelvis], [s * (a.s[0] + .12), mix(R.pelvis, R.chest, .3), .1]);
     return sub(at3(inv(bones[K.chest]), w), sh);
   }
+  const p0 = () => now.p;
   const sideOf = () => { let x = 1.4; const y = R.height - .22; while (x > 0 && M.core(x, y, .1) > .01) x -= .01; return x + R.arm.palm * .7; };
   const surfX = (y) => { let x = 1.4; while (x > 0 && M.core(x, y, 0) > .01) x -= .01; return x; };
   const heartAt = () => { const y = mix(R.pelvis, R.chest, .8); return [0, y, surf(0, y) + .17]; };
@@ -120,8 +121,8 @@ export async function start(canvas, base, hero, lost = () => {}, onProgress = ()
     const hang = R.arm.hang, trans = via && t < via[1], name = trans ? via[0] : p.clip, D = MOODS[mood]; if (via && !trans) t -= via[1];
     const I = sample('Idle_B', T * .8), long = (v, l) => { const k = l / (hypot(...v) || 1); return v.map((x) => x * k); }, live = (v, m, base) => long(base.map((b, i) => b + (v[i] - m[i]) * .4), hypot(...base)), still = reduced ? 0 : 1;
     if (!trans && p.gap && t % (length(p.clip) + p.gap) > length(p.clip)) return goals({ p: POSES.stand, t });
-    if (name) { const q = sample(name, trans ? t * length(name) * (via[2] ?? 1) / via[1] : p.gap ? t % (length(p.clip) + p.gap) : t * (p.rate ?? 1), trans || p.once), arm = (v) => { const w = clamp(-v[1] / .8), k = p.arm ?? 1; return [mix(hang[0], v[0], k) + (hang[0] - .47) * w * .8 * k, mix(hang[1], v[1], k), mix(hang[2], v[2], k)]; };
-      const g = { key: name, clip: true, turn: q.turn + (trans ? 0 : p.turn ?? 0), roll: q.roll, pitch: q.pitch + (trans ? 0 : p.pitch ?? 0), up: q.up * R.leg.l * (p.high ?? 1.4), sx: q.sx * R.leg.l, sz: q.sz * R.leg.l, c: q.c, head: q.head, cam: trans ? 0 : p.cam ?? 0, L: arm(q.L), R: arm(q.R), EL: q.EL, ER: q.ER, LL: q.LL, LR: q.LR, FL: q.FL, FR: q.FR };
+    if (name) { const soft = trans ? .8 : p.soft ?? 1, q = sample(name, trans ? t * length(name) * (via[2] ?? 1) / via[1] : p.gap ? t % (length(p.clip) + p.gap) : t * (p.rate ?? 1), trans || p.once), arm = (v) => { const w = clamp(-v[1] / .8), k = p.arm ?? 1; return [mix(hang[0], v[0], k) + (hang[0] - .47) * w * .8 * k, mix(hang[1], v[1], k), mix(hang[2], v[2], k)]; };
+      const g = { key: name, clip: true, turn: q.turn + (trans ? 0 : p.turn ?? 0), roll: q.roll * soft, pitch: q.pitch * (trans ? .25 : soft) + (trans ? 0 : p.pitch ?? 0), up: trans ? 0 : q.up * R.leg.l * (p.high ?? 1.4), sx: q.sx * R.leg.l, sz: q.sz * R.leg.l, c: q.c.map((v) => v * soft), head: q.head.map((v) => v * soft), cam: trans ? 0 : p.cam ?? 0, L: arm(q.L), R: arm(q.R), EL: q.EL, ER: q.ER, LL: q.LL, LR: q.LR, FL: q.FL, FR: q.FR };
       return g; }
     const m = reduced ? {} : p.move?.(t) ?? {}, g = { key: p, turn: (p.turn ?? 0) + (m.turn ?? 0), pitch: p.pitch ?? 0, roll: (p.roll ?? 0) + (m.roll ?? 0), up: (p.up ?? 0) + (m.up ?? 0), sx: 0, sz: 0, c: [...(p.c ?? [0, 0, 0])], head: [...(p.head ?? [0, 0, 0])], cam: p.cam ?? 0, L: p.L, R: p.R, LL: [...(p.LL ?? [0, -1, 0])], LR: [...(p.LR ?? [0, -1, 0])], FL: null, FR: null, EL: null, ER: null };
     for (const k of ['c', 'head', 'LL', 'LR']) if (m[k]) g[k] = add(g[k], m[k]);
@@ -138,7 +139,7 @@ export async function start(canvas, base, hero, lost = () => {}, onProgress = ()
     // позы настроения сменяют друг друга; когда говорит, между ними опускает лапки, чтобы не закрывать рот
     if (speech) { const list = speech.poses ??= [D.poses[0], 'stand', 'point', 'stand', D.poses.at(-1), 'stand'], n = max(0, floor(speech.time() / 2.4)) % list.length; if (n !== cueAt) { cueAt = n; take(list[n]); } }
     else if (!walk && !idle && !posed && D.poses.length > 1 && since > 5.2 + (now.via?.[1] ?? 0)) { turnN = (turnN + 1) % D.poses.length; take(D.poses[turnN]); }
-    const calm = mood === 'calm' && !speech && !posed;
+    const calm = mood === 'calm' && !speech && !posed; { const v = now.via, down = v && p0().floor === 'sit' && now.t > v[1] * .8; if (down && !sat) { S.sq.v -= 1.5; S.tip[1].v -= 2; } sat = !v || down; } // сел: тело мягко просело, антенка вздрогнула
     let f = { ...FACE, ...(pose === POSES.stand || !pose.face ? D.face : {}), ...pose.face, ...(pose !== POSES.stand && D.poses.includes(poseName) ? D.face : {}) };
     const p = pose;
     f.ck = max(f.ck, R.sprout ? .68 : .8);
@@ -159,15 +160,15 @@ export async function start(canvas, base, hero, lost = () => {}, onProgress = ()
     } else if (mood === 'listen') { lit = .15 + level; extra[2] += .1 * sway(3, .2); extra[1] += .05 * level; } else level *= exp(-h * 8);
     light += (lit - light) * (1 - exp(-h * (lit > light ? 24 : 8)));
     // ---- ходьба: сначала посмотрел, потом повернулся и пошёл. Скорость берётся от стопы на полу, поэтому ноги не скользят
-    let going = 0;
+    let going = 0; plant = null; const vWas = at.vx;
     if (walk) { const w = walk, far = w.to - at.x; w.t += h; const side = w.side ??= sign(far) || 1; if (w.stage === 'look') { f.gx = side * .9; if (w.t > .25) extra[0] += side * .45; if (w.t > .75) { w.stage = 'go'; w.t = 0; } }
       else if (w.stage === 'go') { g.turn = side * WALK; key.root = 'turn'; g.cam = .45; extra[0] += side * .1; if (w.t > .3) going = side; if (far * side < .04 || w.t > 12) { w.stage = 'end'; w.t = 0; } } else { if (w.t < .3) { g.turn = side * WALK; key.root = 'turn'; g.cam = .45; } if (w.t > .9) { walk = null; idleIn = max(idleIn, 1.4); } } }
     if (going) { step += h * H.pace; key.root = 'walk'; const q = sample('Walking_A', step), up = q.LR[1] - q.LL[1], hang = R.arm.hang; key.legs = key.L = key.R = 'walk';
-      for (const k of ['LL', 'LR']) g[k] = [.05 + q[k][0], -.95 + (q[k][1] + .9) * H.lift, q[k][2] * H.stride]; g.FL = q.FL * H.stride; g.FR = q.FR * H.stride;
+      for (const k of ['LL', 'LR']) g[k] = [.05 + q[k][0], -.95 + (q[k][1] + .9) * H.lift, q[k][2] * H.stride]; g[up > 0 ? 'LL' : 'LR'][1] -= .28 * abs(up); // на прямой ноге тело выше g.FL = q.FL * H.stride; g.FR = q.FR * H.stride;
       for (const [s, k] of [['L', 'EL'], ['R', 'ER']]) { const m = q['mean' + s]; g[s] = [hang[0] + .06, hang[1], hang[2] + (q[s][2] - m[2]) * H.swing].map((v, _, a) => v / hypot(...a) * hypot(...hang)); g[k] = null; }
-      g.roll += H.rock * up * 1.7; g.sx = -.16 * up * R.leg.l; g.c[2] -= H.rock * up * 1.1; g.c[1] += .1 * q.LL[2]; g.head[2] -= H.rock * .5 * up; g.pitch += .04;
+      g.roll += H.rock * up * 1.7; g.sx = -.16 * up * R.leg.l; g.c[2] -= H.rock * up * 1.1; g.c[1] += .1 * q.LL[2]; g.head[2] -= H.rock * .5 * up; g.head[1] += .05 * abs(up) - .02; g.pitch += .05; plant = { L: up > -.03, R: up < .03 };
       const low = q.LL[1] < q.LR[1] ? 'LL' : 'LR', z = q[low][2] * H.stride * R.leg.l; if (foot === low) { const v = clamp((footZ - z) / h, 0, 4); at.vx += (v * going - at.vx) * (1 - exp(-h * 9)); } foot = low; footZ = z; } else { at.vx *= exp(-h * 9); foot = ''; step = .27; }
-    at.x += h * at.vx * sin(WALK);
+    nod.v += (at.vx - vWas) * 1.5; pull(nod, 0, 1.6, .5, h); g.pitch += clamp(nod.x, -.16, .16); at.x += h * at.vx * sin(WALK); // разгоняется — наклон вперёд, встал — качнулся назад
     // поворачивается на месте маленькими шажками
     const spin = abs(S.root[1].v); gait += (clamp(spin * .6 - .2, 0, .55) * (going || p.floor || A.clip ? 0 : 1) - gait) * (1 - exp(-h * 9)); turnStep += h * 11; if (gait > .02) for (const [k, u] of [['LL', 0], ['LR', PI]]) g[k][1] += .5 * gait * max(0, sin(turnStep + u));
     let arms = { L: g.L, R: g.R };
@@ -192,7 +193,7 @@ export async function start(canvas, base, hero, lost = () => {}, onProgress = ()
       const e = g['E' + s] ?? [.75, -.62, mix(-.25, .7, clamp(to[2] / R.arm.l * 2))]; e.forEach((v, i) => follow(S['E' + s][i], i ? v : v * n, .1 * q, h, cut[s]));
       g[k].forEach((v, i) => follow(S[k][i], v, (going ? .07 : .11) * q, h, cut.legs)); follow(S['F' + s], g['F' + s] ?? 0, .09 * q, h, cut.legs); }
     pull(S.cloth[0], clamp(-S.root[1].v * .05 - at.vx * .1 + .015 * sin(T * 1.3), -.3, .3), 1.7, .28, h); pull(S.cloth[1], clamp(-hopV * .06 + abs(S.root[1].v) * .02, -.05, .35), 1.7, .28, h); pull(S.cloth[2], clamp(-abs(S.root[0].v) * .05, -.25, 0) - .01, 1.7, .28, h); // плащ и концы шарфа
-    pull(S.sq, sq, 2.6, .5, h); S.sq.x = clamp(S.sq.x, .9, 1.08); ease(S.hold, p.hold ? 1 : 0, 1.8, h, .55); ease(S.flat, p.flat ?? (p.floor ? .94 : 1), 1.1, h, .8); if (p.set) kit = p.set; ease(S.base, p.base ?? (p.floor ? 1.05 : 1), 1.1, h, .8); ease(S.press, p.press ?? (p.floor ? .07 : 0), 1.1, h, 1); ease(S.kit, p.set && since > .25 ? 1 : 0, p.set && p.set !== kit ? 9 : 2, h, .6); ease(S.sym, p.sym && since > .5 ? 1 : 0, 2.2, h, .5); pull(dent, dentTo, 3, .5, h);
+    pull(droop, speech ? D.droop * .5 || 0 : D.droop ?? 0, 1.1, .55, h); if ((twitchIn -= h) < 0) { twitchIn = between(3.5, 8); if (!reduced) { S.tip[0].v += between(1.5, 2.6) * (random() < .5 ? -1 : 1); } } pull(S.sq, sq, 2.6, .5, h); S.sq.x = clamp(S.sq.x, .9, 1.08); ease(S.hold, p.hold ? 1 : 0, 1.8, h, .55); ease(S.flat, p.flat ?? (p.floor ? .94 : 1), 1.1, h, .8); if (p.set) kit = p.set; ease(S.base, p.base ?? (p.floor ? 1.05 : 1), 1.1, h, .8); ease(S.press, p.press ?? (p.floor ? .07 : 0), 1.1, h, 1); ease(S.kit, p.set && since > .25 ? 1 : 0, p.set && p.set !== kit ? 9 : 2, h, .6); ease(S.sym, p.sym && since > .5 ? 1 : 0, 2.2, h, .5); pull(dent, dentTo, 3, .5, h);
     for (const k in face) pull(face[k], f[k], ...QUICK[k], h);
     camX += ((calm ? at.x - clamp(at.x, -reachX(), reachX()) : at.x) - camX) * (1 - exp(-h * 1.6)); camYaw += (camTo - camYaw) * (1 - exp(-h * 5)); inset = inset.map((v, i) => v + (insetTo[i] - v) * (1 - exp(-h * 6)));
   }
@@ -216,6 +217,8 @@ export async function start(canvas, base, hero, lost = () => {}, onProgress = ()
       turn = turn ? all(arc(last, dir), turn) : arc(rest, dir); last = dir;
       bones[bone] = all(move(P), rotC, ...(paw > .01 ? [scale(...Array(3).fill(mix(1, slim[i], paw)))] : []), i || paw < .01 ? spinAbout(dir, n * up * t * 1.5 * (1 - paw)) : scale(1, 1, 1), i || paw < .01 ? turn : between3(turn, scale(1, 1, 1), paw), stretch, move(M.J[bone].map((v) => -v))); });
   }
+  /** Пока на стопу опираются, она стоит на месте; оторвалась — плавно возвращается к своему шагу. */
+  function planted(s, p, dt) { const o = slip[s]; if (plant?.[s]) { lock[s] ??= [p[0] + o[0], p[2] + o[1]]; o[0] = clamp(lock[s][0] - p[0], -.34, .34); o[1] = clamp(lock[s][1] - p[2], -.34, .34); lock[s] = [p[0] + o[0], p[2] + o[1]]; } else { lock[s] = null; const k = exp(-dt * 9); o[0] *= k; o[1] *= k; } return [p[0] + o[0], p[1], p[2] + o[1]]; }
   function skeleton(dt) {
     const J = M.J, [pitch, turn, roll] = val(S.root), head = ry(at.yaw + turn), sq = S.sq.x * S.flat.x, w = 1 / sqrt(sq), rot = all(head, rz(roll), rx(pitch));
     const pelvis = (y) => all(move(add([at.x - at.mx, y, at.z - at.mz], turn3(head, [S.sx.x, 0, S.sz.x]))), rot, scale(w * S.base.x, sq, w * S.base.x), move(J[0].map((v) => -v)));
@@ -228,7 +231,7 @@ export async function start(canvas, base, hero, lost = () => {}, onProgress = ()
         const clear = (r) => (hand) => { for (const b of [1, 2]) { // рука огибает тело, а не проходит насквозь
           const q = at3(ib[b], hand), mine = (q[1] > (R.split[0] + R.split[1]) / 2) === (b === 2); if (!mine) continue; const d = M.core(...q); if (d < r) { const e2 = .01, N = unit([M.core(q[0] + e2, q[1], q[2]) - d, M.core(q[0], q[1] + e2, q[2]) - d, M.core(q[0], q[1], q[2] + e2) - d]); hand = at3(bones[b], add(q, N, r - d)); } } return hand; }, soften = (slot, f) => (p) => { const o = sub(f(p), p), q = push[slot] ??= o; for (let i = 0; i < 3; i++) q[i] += (o[i] - q[i]) * (dt > 0 ? 1 - exp(-dt * 13) : 1); return add(p, q); }, far = clamp(hypot(v0[0] - R.arm.hang[0] * R.arm.l * n, v0[1] - R.arm.hang[1] * R.arm.l) / R.arm.l * 2.5), hand = soften(s, clear(R.arm.palm * mix(-.15, .6, far)))(at3(bones[1], add(J[up], v0))), ahead = clamp(v0[2] / R.arm.l * 2);
 arm(s, sh, hand, turn3(rotC, val(S['E' + s])), soften(s + 'e', clear(R.arm.palm * mix(-.45, .75, max(ahead, far)))));
-        const lg = K['leg' + s], hip = at3(bones[0], J[lg]), v = val(S['L' + s]), foot = add(hip, turn3(head, [n * v[0], v[1], v[2]]), R.leg.l), end = limb(lg, hip, foot, [0, -1, 0], R.leg.l, turn3(head, [n * .25, .15, 1]), rot);
+        const lg = K['leg' + s], hip = at3(bones[0], J[lg]), v = val(S['L' + s]), foot = planted(s, add(hip, turn3(head, [n * v[0], v[1], v[2]]), R.leg.l), dt), end = limb(lg, hip, foot, [0, -1, 0], R.leg.l, turn3(head, [n * .25, .15, 1]), rot);
         const flat = clamp((-v[1] / (hypot(...v) || 1) - .55) / .35) * (cos(roll) > 0 ? 1 : 0), shin = all(rot, arc([0, -1, 0], unit(turn3(transp(rot), sub(end, at3(bones[lg + 1], J[lg + 1])))))); bones[lg + 2] = all(move(end), flat > .01 ? between3(shin, mul(head, rx(clamp(S['F' + s].x, -.5, 1.1))), flat) : shin, scale(...Array(3).fill(mix(id === 'snezhok' ? 1 : .78, 1, flat))), move(J[lg + 2].map((x) => -x))); }
     };
     place(0); let lo = 9, hi = -9, x0 = 9, x1 = -9, z0 = 9, z1 = -9;
@@ -236,9 +239,9 @@ arm(s, sh, hand, turn3(rotC, val(S['E' + s])), soften(s + 'e', clear(R.arm.palm 
     const y = -lo - S.press.x + hopY + max(0, S.up.x), a = 1 - exp(-dt * 5), low = clamp((abs(pitch) + abs(roll)) * 1.2 - .3); at.mx += (((x0 + x1) / 2 - at.x + at.mx) * low - at.mx) * a; at.mz += (((z0 + z1) / 2 - at.z + at.mz) * low - at.mz) * a;
     if (dt > 0) { const vy = (y - at.y) / dt; if (at.vy < -.6 && vy > at.vy * .3 && !hopY) S.sq.v += clamp(at.vy, -2.5, 0) * .25; at.vy = vy; } at.y = y; at.top += (hi - lo + hopY * .5 + max(0, S.up.x) - at.top) * (1 - exp(-dt * 2.4)); at.half += (max(x1 - at.x, at.x - x0) - at.half) * (1 - exp(-dt * 2.4));
     for (const b of bones) b[13] += y;
-    if (R.sprout) { // росток на макушке: стебель догоняет голову и качается
+    if (R.sprout || R.curl) { // росток на макушке: стебель догоняет голову и качается
       const root = sproutAt(), want = add(root, unit(turn3(bones[2], [0, 1, 0]))); { const lie = clamp((1 - S.flat.x) * 3.2 - .3); want[0] += lie * 1.1; want[1] -= lie * .35; } if (want[1] < root[1] + .1) { want[1] = root[1] + .35; want[0] += .8; } if (hypot(...sub(val(S.tip), want)) > 2) S.tip.forEach((q, i) => { q.x = want[i]; q.v = 0; });
-      for (let n = Math.ceil(dt * 120), i = 0; i < n; i++) S.tip.forEach((q, j) => pull(q, want[j], 1.9, .22, dt / n)); }
+      want[0] += droop.x * .95 * (at.x > .1 ? -1 : 1); want[1] -= abs(droop.x) * .42; if (dt > 0) { const v = want.map((x, j) => clamp((x - tipWas[j]) / dt, -4, 4)); want.forEach((x, j) => { tipWas[j] = x; }); for (const j of [0, 2]) want[j] -= v[j] * .16; } for (let n = Math.ceil(dt * 120), i = 0; i < n; i++) S.tip.forEach((q, j) => pull(q, want[j], 1.6, .2, dt / n)); }
     const part = (i) => (i < 5 ? 0 : i < 7 ? 1 : i < 9 ? 2 : i < 12 ? 3 : 4); balls = R.balls.map(([b, X, Y, Z, r]) => [...at3(bones[b], [X, Y, Z]), r, 0]);
     for (const [i, L] of [[K.armL, 'L'], [K.armR, 'R']]) { const h2 = NODES[L][4]; balls.push([...at3(bones[i + 1], J[i + 1]), R.arm.r[2] * 1.15, part(i)], [...at3(bones[h2], J[h2]), R.arm.palm * 1.2, part(i)]); }
     for (const i of [K.legL, K.legR]) balls.push([...at3(bones[i + 1], add(J[i + 1], sub(J[i + 1], J[i]), .3)), R.leg.r[1] * 1.15, part(i)]);
@@ -286,7 +289,7 @@ arm(s, sh, hand, turn3(rotC, val(S['E' + s])), soften(s + 'e', clear(R.arm.palm 
     if (S.sym.x > .02) for (const [side, up, size] of [[-1.12, .62, .8], [1.1, .78, .9]]) { const y = at3(bones[2], [0, F.y, 0])[1] + up + .04 * sin(T * 2.2 + side), k = S.sym.x * size; item('note', all(move([at.x - at.mx + side * R.wide * .5, y, .15]), ry(.5 * sin(T * 1.7 + side)), rz(-.16), scale(k, k, k)), stuff([.27, .24, .32], .7)); } // ноты в наушниках
     if (R.sprout) { const root = sproutAt(), dir = unit(sub(val(S.tip), root)), lean = arc([0, 1, 0], dir), l = sproutLong(), b = mix(.8, 1, clamp((l - .16) / (R.sprout - .16)));
       item('stem', all(move(root), lean, scale(1, l, 1)), stuff(R.skin.stem, .3)); item('ball', all(move(add(root, dir, l + .15 * b)), scale(.85 * b, .85 * b, .85 * b)), stuff(R.skin.ball, .75)); }
-    { const k = R.curl ? (1 - clamp(hatAxis * 8 + (outfit.head ? 1 : 0))) * (1 - (kit === 'phones' ? S.kit.x : 0)) : 0; if (k > .02) item('curl', all(bones[2], move([0, R.height - .05, 0]), scale(k, k, k)), stuff([.80, .90, 1], .5)); }
+    { const k = R.curl ? (1 - clamp(hatAxis * 8 + (outfit.head ? 1 : 0))) * (1 - (kit === 'phones' ? S.kit.x : 0)) : 0; if (k > .02) item('curl', all(bones[2], move([0, R.height - .05, 0]), rz(clamp(-(S.tip[0].x - at.x) * .55, -.5, .5) - droop.x * .5), rx(clamp((S.tip[2].x) * .4, -.4, .4)), scale(k, k * (1 + .5 * (S.sq.x - 1)), k)), stuff([.80, .90, 1], .5)); }
     if (S.kit.x > .02) SETS[kit](S.kit.x);
     const clothes = (flip, glass) => { gl.useProgram(P.item.p); P.item.set({ ...common, uVP: VP, uB: bones.slice(0, 3).flat(), uFlip: flip, uEye: eye, uLamp: lamp }); for (const w of worn) for (const m of w.parts) if (!!m.alpha === glass) { P.item.set({ uCloth: [...val(S.cloth), w.cloth ? 1 : 0], uAlpha: m.alpha, uStick: [w.art ?? 0, w.art === undefined ? 0 : art.length] }); gl.bindVertexArray(m.vao); gl.drawElements(gl.TRIANGLES, m.n, m.type, 0); } };
     const paint = (flip) => { gl.useProgram(P.body.p); for (const [m, u] of list) { gl.bindVertexArray(m.vao); if (m !== M) { gl.vertexAttribI4ui(2, 0, 0, 0, 0); gl.vertexAttrib4f(3, 1, 0, 0, 0); gl.vertexAttrib1f(4, 9); } P.body.set({ ...u, uFlip: flip }); gl.drawElements(gl.TRIANGLES, m.count, gl.UNSIGNED_INT, 0); } if (flip > 0) gl.disable(gl.CULL_FACE); clothes(flip, false); gl.enable(gl.CULL_FACE); };

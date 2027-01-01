@@ -12,7 +12,7 @@ import { asking, CHECK_SAY, gapOf, LESSONS, openCheck, replying } from '../publi
 import { mark } from '../api/_lib/recall.js';
 import { offerOf } from '../public/rewards.js';
 
-const HOST = process.env.HOST ?? '127.0.0.1';
+const HOST = process.env.HOST ?? '127.0.0.1', PORT = +process.env.PORT || 3002;
 const PUBLIC = new URL('../public', import.meta.url).pathname, TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.jpg': 'image/jpeg', '.png': 'image/png' };
 const HEADERS = Object.fromEntries(JSON.parse(await readFile(new URL('../vercel.json', import.meta.url))).headers.find((h) => h.source === '/(.*)').headers.map((h) => [h.key, h.value]));
 const MOODS = ['surprised', 'gotit', 'confused', 'joy'];
@@ -95,4 +95,4 @@ createServer(async (req, res) => {
     if (e.code !== 'ENOENT') console.error(pathname, e);
     res.writeHead(404).end('{}');
   }
-}).listen(3002, HOST, () => console.log(`http://${HOST}:3002`));
+}).listen(PORT, HOST, () => console.log(`http://${HOST}:${PORT}`));

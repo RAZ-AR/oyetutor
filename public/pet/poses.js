@@ -9,9 +9,9 @@ const pulse = (t, on, all) => { const u = t % all; return u < on ? sin(u / on * 
 const soft = (pal) => pal.map((h) => '#' + [1, 3, 5].map((i) => Math.round(255 - (255 - parseInt(h.slice(i, i + 2), 16)) * .52).toString(16).padStart(2, '0')).join(''));
 export const POSES = {
   stand: { },
-  cheer: { clip: 'Cheering', face: HAPPY },
-  jump: { clip: 'Jump_Full_Short', gap: .9, face: { mw: 1.15, mb: .5, dn: 1.2, sq: 2.6, ck: .9, es: 1.05 } },
-  wave: { clip: 'Waving', face: GRIN },
+  cheer: { clip: 'Cheering', gap: .5, soft: .85, face: HAPPY },
+  jump: { clip: 'Jump_Full_Short', gap: 1.3, soft: .6, face: { mw: 1.15, mb: .5, dn: 1.2, sq: 2.6, ck: .9, es: 1.05 } },
+  wave: { clip: 'Waving', gap: 1.6, face: GRIN },
   think: { R: { to: 'chin' }, L: { to: 'elbow' }, face: { gx: -.8, gy: .9, mb: 0, mw: .5, sl: .35 }, head: [-.12, -.06, .14], move: (t) => ({ head: [0, 0, .035 * wavy(t, .3)], R: [0, .035 * max(0, wavy(t, .9)), 0] }) },
   giggle: { ...A({ to: 'mouth' }), face: { eo: 0, vv: 1, mb: .4, mw: 1, dn: 1, sq: 3, ck: 1.2 }, head: [0, .1, .06], move: (t) => ({ up: .02 * abs(wavy(t, 2.4)) * pulse(t, 1.5, 2.4), c: [.03 * wavy(t, 4.8) * pulse(t, 1.5, 2.4), 0, 0] }) },
   sit: { floor: 'sit', name: 'Сидит', ...G([.42, -.12, .9]), ...A({ to: 'knee' }), pitch: -.06, face: SMILE, head: [0, .06, 0], move: (t) => ({ roll: .035 * wavy(t, .3) }) },
@@ -59,11 +59,13 @@ export const MOODS = {
 };
 /** Характер: hz — быстрота, pace, stride и lift — темп, широта и высота шага, swing — размах рук, rock — перевалка, solo — насколько голова крутится отдельно от тела. */
 export const HEROES = {
-  snezhok: { pal: ['#ffb08a', '#ff9fb0', '#9fc4ff'], hz: 1.45, pace: 1.5, stride: .8, lift: 1, swing: .3, rock: .15, solo: .35 },
-  mila: { pal: ['#ff7f9f', '#ffb0a0', '#e8a0ff'], hz: 1.5, pace: 1.5, stride: .7, lift: 1, swing: .3, rock: .13, solo: .4 },
-  ugolek: { pal: ['#ff7f9f', '#8f8aa8', '#ffc0a0'], hz: 1.4, pace: 1.4, stride: .7, lift: 1, swing: .3, rock: .13, solo: .4 },
+  snezhok: { pal: ['#ffb08a', '#ff9fb0', '#9fc4ff'], hz: 1.45, pace: 1.35, stride: .95, lift: 1.25, swing: .55, rock: .17, solo: .35 },
+  mila: { pal: ['#ff7f9f', '#ffb0a0', '#e8a0ff'], hz: 1.5, pace: 1.35, stride: .9, lift: 1.25, swing: .55, rock: .15, solo: .4 },
+  ugolek: { pal: ['#ff7f9f', '#8f8aa8', '#ffc0a0'], hz: 1.4, pace: 1.25, stride: .9, lift: 1.25, swing: .5, rock: .15, solo: .4 },
 };
 
 for (const m of Object.values(MOODS)) m.pal = soft(m.pal), m.tint ??= .3;
 for (const h of Object.values(HEROES)) h.pal = soft(h.pal);
+/** Антенка и хохолок: 1 — совсем поникли, меньше нуля — настороже. */
+for (const [m, v] of Object.entries({ sad: .95, sleepy: .8, worried: .5, shy: .45, confused: .35, think: .2, love: .15 })) MOODS[m].droop = v;
 MOODS.calm.tint = .07; MOODS.wave.tint = .16; MOODS.listen.tint = .24;
