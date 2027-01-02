@@ -39,6 +39,8 @@ alter table lessons add column if not exists reminded text;
 -- remind: взрослый разрешил напоминания и итоги в Telegram, lang — на каком языке писать.
 alter table users add column if not exists remind boolean not null default false;
 alter table users add column if not exists lang text;
+-- child_lang: на каком языке занимается ребёнок, выбирает взрослый. Пусто — на том же, что lang.
+alter table users add column if not exists child_lang text;
 -- tz: часовой пояс семьи, wrote_at: когда питомец писал последний раз, чаще раза в день не пишет.
 alter table users add column if not exists tz text not null default 'UTC';
 alter table users add column if not exists wrote_at timestamptz;

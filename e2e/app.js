@@ -56,3 +56,8 @@ export const differ = (a, b) => a.px.reduce((s, v, i) => s + Math.abs(v - b.px[i
 export const middle = (page) => { const { width: w, height: h } = page.viewportSize(); return { x: w * .15, y: h * .2, width: w * .7, height: h * .35 }; };
 /** Провести пальцем. */
 export async function drag(page, from, to, steps = 12) { await page.mouse.move(...from); await page.mouse.down(); for (let i = 1; i <= steps; i++) { await page.mouse.move(from[0] + (to[0] - from[0]) * i / steps, from[1] + (to[1] - from[1]) * i / steps); await page.waitForTimeout(16); } await page.mouse.up(); }
+
+/** Взрослый открывает свой раздел в тетради: решает пример. */
+export async function grown(page) {
+  await $(page, '#open-notebook').click(); await $(page, '#notebook summary').click(); const [a, b] = (await $(page, '#gate span').textContent()).match(/\d+/g); await $(page, '#gate input').fill(String(a * b)); await $(page, '#gate button').click(); await expect($(page, '#grown')).toBeVisible();
+}

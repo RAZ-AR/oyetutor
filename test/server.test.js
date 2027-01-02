@@ -205,9 +205,14 @@ test('события: только известные названия, чужи
   const all = await rows('select * from events'); assert.equal(all.length, 1); assert.ok(!JSON.stringify(all).includes('секрет'));
 });
 
-test('язык семьи: хранится в профиле, незнакомый не ломает, дата согласия от настроек не меняется', async (t) => {
-  const { rows } = await server(t), token = await enter(1); assert.equal((await call(GET, token, undefined, 'GET')).lang, null);
-  await call(PATCH, token, CONSENT, 'PATCH'); const [{ consent_at }] = await rows('select consent_at from users'); await new Promise((ok) => setTimeout(ok, 5));
-  assert.equal((await call(PATCH, token, { ...CONSENT, lang: 'es' }, 'PATCH')).lang, 'es'); assert.equal((await call(auth, null, { initData: initData(1) })).me.lang, 'es');
-  assert.equal((await call(PATCH, token, { ...CONSENT, lang: 'xx' }, 'PATCH')).lang, 'en'); assert.deepEqual((await rows('select consent_at from users'))[0].consent_at, consent_at);
+test('языки семьи: взрослому и ребёнку свой, бот пишет на языке взрослого, незнакомый не ломает, дата согласия не меняется', async (t) => {
+  const { rows, db, w } = await server(t), token = await enter(1), langs = async (body) => { const r = await call(PATCH, token, { ...CONSENT, ...body }, 'PATCH'); return [r.lang, r.childLang]; };
+  const empty = await call(GET, token, undefined, 'GET'); assert.deepEqual([empty.lang, empty.childLang], [null, null]);
+  assert.deepEqual(await langs({}), ['ru', 'ru']); // приложение, открытое до обновления, второй язык не присылает
+  const [{ consent_at }] = await rows('select consent_at from users'); await new Promise((ok) => setTimeout(ok, 5));
+  assert.deepEqual(await langs({ lang: 'xx', childLang: 'yy' }), ['en', 'en']); assert.deepEqual(await langs({ childLang: 'es' }), ['ru', 'es']); assert.deepEqual((await rows('select consent_at from users'))[0].consent_at, consent_at);
+  await db.query('update users set child_lang = null'); assert.equal((await call(GET, token, undefined, 'GET')).childLang, 'ru'); // семьи, которые пришли раньше
+  await call(PATCH, token, { pet: 'mila', name: 'Пуф' }, 'PATCH'); await langs({ childLang: 'es' }); const n = LESSONS.day.es.questions.length; w.marks = Object.fromEntries(Array.from({ length: n }, (_, i) => [`q${i + 1}`, { right: true }]));
+  w.reply = { text: '¡Hala!', mood: 'joy', notes: Object.fromEntries(Array.from({ length: n }, (_, i) => [`q${i + 1}`, 'La Tierra gira'])) }; await call(talk, token, { text: 'La Tierra gira', lang: 'es', lesson: 'day' }); assert.equal((await call(talk, token, { exam: 'day', lang: 'es', try: 'a' })).passed, true);
+  assert.ok(w.sent.at(-1).text.includes(LESSONS.day.ru.title)); assert.match(w.sent.at(-1).text, /сдал экзамен/);
 });

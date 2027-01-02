@@ -35,6 +35,7 @@
 <main id="consent" class="sheet" hidden>
   <form>
     <header><h1 data-t="consentTitle"></h1><button type="button" class="round" data-label="close" hidden><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>
+    <div class="mine"><span data-t="adultLang"></span><label class="lang"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg><select data-label="adultLang"></select></label></div>
     <fieldset id="tongue">
       <legend data-t="childLang"></legend>
       <div class="langs"></div>
@@ -138,10 +139,17 @@
   <ul></ul>
   <details>
     <summary data-t="adult"></summary>
+    <form id="gate">
+      <label><span></span><input name="sum" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" required></label>
+      <p class="form-error" role="alert" hidden></p>
+      <button class="plain" data-t="gateOpen"></button>
+    </form>
+    <div id="grown" hidden>
     <p data-t="adultText"></p>
     <button id="open-report" class="plain" data-t="reportOpen"></button>
     <button id="settings" class="plain" data-t="settings"></button>
     <button id="delete" class="plain danger"></button>
+    </div>
   </details>
 </dialog>
 </body>

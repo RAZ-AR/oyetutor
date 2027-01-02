@@ -23,14 +23,14 @@ const REPLIES = { // [что говорит, что записал]
   es: [['¡Hala! ¿Entonces las hojas son verdes porque atrapan la luz? ¿Y qué hacen por la noche?', 'Las hojas son verdes porque atrapan la luz'], ['¡Ahora lo entiendo! Lo apunto antes de que se me olvide.', 'El agua se convierte en vapor cuando tiene calor'], ['Uy, me lío. ¿Me lo enseñas con un ejemplo?', ''], ['¡Viva, ha salido! ¿Hacemos otro?', 'Siete por ocho son cincuenta y seis']],
   de: [['Oh! Blätter sind also grün, weil sie das Licht fangen? Und was machen sie nachts?', 'Blätter sind grün, weil sie das Licht fangen'], ['Jetzt verstehe ich es! Das schreibe ich schnell auf.', 'Wasser wird zu Dampf, wenn es heiß ist'], ['Ups, ich komme durcheinander. Zeigst du es mir an einem Beispiel?', ''], ['Hurra, es klappt! Machen wir noch eins?', 'Sieben mal acht ist sechsundfünfzig']],
 };
-const me = { petNext: null, petFree: !!process.env.FREE, consent: false, age: '7-9', mic: false, remind: false, lang: null, pet: null, name: null, look: {}, facts: [], lessons: {}, gifts: [], plan: [2, 5], days: process.env.DAYS?.split(',') ?? [] };
+const me = { petNext: null, petFree: !!process.env.FREE, consent: false, age: '7-9', mic: false, remind: false, lang: null, childLang: null, pet: null, name: null, look: {}, facts: [], lessons: {}, gifts: [], plan: [2, 5], days: process.env.DAYS?.split(',') ?? [] };
 let turn = 0;
 /** Занятие засчитано, если сегодня его ещё не было. DAYS=2026-12-28,2026-12-22 — какие дни уже были. */
 const done = () => { const day = new Date().toLocaleDateString('sv'); return me.days.includes(day) ? {} : { days: (me.days = [...me.days, day].sort()) }; };
 
 async function api(path, method, body) {
   if (path === 'me' && method === 'PATCH') {
-    if (body.consent) Object.assign(me, { consent: true, age: body.age, mic: body.mic, remind: body.remind, lang: body.lang ?? null, plan: body.plan });
+    if (body.consent) Object.assign(me, { consent: true, age: body.age, mic: body.mic, remind: body.remind, lang: body.lang ?? null, childLang: body.childLang ?? body.lang ?? null, plan: body.plan });
     if (body.pet) { // FREE=1 — менять питомца сколько угодно, как у семьи с pet_free
       if (me.pet && me.pet !== body.pet && !me.petFree) me.petNext = petNext({ pet_at: new Date() });
       Object.assign(me, { pet: body.pet, name: body.name });
@@ -38,7 +38,7 @@ async function api(path, method, body) {
     if (body.gift && offerOf(me).includes(body.gift)) me.gifts = [...me.gifts, body.gift];
     if (body.look) me.look = checkLook(body.look, me, me.look) ?? me.look;
   }
-  if (path === 'me' && method === 'DELETE') turn = 0, Object.assign(me, { petNext: null, consent: false, lang: null, pet: null, name: null, look: {}, facts: [], lessons: {}, gifts: [], days: [] });
+  if (path === 'me' && method === 'DELETE') turn = 0, Object.assign(me, { petNext: null, consent: false, lang: null, childLang: null, pet: null, name: null, look: {}, facts: [], lessons: {}, gifts: [], days: [] });
   if (path === 'me') return me;
   // Проверка: с первого раза ответ неверный, если ребёнок написал «не так» или не помнит. AGO=3 или 14 — экзамен сдан столько дней назад.
   if (path === 'talk' && body.check) {

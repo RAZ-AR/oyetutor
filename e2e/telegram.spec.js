@@ -1,4 +1,4 @@
-import { $, arrived, drag, expect, test } from './app.js';
+import { $, arrived, drag, expect, grown, test } from './app.js';
 
 /** Поддельный Telegram: записывает, о чём его просит приложение. */
 const FAKE = (version) => `window.TG=[];const say=(n)=>(...a)=>{TG.push([n,...a])};window.Telegram={WebApp:{initData:'user=1&hash=x',initDataUnsafe:{user:{language_code:'de'}},isVersionAtLeast:(v)=>${version}>=+v,ready:say('ready'),expand:say('expand'),disableVerticalSwipes:say('disableVerticalSwipes'),setHeaderColor:say('setHeaderColor'),requestWriteAccess:say('requestWriteAccess'),close:say('close')}}`;
@@ -16,7 +16,7 @@ test('внутри Telegram: входит сам, на языке телефон
   await page.getByText('5–7', { exact: true }).click(); await $(page, '[name=remind]').check(); await $(page, '[name=agree]').check(); await $(page, '#consent .main').click(); expect(await asked(page, 'requestWriteAccess')).toHaveLength(1);
   await $(page, '#all .pets button').nth(4).click(); await arrived(page); expect((await asked(page, 'setHeaderColor')).at(-1)[1]).toBe('#69c6ec'); // шапка продолжает небо
   await $(page, '#choose .main').click(); await expect($(page, '#home')).toBeVisible();
-  await $(page, '#open-notebook').click(); await $(page, '#notebook summary').click(); await $(page, '#delete').click(); await $(page, '#delete').click(); await expect.poll(() => asked(page, 'close')).toHaveLength(1);
+  await grown(page); await $(page, '#delete').click(); await $(page, '#delete').click(); await expect.poll(() => asked(page, 'close')).toHaveLength(1);
 });
 
 test('старый Telegram: нет новых команд — приложение всё равно работает', async ({ page }) => {

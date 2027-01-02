@@ -94,7 +94,7 @@ export async function exam(user, id, lang, attempt) {
       where user_id = ${user.id} and lesson = ${id} and passed_at is null returning passed_at)
     insert into facts (user_id, text) select ${user.id}::uuid, t from done, unnest(${answers.map((a) => a.text)}::text[]) t where done.passed_at is not null`;
 
-  if (passed) await notify(user, 'passed', lesson.title);
+  if (passed) await notify(user, 'passed', LESSONS[id][user.lang ?? lang].title);
   return result(user, answers);
 }
 

@@ -90,6 +90,11 @@ legend{padding:0 0 12px}
 .ages span{display:grid;place-items:center;min-height:60px;border-radius:30px;font-size:20px}
 .ages :checked+span{background:var(--ink);color:#fff}
 .ages :focus-visible+span{outline:3px solid var(--ink);outline-offset:3px}
+.mine{display:flex;align-items:center;justify-content:space-between;gap:12px;font-weight:600}
+.mine .lang{flex:none}
+#gate{display:grid;gap:12px;justify-items:start}
+#gate label{display:grid;gap:10px;font-weight:600}
+#gate input{width:140px;min-height:56px;padding:0 22px;border:1px solid #5d747d;border-radius:28px;background:#ffffffa6;font:inherit;font-size:20px;user-select:text}
 #consent header{display:flex;align-items:center;justify-content:space-between;gap:12px}
 @media (max-width:350px){#consent h1{font-size:25px}}
 .langs{display:flex;flex-wrap:wrap;gap:8px}

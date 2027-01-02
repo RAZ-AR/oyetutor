@@ -1,4 +1,4 @@
-import { $, expect, family, me, test, topic } from './app.js';
+import { $, expect, family, grown, me, test, topic } from './app.js';
 
 const write = async (page, text) => { await $(page, '#type input').fill(text); await $(page, '#type button').click(); };
 
@@ -40,7 +40,7 @@ test('весь урок: ошибка питомца, история, вопро
   await exam(); await expect($(page, '#bubble')).toContainText('Верных ответов: 3 из 4');
   await topic(page, 'Объяснить ещё').click(); await write(page, 'Теперь точно верно'); await expect(chip).toContainText('экзамен', { timeout: 20000 });
   await exam(); await expect($(page, '#bubble')).toContainText('Экзамен сдан'); await expect($(page, '#learned')).toContainText('новая вещь');
-  await topic(page, 'Домой').click(); await $(page, '#open-notebook').click(); await expect($(page, '#notebook li')).toHaveCount(4); await $(page, '#notebook summary').click(); await $(page, '#open-report').click();
+  await topic(page, 'Домой').click(); await $(page, '#open-notebook').click(); await expect($(page, '#notebook li')).toHaveCount(4); await $(page, '#notebook header button').click(); await grown(page); await $(page, '#open-report').click();
   await expect($(page, '#report section')).toHaveCount(1); await expect($(page, '#report q')).not.toHaveCount(0); expect(Object.values((await me(page)).lessons)[0].passed_at).toBeTruthy();
 });
 

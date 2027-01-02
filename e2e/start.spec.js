@@ -1,4 +1,4 @@
-import { $, arrived, differ, expect, family, look, me, middle, patch, test, topic } from './app.js';
+import { $, arrived, differ, expect, family, grown, look, me, middle, patch, test, topic } from './app.js';
 
 test('новая семья: согласие, девять питомцев, знакомство и первая ошибка питомца', async ({ page }) => {
   await page.goto(page.home);
@@ -46,25 +46,34 @@ test.describe('раз в месяц', () => {
   });
 });
 
-test('язык: взрослый выбирает при подключении, он в профиле и важнее языка телефона', async ({ page }) => {
+const html = (page) => page.locator('html'), mine = (page, id) => $(page, '#consent .lang select').selectOption(id), child = (page, id) => $(page, `#tongue [value=${id}]`);
+
+test('два языка: взрослому русский, ребёнку испанский, оба в профиле и важнее языка телефона', async ({ page }) => {
   await page.goto(page.home); const title = $(page, '#consent h1'), seen = new Set();
-  for (const id of ['en', 'fr', 'es', 'de', 'ru', 'es']) { await $(page, `#tongue [value=${id}]`).check({ force: true }); await expect(page.locator('html')).toHaveAttribute('lang', id); seen.add(await title.textContent()); }
-  expect(seen.size).toBe(5); await page.getByText('7–9', { exact: true }).click(); await $(page, '[name=agree]').check(); await $(page, '#consent .main').click(); await expect($(page, '#all')).toBeVisible(); expect((await me(page)).lang).toBe('es');
-  await page.evaluate(() => localStorage.setItem('lang', 'fr')); await page.reload(); await expect(page.locator('html')).toHaveAttribute('lang', 'es'); // другой телефон: язык семьи важнее
+  for (const id of ['en', 'fr', 'es', 'de', 'ru']) { await mine(page, id); await expect($(page, '#consent')).toHaveAttribute('lang', id); await expect(child(page, id)).toBeChecked(); seen.add(await title.textContent()); } expect(seen.size).toBe(5);
+  await child(page, 'es').check({ force: true }); await expect(title).toHaveText('Сначала пара слов взрослому'); // экран взрослого не меняется
+  await page.getByText('7–9', { exact: true }).click(); await $(page, '[name=agree]').check(); await $(page, '#consent .main').click(); await expect($(page, '#all h1')).toHaveText('¿A quién vas a enseñar?'); let m = await me(page); expect([m.lang, m.childLang]).toEqual(['ru', 'es']);
+  await patch(page, { pet: 'mila', name: 'Пуф' }); await page.evaluate(() => localStorage.setItem('lang', 'fr')); await page.reload(); await expect(html(page)).toHaveAttribute('lang', 'es'); await expect($(page, '#mic')).toHaveText('Escribir');
+  await grown(page); await expect($(page, '#settings')).toHaveText('Поменять настройки'); await expect($(page, '#notebook h2')).toContainText('cuaderno'); await $(page, '#open-report').click(); await expect($(page, '#report h1')).toHaveText('Что ребёнок понял');
+});
+
+test('взрослый раздел закрыт примером: неверный ответ не пускает, пример каждый раз новый', async ({ page }) => {
+  await family(page); await $(page, '#open-notebook').click(); await $(page, '#notebook summary').click(); await expect($(page, '#gate')).toBeVisible(); for (const id of ['#settings', '#delete', '#open-report']) await expect($(page, id)).toBeHidden();
+  await $(page, '#gate input').fill('1'); await $(page, '#gate button').click(); await expect($(page, '#gate p')).toBeVisible(); await expect($(page, '#settings')).toBeHidden(); await $(page, '#notebook header button').click();
+  await grown(page); await $(page, '#notebook header button').click(); await $(page, '#open-notebook').click(); await $(page, '#notebook summary').click(); await expect($(page, '#gate')).toBeVisible(); await expect($(page, '#settings')).toBeHidden();
 });
 
 test('настройки и удаление: спрашивает второй раз, потом начинает с чистого листа', async ({ page }) => {
-  await family(page); await $(page, '#open-notebook').click(); await $(page, '#notebook summary').click(); await $(page, '#settings').click();
+  await family(page); await grown(page); await $(page, '#settings').click();
   await expect($(page, '#consent h1')).toHaveText('Настройки'); await expect($(page, '#agree')).toBeHidden(); await page.getByText('9–11', { exact: true }).click(); await $(page, '#consent .main').click(); await expect($(page, '#home')).toBeVisible(); expect((await me(page)).age).toBe('9-11');
-  await $(page, '#open-notebook').click(); if (!await $(page, '#delete').isVisible()) await $(page, '#notebook summary').click();
+  await grown(page);
   await $(page, '#delete').click(); await expect($(page, '#delete')).toContainText('Точно'); expect((await me(page)).pet).toBe('mila');
   await $(page, '#delete').click(); await expect($(page, '#consent')).toBeVisible(); expect((await me(page)).pet).toBe(null); void topic;
 });
 
-test('язык в настройках: «Закрыть» ничего не меняет, «Сохранить» меняет всё приложение', async ({ page }) => {
-  await family(page, 'mila', { lang: 'ru' }); const html = page.locator('html'), open = async () => { await $(page, '#open-notebook').click(); if (!await $(page, '#settings').isVisible()) await $(page, '#notebook summary').click(); await $(page, '#settings').click(); };
-  await open(); await expect($(page, '#tongue [value=ru]')).toBeChecked(); await $(page, '#tongue [value=de]').check({ force: true }); await expect($(page, '#consent h1')).toHaveText('Einstellungen'); await $(page, '#consent header button').click();
-  await expect($(page, '#home')).toBeVisible(); await expect(html).toHaveAttribute('lang', 'ru'); expect((await me(page)).lang).toBe('ru');
-  await open(); await $(page, '#tongue [value=es]').check({ force: true }); await $(page, '#consent .main').click(); await expect($(page, '#home')).toBeVisible(); await expect($(page, '#mic')).toHaveText('Escribir'); const m = await me(page); expect([m.lang, m.age, m.pet, m.name]).toEqual(['es', '7-9', 'mila', 'Пуф']);
+test('языки в настройках: «Закрыть» ничего не меняет, «Сохранить» меняет', async ({ page }) => {
+  await family(page, 'mila', { lang: 'ru', childLang: 'fr' }); await expect(html(page)).toHaveAttribute('lang', 'fr'); await grown(page); await $(page, '#settings').click(); await expect(child(page, 'fr')).toBeChecked();
+  await mine(page, 'de'); await expect($(page, '#consent h1')).toHaveText('Einstellungen'); await expect(child(page, 'fr')).toBeChecked(); await child(page, 'es').check({ force: true }); await $(page, '#consent header button').click(); await expect($(page, '#home')).toBeVisible(); await expect(html(page)).toHaveAttribute('lang', 'fr'); let m = await me(page); expect([m.lang, m.childLang]).toEqual(['ru', 'fr']);
+  await grown(page); await $(page, '#settings').click(); await expect($(page, '#consent h1')).toHaveText('Настройки'); await child(page, 'es').check({ force: true }); await $(page, '#consent .main').click(); await expect($(page, '#mic')).toHaveText('Escribir'); m = await me(page); expect([m.lang, m.childLang, m.age, m.pet, m.name]).toEqual(['ru', 'es', '7-9', 'mila', 'Пуф']);
   await $(page, '#mic').click(); await $(page, '#type input').fill('Las hojas son verdes porque atrapan la luz'); await $(page, '#type button').click(); await expect($(page, '#bubble')).toContainText('hojas');
 });
