@@ -7,11 +7,16 @@
   },
   "scripts": {
     "build": "sh scripts/voice.sh",
-    "test": "node --test test/*.test.js"
+    "test": "node --test test/*.test.js",
+    "e2e": "playwright test"
   },
   "dependencies": {
     "@neondatabase/serverless": "^1.2.2",
     "jose": "^6.3.1",
     "sherpa-onnx-node": "1.13.8"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.6.4",
+    "@playwright/test": "^1.66.1"
   }
 }

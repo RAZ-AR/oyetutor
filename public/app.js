@@ -125,6 +125,10 @@ function prepare(opts) {
       $('#coming').hidden = k === null;
       steps($('#coming .paws'), k ?? 0);
     },
+    onReady(id) {
+      $('#pet').dataset.ready = id ?? '';
+      if (id && !$('#play').hidden) openPlay(); // играть позвали раньше, чем он прибежал: теперь видно, есть ли у него мяч
+    },
     onStick(list, chosen) {
       const moved = JSON.stringify(list) !== JSON.stringify(me.look.stickers);
       me.look = { ...me.look, stickers: list };
@@ -292,6 +296,7 @@ function openChoose() {
   $('#all .pets').replaceChildren(...CATALOG.pets.map((o) => {
     const b = document.createElement('button');
     b.innerHTML = `<picture><source media="(prefers-reduced-motion: reduce)" srcset="${o.image}"><img src="${o.live}" alt=""></picture><span></span>`;
+    $('img', b).onerror = (e) => { e.target.onerror = null; e.target.src = o.image; }; // живая не загрузилась — хватит обычной
     $('span', b).textContent = nameOf('pets', o);
     b.disabled = !!me.petNext && o.id !== me.pet;
     b.ariaCurrent = o.id === now;

@@ -88,10 +88,11 @@ const LOAD = { body: () => import('./pet/body.js'), monsters: () => import('./pe
  * У малышей и монстров разные движки, у каждого свой холст: пока новый питомец не готов, виден прежний.
  * onMood(настроение) — питомец на экране сменил настроение, 'love' — его гладят.
  * onBusy(доля 0…1 или null) — питомец грузится дольше 0,3 с, null — закончил · onError(ошибка, что) — 'pet' без питомца не обойтись, 'item' не загрузилась вещь.
+ * onReady(id или null) — питомец на экране и слушается, null — другой ещё бежит.
  * onStick(наклейки, выбрана ли одна) — ребёнок переставил наклейку.
  */
-export function createPets(box, { onMood = () => {}, onBusy = () => {}, onError = () => {}, onStick = () => {}, load3d = (kind) => LOAD[kind]() } = {}) {
-  let pet, outfit = tidy(), mood = 'calm', ready = false, close = false, inset = [0, 0], room = false;
+export function createPets(box, { onMood = () => {}, onBusy = () => {}, onError = () => {}, onStick = () => {}, onReady = () => {}, load3d = (kind) => LOAD[kind]() } = {}) {
+  let pet, outfit = tidy(), mood = 'calm', ready = false, close = false, inset = [0, 0], room = false, sticking = false;
   const job = { pet: 0, item: 0 }; // отдельно: вещь не должна погасить загрузку и ошибку питомца
   const sides = {}; // движок → { canvas, engine, starting, lost }
   const now = () => sides[pet?.kind]?.engine;
@@ -128,30 +129,32 @@ export function createPets(box, { onMood = () => {}, onBusy = () => {}, onError 
     await wake(s, next.hero);
     const e = s.engine; e.setClose(close); paint(e); if (e.look) Object.assign(e.look, clothes());
     await e.setHero(next.hero);
+    if (s.kind !== pet.kind && e.free) { if (sides[s.kind] === s) delete sides[s.kind]; e.free(); s.canvas.remove(); } // пока грузился, выбрали другого
     if (next !== pet) return;
-    place(); if (!shown) e.settle(); e.setMood(mood); ready = true; onMood(mood);
+    place(); if (!shown) e.settle(); e.setMood(mood); e.setSticking?.(sticking); ready = true; onMood(mood);
     for (const o of Object.values(sides)) if (o !== s) { o.canvas.hidden = true; if (o.engine?.free) { delete sides[o.kind]; o.engine.free(); o.canvas.remove(); } } // тяжёлых держим по одному: у телефона мало места для графики
     if (!e.look) e.wear(clothes()).catch(e.onItemError); // монстры одеваются ещё в setHero
+    onReady(next.id);
   });
   /** Телефон забрал графику, например пока приложение было свёрнуто. Обычно сразу возвращает: ждём и собираем питомца заново. */
   function drop(s, e) {
     if (s.lost) return;
     const forget = () => { delete sides[s.kind]; s.canvas.remove(); }; // спрятанный холст не чиним: понадобится — будет новый
     if (s.kind !== pet.kind) return forget();
-    job.pet++; job.item++; onBusy(null); s.engine = s.starting = null; ready = false; let left = 8;
+    job.pet++; job.item++; onBusy(null); s.engine = s.starting = null; ready = false; onReady(null); let left = 8;
     s.lost = setInterval(() => { if (s.kind !== pet.kind) { clearInterval(s.lost); forget(); } else if (!document.hidden && !--left) { clearInterval(s.lost); onError(e, 'pet'); } }, 1000);
   }
   return {
     setPet(id) {
       const next = PETS.find((p) => p.id === petId(id)); if (!next) throw RangeError('Нет питомца ' + id);
-      if (next === pet) return; pet = next; ready = false;
+      if (next === pet) return; pet = next; ready = false; onReady(null);
       if (!sides[next.kind]?.lost) bring(next);
     },
     /** Скачать заранее остальных с тем же движком. Монстры в пять раз тяжелее малышей, поэтому ждут, пока их выберут. */
     async preload() { try { const s = side(pet.kind); if (s.lost) return; await wake(s, pet.hero); for (const p of PETS) if (p.kind === s.kind) await s.engine.prefetch(p.hero); } catch {} },
     setOutfit(o) { outfit = tidy(o); const e = now(); if (e) { paint(e); load('item', () => e.wear(clothes())); } },
     /** Режим наклеек: палец двигает их по телу, рядом с питомцем — поворачивает его. Итог приходит в onStick(список, выбрана ли одна). */
-    setSticking(on) { for (const s of Object.values(sides)) s.engine?.setSticking?.(on && s === sides[pet.kind]); },
+    setSticking(on) { sticking = on; for (const s of Object.values(sides)) s.engine?.setSticking?.(on && s === sides[pet.kind]); },
     /** Игра: куда смотреть, его коснулись, свой ли у него мяч. */
     gaze(x, y) { now()?.gazeAt?.(x, y); }, bump() { now()?.bump?.(); }, reach(x, y) { return now()?.reachAt?.(x, y) ?? []; }, swat() { now()?.swat?.(); }, fetch(on) { const e = now(); e?.fetch?.(on); return !!e?.fetch && on; }, get fetches() { return !!now()?.fetch; }, /** Встать посередине. */ center() { now()?.center?.(); },
     /** Кнопки под питомцем: add(id), size(k), spin(рад), remove(), around(). */

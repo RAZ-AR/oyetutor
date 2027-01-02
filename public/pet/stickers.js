@@ -50,7 +50,7 @@ export function createStickers(canvas, { ids, skin, mats, up, front, spots, view
   const api = {
     get list() { return list; }, get on() { return on; }, get chosen() { return chosen; }, axes, pick, saved: out,
     /** Наклейки из наряда. Те же самые не трогаем. */ set(next, force) { if (!skin()) return; const key = JSON.stringify(next); if (!force && key === saved) return; saved = key; list = []; for (const o of next) { const s = place(o); if (s) { s.dirty = true; list.push(s); } } if (chosen >= list.length) chosen = -1; },
-    enable(v) { on = v; chosen = -1; drag = pinch = null; fingers.clear(); frame(); }, tick(h) { for (const s of list) { s.pv += h * (400 * (1 - s.pop) - 15 * s.pv); s.pop += h * s.pv; } frame(); },
+    enable(v) { const s = pinch ? list[chosen] : drag?.s; if (s) say(); /* палец ещё на наклейке: остаётся там, куда её довели */ on = v; chosen = -1; drag = pinch = null; fingers.clear(); frame(); }, tick(h) { for (const s of list) { s.pv += h * (400 * (1 - s.pop) - 15 * s.pv); s.pop += h * s.pv; } frame(); },
     add(id) { if (!skin() || list.length >= MAX) return; const s = place({ id }); if (!s) return; list.push(s); chosen = list.length - 1; s.pop = .2; s.dirty = true; feel(s); say(); },
     size(k) { const s = list[chosen]; if (!s) return; s.s = clamp(s.s * k, SMALL, BIG); s.pv += k > 1 ? 2 : -2; moved(s); say(); }, spin(a) { const s = list[chosen]; if (!s) return; s.r = wrap(s.r + a); s.pv += 1.5; moved(s); say(); }, remove() { if (chosen < 0) return; list.splice(chosen, 1); chosen = -1; say(); },
     /** Просто ткнули в наклейку: она подпрыгнула. */ poke(x, y) { if (!list.length) return; const s = list[onto(pick(x, y), x, y)]; if (s) s.pv += 7; },

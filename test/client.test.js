@@ -73,3 +73,13 @@ test('звук приостановлен телефоном: реплика в�
   assert.ok(resumed > 1);
   await say(); stopPlaying(); await tick(); assert.equal(done, 2);
 });
+
+test('выбрали другого, пока тяжёлый грузился: опоздавший сразу отдаёт память, а режим наклеек доходит до нового', async () => {
+  globalThis.document ??= { hidden: false };
+  const made = [], go = {}; document.createElement = () => Object.assign(new EventTarget(), { hidden: false, isConnected: false, remove() { this.isConnected = false; this.gone = true; } });
+  const start = (canvas, _, hero) => new Promise((ok) => { go[hero] = () => ok(engine); const engine = { canvas, hero, freed: 0, stick: [], setGlow() {}, setClose() {}, setInsets() {}, setCoat() {}, setScene() {}, settle() {}, run() {}, setMood() {}, crown: () => ({}), wear: async () => {}, setHero: async () => {}, setSticking(on) { this.stick.push(on); }, free() { this.freed++; } }; made.push(engine); });
+  const ready = [], pets = createPets({ clientHeight: 700, prepend: (c) => { c.isConnected = true; } }, { load3d: async () => ({ start }), onReady: (id) => ready.push(id) }), settle = async () => { for (let i = 0; i < 6; i++) await tick(); };
+  pets.setPet('tinto'); await settle(); pets.setPet('lila'); await settle(); pets.setSticking(true);
+  go.lila(); await settle(); go.tinto(); await settle();
+  const [tinto, lila] = made; assert.deepEqual([tinto.freed, tinto.canvas.gone, lila.freed, lila.stick.at(-1), ready.filter(Boolean)], [1, true, 0, true, ['lila']]);
+});
