@@ -153,7 +153,7 @@ export function program(gl, vs, fs) {
   for (const [t, s] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) { const h = gl.createShader(t); gl.shaderSource(h, s); gl.compileShader(h); if (!gl.getShaderParameter(h, gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(h)); gl.attachShader(p, h); }
   gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(p));
   const u = {}, n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS);
-  for (let i = 0; i < n; i++) { const { name, type } = gl.getActiveUniform(p, i), l = gl.getUniformLocation(p, name); u[name.replace('[0]', '')] = (v) => { const a = v.length !== undefined ? v : [v]; type === gl.FLOAT ? gl.uniform1fv(l, a) : type === gl.FLOAT_VEC2 ? gl.uniform2fv(l, a) : type === gl.FLOAT_VEC3 ? gl.uniform3fv(l, a) : type === gl.FLOAT_VEC4 ? gl.uniform4fv(l, a) : type === gl.FLOAT_MAT4 ? gl.uniformMatrix4fv(l, false, a) : gl.uniform1i(l, a[0]); }; }
+  for (let i = 0; i < n; i++) { const { name, type } = gl.getActiveUniform(p, i), l = gl.getUniformLocation(p, name); u[name.replace('[0]', '')] = (v) => { const a = v.length !== undefined ? v : [v]; if (!a.length) return; /* нечего рисовать: Safari на пустой список ругается каждый кадр */ type === gl.FLOAT ? gl.uniform1fv(l, a) : type === gl.FLOAT_VEC2 ? gl.uniform2fv(l, a) : type === gl.FLOAT_VEC3 ? gl.uniform3fv(l, a) : type === gl.FLOAT_VEC4 ? gl.uniform4fv(l, a) : type === gl.FLOAT_MAT4 ? gl.uniformMatrix4fv(l, false, a) : gl.uniform1i(l, a[0]); }; }
   return { p, set(o) { for (const k in o) u[k]?.(o[k]); } };
 }
 export const programs = (gl) => ({ body: program(gl, BODY_V, BODY_F), sky: program(gl, QUAD_V, SKY_F), floor: program(gl, FLOOR_V, FLOOR_F), item: program(gl, ITEM_V, ITEM_F) });

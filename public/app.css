@@ -156,12 +156,13 @@ details p+p{margin-top:10px}
 .tabs button{flex:none;min-height:44px;padding:0 18px;border-radius:22px}
 .tabs [aria-pressed=false]{color:var(--soft)}
 .tabs [aria-pressed=true]{background:#ffffffe6}
-.items button{flex:none;width:92px;min-height:108px;padding:10px 6px;border-radius:32px;background:none;display:grid;justify-items:center;align-content:center;gap:8px;font-size:14px;line-height:1.15}
+.items button{flex:none;width:92px;min-height:108px;padding:10px 2px;border-radius:32px;background:none;display:grid;justify-items:center;align-content:center;gap:8px;font-size:14px;line-height:1.15}
 .items i{width:44px;height:44px;border-radius:50%;display:grid;place-items:center}
 .items i svg{width:44px;height:44px;stroke:none}
 .stick{display:grid;gap:10px;justify-items:center}
 .stick p{font-size:16px;text-align:center;text-wrap:balance}
 .stick div{display:flex;gap:10px}
+@media (max-width:350px){.stick div{gap:4px}.stick .round{width:48px;height:48px}.pets span{font-size:11px;letter-spacing:-.02em;padding:6px 4px;max-width:calc(100% - 4px)}}
 .stick .round:disabled{opacity:.4;cursor:default}
 .items button:disabled{cursor:default}
 .items button:disabled i{opacity:.35}
