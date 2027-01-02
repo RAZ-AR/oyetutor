@@ -48,7 +48,8 @@ async function setLang(id) {
   for (const [attr, set] of [['t', (e, v) => { e.textContent = v; }], ['label', (e, v) => e.setAttribute('aria-label', v)], ['hint', (e, v) => { e.placeholder = v; }]]) {
     for (const e of document.querySelectorAll(`[data-${attr}]`)) set(e, T.ui[e.dataset[attr]]);
   }
-  for (const s of document.querySelectorAll('.lang select')) s.value = id;
+  markLang(id);
+  consentTexts();
   const day = new Intl.DateTimeFormat(id, { weekday: 'short', timeZone: 'UTC' }), full = new Intl.DateTimeFormat(id, { weekday: 'long', timeZone: 'UTC' });
   $('#plan .days').replaceChildren(...[1, 2, 3, 4, 5, 6, 7].map((n) => { // 1 января 2024 — понедельник
     const date = Date.UTC(2024, 0, n), box = document.createElement('label'), input = Object.assign(document.createElement('input'), { type: 'checkbox', name: 'plan', value: n, checked: planned().includes(n), ariaLabel: full.format(date) });
@@ -56,19 +57,30 @@ async function setLang(id) {
     return box;
   }));
 }
-for (const s of document.querySelectorAll('.lang select')) {
-  s.append(...Object.entries(LANGS).map(([id, name]) => new Option(name, id)));
-  s.onchange = async () => {
-    try {
-      await setLang(s.value);
-      localStorage.lang = lang;
-      history = []; // продолжать прежний разговор на другом языке странно
-    } catch (e) {
-      console.warn(e); // нет интернета: остаёмся на прежнем языке
-      s.value = lang;
-    }
-  };
+/** Выбрали язык: экран сразу на нём. Нет интернета — остаёмся на прежнем. */
+async function chooseLang(id) {
+  const was = lang;
+  try {
+    await setLang(id);
+    history = []; // продолжать прежний разговор на другом языке странно
+  } catch (e) {
+    console.warn(e);
+    markLang(was);
+  }
 }
+function markLang(id) {
+  for (const s of document.querySelectorAll('.lang select')) s.value = id;
+  for (const b of document.querySelectorAll('[name=lang]')) b.checked = b.value === id;
+}
+for (const s of document.querySelectorAll('.lang select')) { // до входа выбор помнит телефон
+  s.append(...Object.entries(LANGS).map(([id, name]) => new Option(name, id)));
+  s.onchange = async () => { await chooseLang(s.value); localStorage.lang = lang; };
+}
+$('#tongue .langs').append(...Object.entries(LANGS).map(([id, name]) => { // после входа язык задаёт взрослый, хранится в профиле
+  const box = document.createElement('label'), input = Object.assign(document.createElement('input'), { type: 'radio', name: 'lang', value: id, onchange: () => chooseLang(id) }), text = Object.assign(document.createElement('span'), { textContent: name, lang: id });
+  box.append(input, text);
+  return box;
+}));
 /** Дни занятий: отмеченные на экране, а до него сохранённые. */
 const planned = () => {
   const boxes = [...document.querySelectorAll('[name=plan]')];
@@ -107,7 +119,7 @@ function next() {
     prepare({ pet: CATALOG.pets[0].id, outfit: me.look });
     pets.preload();
   }
-  if (!me.consent) return show('consent');
+  if (!me.consent) return openConsent();
   if (!me.pet) return openChoose();
   seen('open');
   if (new URLSearchParams(location.search).has('report')) return openReport();
@@ -215,6 +227,7 @@ async function start() {
       if (!token) return show('login');
       me = await api('me');
     }
+    if (me.lang && me.lang !== lang) await setLang(me.lang); // язык семьи важнее языка телефона
     next();
   } catch (e) {
     if (e.status === 401 && !tg) {
@@ -249,11 +262,36 @@ function onSubmit(form, send, then) {
   };
 }
 
+/** Один экран на два случая: знакомство с взрослым и настройки. В настройках согласие уже дано, и можно уйти, ничего не меняя. */
+let settings = false;
+function consentTexts() {
+  $('#consent h1').textContent = T.ui[settings ? 'settingsTitle' : 'consentTitle'];
+  $('#consent .main').textContent = T.ui[settings ? 'save' : 'handOver'];
+}
+function openConsent(on = false) {
+  settings = on;
+  consentTexts();
+  $('#consent header button').hidden = !on;
+  $('#agree').hidden = on;
+  $('[name=agree]').checked = on;
+  $('#consent .form-error')?.remove();
+  show('consent');
+  $('#consent').scrollTop = 0;
+}
+$('#consent header button').onclick = async () => {
+  if (me.lang && me.lang !== lang) await chooseLang(me.lang);
+  openHome();
+};
+
 onSubmit($('#consent form'), (f) => {
   // Без этого разрешения бот не может написать первым.
   if (f.has('remind') && tg?.isVersionAtLeast('6.9')) tg.requestWriteAccess();
   return { consent: true, age: f.get('age'), mic: f.has('mic'), remind: f.has('remind'), plan: planned(), lang, tz: Intl.DateTimeFormat().resolvedOptions().timeZone };
-}, openChoose);
+}, () => {
+  localStorage.lang = lang; // чтобы и до входа экран был на нём
+  if (settings) openHome();
+  else openChoose();
+});
 
 /** Дорожка следов. Закрашенных столько, сколько уже пройдено (0…1). */
 const PAWS = 6;
@@ -981,7 +1019,7 @@ $('#settings').onclick = () => {
   f.remind.checked = me.remind;
   $('#plan').hidden = !me.remind;
   for (const b of document.querySelectorAll('[name=plan]')) b.checked = me.plan.includes(+b.value);
-  show('consent');
+  openConsent(true);
 };
 $('#delete').onclick = async (e) => {
   if (e.target.textContent === T.delete) {

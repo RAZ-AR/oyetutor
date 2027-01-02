@@ -18,7 +18,7 @@ for (const [w, h] of [[320, 568], [390, 844], [768, 1024], [844, 390]]) {
       await page.evaluate((l) => { localStorage.lang = l; }, lang); await page.reload(); await expect($(page, '#home')).toBeVisible(); bad.push(...await check(page, `${lang} дом`));
       await $(page, '#open-closet').click(); bad.push(...await check(page, `${lang} наряды`)); await $(page, '.tabs button').last().click(); bad.push(...await check(page, `${lang} наклейки`));
       await $(page, '.tabs button').first().click(); bad.push(...await check(page, `${lang} питомцы`)); await $(page, '#all .pets button').nth(4).click(); bad.push(...await check(page, `${lang} выбор`)); await $(page, '#choose .main').click(); await expect($(page, '#home')).toBeVisible();
-      await $(page, '#topics .now').first().click(); await page.waitForTimeout(300); bad.push(...await check(page, `${lang} вопрос`)); await page.reload(); await expect($(page, '#home')).toBeVisible(); await $(page, '#open-notebook').click(); bad.push(...await check(page, `${lang} тетрадь`)); await $(page, '#notebook header button').click();
+      await $(page, '#topics .now').first().click(); await page.waitForTimeout(300); bad.push(...await check(page, `${lang} вопрос`)); await page.reload(); await expect($(page, '#home')).toBeVisible(); await $(page, '#open-notebook').click(); bad.push(...await check(page, `${lang} тетрадь`)); await $(page, '#notebook summary').click(); await $(page, '#settings').click(); bad.push(...await check(page, `${lang} настройки`)); await $(page, '#consent header button').click();
     }
     void topic; expect(bad).toEqual([]);
   });

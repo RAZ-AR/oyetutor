@@ -90,6 +90,14 @@ legend{padding:0 0 12px}
 .ages span{display:grid;place-items:center;min-height:60px;border-radius:30px;font-size:20px}
 .ages :checked+span{background:var(--ink);color:#fff}
 .ages :focus-visible+span{outline:3px solid var(--ink);outline-offset:3px}
+#consent header{display:flex;align-items:center;justify-content:space-between;gap:12px}
+@media (max-width:350px){#consent h1{font-size:25px}}
+.langs{display:flex;flex-wrap:wrap;gap:8px}
+.langs label{flex:1 0 auto}
+.langs input{position:absolute;opacity:0}
+.langs span{display:grid;place-items:center;min-height:48px;padding:0 14px;border-radius:24px;font-weight:600;background:var(--glass);box-shadow:var(--edge)}
+.langs :checked+span{background:var(--ink);color:#fff}
+.langs :focus-visible+span{outline:3px solid var(--ink);outline-offset:3px}
 .days{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
 .days input{position:absolute;opacity:0}
 .days span{display:grid;place-items:center;min-height:48px;border-radius:24px;font-weight:600;font-size:14px;background:var(--glass);box-shadow:var(--edge)}

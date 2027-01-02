@@ -204,3 +204,10 @@ test('события: только известные названия, чужи
   for (const bad of [{ name: 'секрет' }, { name: 'open', lesson: '__proto__' }, { name: 'reply', ms: -1 }, { name: 'reply', ms: 1e9 }]) assert.equal((await call(event, token, bad)).status, 400);
   const all = await rows('select * from events'); assert.equal(all.length, 1); assert.ok(!JSON.stringify(all).includes('секрет'));
 });
+
+test('язык семьи: хранится в профиле, незнакомый не ломает, дата согласия от настроек не меняется', async (t) => {
+  const { rows } = await server(t), token = await enter(1); assert.equal((await call(GET, token, undefined, 'GET')).lang, null);
+  await call(PATCH, token, CONSENT, 'PATCH'); const [{ consent_at }] = await rows('select consent_at from users'); await new Promise((ok) => setTimeout(ok, 5));
+  assert.equal((await call(PATCH, token, { ...CONSENT, lang: 'es' }, 'PATCH')).lang, 'es'); assert.equal((await call(auth, null, { initData: initData(1) })).me.lang, 'es');
+  assert.equal((await call(PATCH, token, { ...CONSENT, lang: 'xx' }, 'PATCH')).lang, 'en'); assert.deepEqual((await rows('select consent_at from users'))[0].consent_at, consent_at);
+});

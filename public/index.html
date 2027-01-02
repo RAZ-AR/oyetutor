@@ -33,9 +33,12 @@
 </main>
 
 <main id="consent" class="sheet" hidden>
-  <label class="lang"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg><select data-label="language"></select></label>
   <form>
-    <h1 data-t="consentTitle"></h1>
+    <header><h1 data-t="consentTitle"></h1><button type="button" class="round" data-label="close" hidden><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>
+    <fieldset id="tongue">
+      <legend data-t="childLang"></legend>
+      <div class="langs"></div>
+    </fieldset>
     <fieldset>
       <legend data-t="age"></legend>
       <div class="ages">
@@ -50,7 +53,7 @@
       <legend data-t="plan"></legend>
       <div class="days"></div>
     </fieldset>
-    <label class="check"><input type="checkbox" name="agree" required><span data-t="agree"></span></label>
+    <label class="check" id="agree"><input type="checkbox" name="agree" required><span data-t="agree"></span></label>
     <p class="ai" data-t="ai"></p>
     <details>
       <summary data-t="whatTitle"></summary>

@@ -90,4 +90,4 @@ export function petNext(u, now = new Date()) {
 }
 
 export const profile = async (u) =>
-  ({ consent: !!u.consent_at, age: u.age, mic: u.mic, remind: u.remind, pet: petId(u.pet), petNext: petNext(u), petFree: !!u.pet_free, name: u.pet_name, look: u.look, gifts: u.gifts, plan: u.plan, days: await daysOf(u), facts: await factsOf(u), lessons: await lessonsOf(u) });
+  ({ consent: !!u.consent_at, age: u.age, mic: u.mic, remind: u.remind, lang: u.lang, pet: petId(u.pet), petNext: petNext(u), petFree: !!u.pet_free, name: u.pet_name, look: u.look, gifts: u.gifts, plan: u.plan, days: await daysOf(u), facts: await factsOf(u), lessons: await lessonsOf(u) });
