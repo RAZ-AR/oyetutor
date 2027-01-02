@@ -1,9 +1,11 @@
-import { CATALOG, createPets, STICKERS } from './pets.js';
+import { CATALOG, createPets, shownAs, STICKERS } from './pets.js';
+import { stickBar } from './sticking.js';
 import { LANGS, pickLang } from './lang.js';
 import { asking, gapOf, LESSONS, openCheck, partOf, pickLesson, stageOf } from './lessons.js';
 import { inWeek, lockOf, offerOf, PER_WEEK, TROPHIES } from './rewards.js';
 import { createSigns } from './signs.js';
-import { canRecord, play, record, stopPlaying, unlock } from './audio.js';
+import { createGames } from './games.js';
+import { canRecord, play, record, sfx, stopPlaying, unlock } from './audio.js';
 
 const $ = (s, root = document) => root.querySelector(s);
 const PARTS = ['coat', 'scene', 'head', 'neck', 'face', 'stickers'];
@@ -74,10 +76,10 @@ const planned = () => {
 };
 $('[name=remind]').onchange = (e) => { $('#plan').hidden = !e.target.checked; };
 /** Название вещи, цвета или питомца. Русские названия лежат в самом каталоге. */
-const nameOf = (part, o) => T.names?.[part][o.id] ?? o.name;
+const nameOf = (part, o) => T.names?.[shownAs(part, me?.pet)][o.id] ?? o.name;
 
 // ---------- экраны ----------
-const screens = ['loading', 'error', 'login', 'consent', 'choose', 'story', 'report', 'home'];
+const screens = ['loading', 'error', 'login', 'consent', 'all', 'choose', 'story', 'report', 'home'];
 function show(id) {
   for (const s of screens) $('#' + s).hidden = s !== id;
   const sky = id === 'choose' || id === 'home';
@@ -123,6 +125,12 @@ function prepare(opts) {
       $('#coming').hidden = k === null;
       steps($('#coming .paws'), k ?? 0);
     },
+    onStick(list, chosen) {
+      const moved = JSON.stringify(list) !== JSON.stringify(me.look.stickers);
+      me.look = { ...me.look, stickers: list };
+      drawStick(chosen);
+      if (moved) saveLook();
+    },
     onError(e, what) {
       console.warn(e);
       if (what === 'item') bubble.textContent = T.noItem;
@@ -139,7 +147,7 @@ function stage(opts, panel) {
 
 /** Сколько занято текстом сверху и кнопками снизу: питомец встаёт между ними, а фон внизу тает в серый. */
 function inset(panel) {
-  const text = $('#closet').hidden ? $(panel.closest('#choose') ? '#choose .bubble' : '.talk') : null;
+  const text = $('#closet').hidden && $('#play').hidden ? $(panel.closest('#choose') ? '#choose .bubble' : '.talk') : null;
   pets.setInsets(text ? text.getBoundingClientRect().bottom : 24, panel.offsetHeight + 12);
   $('#pet').style.setProperty('--panel', panel.offsetHeight + 'px');
 }
@@ -267,32 +275,43 @@ onSubmit($('#choose form'), (f) => ({ pet: chosen, name: f.get('name') }), () =>
 
 function pick(id) {
   chosen = id;
-  for (const b of $('.pets').children) b.setAttribute('aria-checked', b.dataset.pet === id);
-  $('.pet-name').textContent = nameOf('pets', CATALOG.pets.find((o) => o.id === id));
+  first = !me.pet;
+  $('#choose h1').textContent = nameOf('pets', CATALOG.pets.find((o) => o.id === id));
   $('#choose .main').textContent = T.ui[id === me.pet ? 'done' : 'meet'];
+  $('#choose .field').hidden = first;
+  $('#choose [name=name]').value = me.name ?? T.defaultName;
+  show('choose');
   stage({ pet: id, outfit: me.look }, $('#choose .panel'));
   pets.setMood('joy');
+  $('#all .pets').replaceChildren(); // живые картинки не крутятся, пока их не видно
 }
 
+/** Все питомцы плиткой во весь экран. Картинки живые, сняты с самих питомцев (scripts/lab/tiles.py): семь 3D сразу телефон не потянет. */
 function openChoose() {
-  $('.pets').replaceChildren(...CATALOG.pets.map((o) => {
-    const b = Object.assign(document.createElement('button'), { type: 'button' });
-    b.setAttribute('role', 'radio');
-    b.append(Object.assign(document.createElement('img'), { src: o.image, alt: nameOf('pets', o) }));
+  const now = $('#choose').hidden ? me.pet : chosen;
+  $('#all .pets').replaceChildren(...CATALOG.pets.map((o) => {
+    const b = document.createElement('button');
+    b.innerHTML = `<picture><source media="(prefers-reduced-motion: reduce)" srcset="${o.image}"><img src="${o.live}" alt=""></picture><span></span>`;
+    $('span', b).textContent = nameOf('pets', o);
     b.disabled = !!me.petNext && o.id !== me.pet;
+    b.ariaCurrent = o.id === now;
+    b.style.background = o.color;
     b.onclick = () => pick(o.id);
-    b.dataset.pet = o.id;
     return b;
   }));
-  first = !me.pet;
-  if (first) seen('choose');
-  $('#choose .field').hidden = first;
-  $('#pet-rule').hidden = first || me.petFree;
+  if (!me.pet && $('#choose').hidden) seen('choose');
+  $('#all header button').hidden = !me.pet;
+  $('#pet-rule').hidden = !me.pet || me.petFree;
   $('#pet-rule').textContent = me.petNext ? T.petWait(new Date(me.petNext).toLocaleDateString(lang, { day: 'numeric', month: 'long' })) : T.petRule;
-  show('choose');
-  $('#choose [name=name]').value = me.name ?? T.defaultName;
-  pick(me.pet ?? CATALOG.pets[0].id);
+  show('all');
+  $('#all').scrollTop = 0;
+  $('#all h1').focus();
 }
+$('#open-all').onclick = openChoose;
+$('#all header button').onclick = () => {
+  $('#all .pets').replaceChildren();
+  openHome();
+};
 
 // ---------- дом и разговор ----------
 const bubble = $('#bubble'), mic = $('#mic'), typeForm = $('#type');
@@ -336,8 +355,9 @@ function chips(list) {
 /** Темы на выбор: есть чем заняться, пока питомец бежит, и с чего начать, когда он прибежал. */
 function offerTopics() {
   const now = [...(offerOf(me).length ? [[T.week.open, openGift, true]] : []), ...lessonChips()];
-  if (me.name === T.defaultName && Object.values(me.lessons).some((r) => Object.keys(r.notes).length)) now.push([T.nameMe, openChoose]);
+  if (me.name === T.defaultName && Object.values(me.lessons).some((r) => Object.keys(r.notes).length)) now.push([T.nameMe, () => pick(me.pet)]);
   const some = T.topics.map((t) => [Math.random(), t]).sort((a, b) => a[0] - b[0]).slice(0, now.length ? 2 : 3).map(([, t]) => t);
+  now.push([T.play.open, openPlay]);
   chips([...now, ...some.map(([name, question]) => [name, () => {
     $('#topics').hidden = true;
     begin(name, question);
@@ -356,7 +376,7 @@ function begin(topic, question) {
 
 function openHome() {
   show('home');
-  $('#closet').hidden = true; // проверка памяти может начаться, пока ребёнок наряжает питомца
+  closeCloset(); // проверка памяти может начаться, пока ребёнок наряжает питомца
   stopPlaying();
   teaching = null;
   checking = null;
@@ -511,7 +531,7 @@ async function speak(sound, text, mood, voice = spoken) {
 /** Вещь каталога по ключу «часть/id». */
 const thing = (key) => {
   const [part, id] = key.split('/');
-  return { part, ...CATALOG[part].find((o) => o.id === id) };
+  return { part, ...CATALOG[shownAs(part, me.pet)].find((o) => o.id === id) };
 };
 const today = () => new Date().toLocaleDateString('sv');
 
@@ -824,32 +844,57 @@ $('#open-closet').onclick = () => {
   inset($('#closet'));
 };
 $('#closet .main').onclick = () => {
-  $('#closet').hidden = true;
+  closeCloset();
   $('#home').hidden = false;
   closeUp(state !== 'idle'); // ответ может ещё звучать
 };
 
+function closeCloset() {
+  closePlay();
+  $('#closet').hidden = true;
+  pets?.setSticking(false);
+}
+
+/** Наклейки ставят пальцем: под питомцем кнопки, а сам он стоит смирно. */
+let bar;
+const byHand = () => tab === 'stickers';
+function drawStick(chosen) {
+  const count = me.look.stickers?.length ?? 0;
+  bar?.show(count, chosen);
+  if (byHand()) for (const b of $('.items').children) b.disabled = count >= CATALOG.maxStickers;
+}
+
 function drawCloset() {
   $('.tabs').replaceChildren(Object.assign(document.createElement('button'), { textContent: T.ui.pet, onclick: changePet }), ...PARTS.map((id) => {
-    const b = Object.assign(document.createElement('button'), { textContent: T.tabs[id], ariaPressed: id === tab });
+    const b = Object.assign(document.createElement('button'), { textContent: T.tabs[shownAs(id, me.pet)], ariaPressed: id === tab });
     b.onclick = () => { tab = id; drawCloset(); };
     return b;
   }));
-  const worn = [me.look[tab] ?? { coat: 'original', scene: 'sky' }[tab] ?? []].flat();
-  $('.items').replaceChildren(...CATALOG[tab].map((o) => {
+  const worn = byHand() ? [] : [me.look[tab] ?? { coat: 'original', scene: 'sky' }[tab] ?? []].flat();
+  $('.items').replaceChildren(...CATALOG[shownAs(tab, me.pet)].map((o) => {
     const lock = worn.includes(o.id) ? null : lockOf(tab, o.id, me); // надетое можно снять
     const b = Object.assign(document.createElement('button'), { ariaPressed: worn.includes(o.id), disabled: !!lock });
     b.innerHTML = `<i>${o.icon ?? ''}</i><span></span>`;
     if (o.swatch) $('i', b).style.background = o.swatch;
     $('span', b).textContent = lock ? T.locks[lock] : nameOf(tab, o);
-    b.onclick = () => wear(o.id, worn);
+    b.onclick = () => (byHand() ? pets.stick('add', o.id) : wear(o.id, worn));
+    if (byHand()) b.removeAttribute('aria-pressed');
     return b;
   }));
+  $('#closet .stick')?.remove();
+  bar = null;
+  if (byHand()) {
+    bar = stickBar(T.stick, (...a) => pets.stick(...a));
+    $('#closet').prepend(bar.node);
+    drawStick(false);
+  }
+  pets.setSticking(byHand());
+  inset($('#closet'));
 }
 
 /** К выбору питомца. Наряд остаётся: он хранится отдельно от питомца. */
 function changePet() {
-  $('#closet').hidden = true;
+  closeCloset();
   leaveTalk();
   openChoose();
 }
@@ -858,8 +903,7 @@ let saving = Promise.resolve();
 function wear(id, worn) {
   const on = worn.includes(id);
   const value = tab === 'coat' || tab === 'scene' ? id
-    : tab === 'stickers' ? (on ? worn.filter((x) => x !== id) : [...worn, id].slice(-3))
-      : on ? null : id;
+    : on ? null : id;
   me.look = { ...me.look, [tab]: value };
   pets.setOutfit(me.look);
   theme(true);
@@ -874,6 +918,41 @@ function saveLook() {
     bubble.textContent = T.noSave;
   });
 }
+
+// ---------- игры ----------
+const TOYS = { balloon: '<svg viewBox="0 0 100 100"><path d="M50 76Q44 86 52 98" fill="none" stroke="#8a94a3" stroke-width="3"/><path d="M50 74C10 58 12 6 50 6S90 58 50 74Z" fill="#5fa8ff"/><path d="M50 72l7 9H43Z" fill="#2f76d6"/><ellipse cx="35" cy="28" rx="6" ry="11" fill="#fff" opacity=".85" transform="rotate(25 35 28)"/></svg>', ball: '<svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="40" fill="#ff7a6b"/><path d="M12 42Q50 72 88 42" fill="none" stroke="#fffaf0" stroke-width="9"/><ellipse cx="36" cy="30" rx="9" ry="6" fill="#fff" opacity=".85" transform="rotate(-35 36 30)"/></svg>', bubbles: '<svg viewBox="0 0 100 100"><circle cx="40" cy="58" r="30" fill="#bfeaff"/><circle cx="40" cy="58" r="23" fill="#e6f8ff"/><circle cx="76" cy="30" r="17" fill="#ffd0f2"/><circle cx="76" cy="30" r="12" fill="#fff0fb"/><circle cx="30" cy="47" r="6" fill="#fff"/><circle cx="71" cy="24" r="4" fill="#fff"/></svg>' };
+const games = createGames($('#toys'), { crown: () => pets?.crown(), low: () => $('#play').offsetTop, gaze: (x, y) => pets.gaze(x, y), reach: (x, y) => pets.reach(x, y), swat: () => pets.swat(), bump: () => pets.bump(), fetch: (on) => pets.fetch(on), sfx, onTired() { $('#play .hint').textContent = T.play.tired; } });
+function playWith(kind) {
+  games.start(kind);
+  for (const b of $('.toys').children) b.ariaPressed = b.dataset.toy === kind;
+  $('#play .hint').textContent = T.play[kind];
+}
+function openPlay() {
+  unlock();
+  leaveTalk();
+  $('#home').hidden = true;
+  $('#play').hidden = false;
+  $('.toys').replaceChildren(...Object.entries(TOYS).filter(([id]) => id !== 'ball' || pets.fetches).map(([id, icon]) => {
+    const b = Object.assign(document.createElement('button'), { innerHTML: icon + '<span></span>', onclick: () => playWith(id) });
+    b.dataset.toy = id;
+    $('span', b).textContent = T.play.toys[id];
+    return b;
+  }));
+  closeUp(false);
+  pets.setMood('calm');
+  pets.center();
+  playWith(pets.fetches ? 'ball' : 'balloon');
+  inset($('#play'));
+}
+function closePlay() {
+  $('#play').hidden = true;
+  games.stop();
+}
+$('#play .main').onclick = () => {
+  closePlay();
+  $('#home').hidden = false;
+  inset($('.controls'));
+};
 
 // ---------- тетрадь ----------
 const notebook = $('#notebook');

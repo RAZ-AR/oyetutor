@@ -76,8 +76,8 @@ def face_map(f, plane, lift):
 
 # ---------- посадка на каждого
 FIT = {  # шляпа: место, масштаб, наклон назад · шея: линия спереди, сбоку, сзади, отступ, длина · наклейки: x, z, размер
- 'snezhok': dict(hat=((0, .0, .915), 1.6, .05), neck=(.435, .565, .63), k=1.4, tall=1.65, stick=[(-.180, .425, .165), (.175, .440, .160), (.0, .315, .150)]),
- 'mila': dict(hat=((0, .0, .915), 1.6, .05), neck=(.355, .485, .56), k=1.4, tall=1.55, stick=[(-.205, .270, .150), (.200, .280, .145), (.0, .195, .130)]),
+ 'snezhok': dict(hat=((0, .0, .915), 1.6, .05), neck=(.435, .565, .63), k=1.4, tall=1.65),
+ 'mila': dict(hat=((0, .0, .915), 1.6, .05), neck=(.355, .485, .56), k=1.4, tall=1.55),
 }
 def head_map(place, k, back, z0=.885):
     c, s = np.cos(-back), np.sin(-back); R = np.array([[1, 0, 0], [0, c, -s], [0, s, c]]); return lambda p: V(*place) + ((p - [0, 0, z0]) * k) @ R.T
@@ -118,13 +118,6 @@ def dress(hero, f, full, O, out, only=()):
         # top — верх шляпы, wide — ширина, axis — сколько вещи над самой макушкой: оттуда растёт сердечко
         P = np.concatenate([q['p'] for q in done]); axis = P[np.hypot(P[:, 0], P[:, 1]) < .035][:, 2]; hat = slot == 'head'
         save(id_, done, slot=slot, cloth=src['attach'] == 'cloth', top=round(float(P[:, 2].max()) * 2, 3) if hat else 0, axis=round(float(axis.max(initial=0)) * 2, 3) if hat else 0, wide=round(float(np.abs(P[:, 0]).max()) * 4, 3) if hat else 0)
-    if not only or 'stickers' in only:
-        for i, (x, z, size) in enumerate(F['stick']):
-            c = full.front(x, z)[None]; n = full.normal(c)[0]; a = (.12, -.10, .06)[i]; r = unit(np.cross(n, [0, 0, 1])[None])[0]; r = r if r[0] > 0 else -r; u = np.cross(r, n) * np.sign(np.cross(r, n)[2]); r, u = r * np.cos(a) + u * np.sin(a), u * np.cos(a) - r * np.sin(a); M = 14
-            U, W = np.meshgrid(np.linspace(0, 1, M + 1), np.linspace(0, 1, M + 1)); p = (c + n * .05 + ((U.ravel() - .5) * size)[:, None] * r + ((.5 - W.ravel()) * size)[:, None] * u).astype(np.float32)
-            for _ in range(80): p -= n * np.clip(full(p) - .006, -.02, .03)[:, None] * .7
-            k = np.arange((M + 1) ** 2).reshape(M + 1, -1); q0, q1, q2, q3 = (s.ravel() for s in (k[:-1, :-1], k[:-1, 1:], k[1:, :-1], k[1:, 1:])); C = np.zeros((len(p), 4), 'u1'); C[:, 0], C[:, 1] = np.round(U.ravel() * 255), np.round(W.ravel() * 255)
-            save(f'sticker{i}', [dict(p=p, a=np.full(len(p), 32000), n=full.normal(p), m=np.full(len(p), 64), c=C, t=np.concatenate([np.stack([q0, q2, q1], -1), np.stack([q1, q2, q3], -1)]))], slot='stickers', top=0, axis=0, wide=0)
 if __name__ == '__main__':
     a = sys.argv[1:]; t = time.time(); O = oldneck()
     with tempfile.TemporaryDirectory() as d:

@@ -21,11 +21,13 @@ vec3 lamplight(vec3 n){return vec3(1.,.80,.42)*uLamp*.24*smoothstep(-.1,1.,n.y);
 `;
 const BODY_V = HEAD + `layout(location=0)in vec3 aP;layout(location=1)in vec3 aN;layout(location=2)in uvec4 aB;layout(location=3)in vec4 aW;layout(location=4)in float aPart;
 uniform mat4 uVP,uB[21];uniform float uFlip,uAir,uPress;uniform vec3 uPoke;uniform float uDent;
-out vec3 vB,vN,vW;out float vHead;flat out float vPart;
+out vec3 vB,vN,vW,vS;out float vHead;flat out float vPart;
 void main(){vec3 p=aP+aN*uAir,n=aN;vec3 q=aP-uPoke;float e=uDent*exp(-dot(q,q)*13.);p-=n*e;n=normalize(n-(q-n*dot(q,n))*26.*e);
  mat4 m=uB[aB.x]*aW.x+uB[aB.y]*aW.y+uB[aB.z]*aW.z+uB[aB.w]*aW.w;
- vec4 w=m*vec4(p,1.);vN=mat3(m)*n;if(uPress>0.)w.y=max(w.y,.004);w.y*=uFlip;vN.y*=uFlip;vB=aP;vW=w.xyz;vPart=aPart;gl_Position=uVP*w;}`;
-const BODY_F = COMMON + STUDIO + `in vec3 vB,vN,vW;flat in float vPart;out vec4 o;
+ vec4 w=m*vec4(p,1.);vN=mat3(m)*n;if(uPress>0.)w.y=max(w.y,.004);w.y*=uFlip;vN.y*=uFlip;vB=aP;vS=aN;vW=w.xyz;vPart=aPart;gl_Position=uVP*w;}`;
+const BODY_F = COMMON + STUDIO + `in vec3 vB,vN,vW,vS;flat in float vPart;out vec4 o;
+// наклейки: место и 1/размер, нормаль и номер рисунка, «вправо» и свечение. Лежат прямо на коже, поэтому гнутся вместе с ней
+uniform vec4 uStickP[10],uStickN[10],uStickX[10];uniform int uSticks,uStickOn;uniform sampler2D uArt;uniform vec2 uArtGrid;uniform float uSpark,uGlass;
 uniform vec3 uEye,uGlow,uTouch;uniform vec4 uFlow,uFlowOld,uBall[12];uniform float uBallPart[12];uniform int uBalls;
 uniform float uPhase,uPhaseOld,uFront,uRing,uLight,uH,uFlip,uFace,uProp,uTint,uTintOld,uPen;
 uniform vec2 uEyes[64],uLips[36];uniform vec4 uLids[2],uLook[2],uBox,uTongue,uLick,uCheek;uniform float uShine[2],uOpen[2];uniform vec3 uBase,uLow,uInk,uBlush,uRouge;uniform float uGloss,uMouth,uTear;
@@ -39,6 +41,7 @@ vec3 blend(vec3 c[3],vec4 fl,float ph,vec3 n){
  vec3 q=vB-uGlow;float w=sin(vB.x*1.7+uT*.19)*sin(vB.y*1.5-uT*.15);
  float s=5.*(fl.x*vB.y/uH*.8+fl.y*length(q)*.45)+fl.z*atan(vB.x,vB.z)-ph+w*.7+n.x*1.1+n.y*.7;
  return mix(mix(c[0],c[1],smoothstep(.1,.9,.5+.5*sin(s))),c[2],smoothstep(.35,.95,.5+.5*sin(s*.63+1.9-n.x*.9)));}
+vec4 sticker(float id,vec2 u,vec2 a,vec2 b){if(max(abs(u.x-.5),abs(u.y-.5))>.495)return vec4(0.);return textureGrad(uArt,(vec2(mod(id,uArtGrid.x),floor(id/uArtGrid.x))+u)/uArtGrid,a/uArtGrid,b/uArtGrid);}
 void main(){
  vec3 N=normalize(vN),V=normalize(uEye-vW),up=vec3(1,uFlip,1),n=N*up;float nv=clamp(dot(N,V),0.,1.),fr=pow(1.-nv,2.2),f5=pow(1.-nv,5.);
  float gd=length(vB-uGlow),k=smoothstep(uFront,uFront-.7,gd),edge=smoothstep(.45,0.,abs(gd-uFront+.2))*step(uFront,3.);
@@ -56,6 +59,11 @@ void main(){
  // свет в груди дышит вместе с голосом
  float lamp=exp(-gd*gd*5.5)*min(uLight,1.2);c=mix(c,mix(tone,vec3(1.,.97,.9),.25),lamp*.55*(.4+.6*nv)*(1.-uProp));
  float tr=length(vB-uTouch);c=mix(c,tone,smoothstep(.2,0.,abs(tr-uRing*1.9))*exp(-uRing*1.6)*step(uRing,3.)*.7);
+ float glow=0.;if(uSticks>0){vec3 sn=normalize(vS),gx=dFdx(vB),gy=dFdy(vB);for(int i=0;i<uSticks;i++){vec4 P=uStickP[i],D=uStickN[i],X=uStickX[i];vec3 d=vB-P.xyz;float f=dot(sn,D.xyz);if(dot(d,d)*P.w*P.w>.62||f<.1)continue;
+  vec3 Y=-cross(D.xyz,X.xyz);vec2 u=vec2(dot(d,X.xyz),dot(d,Y))*P.w+.5,a=vec2(dot(gx,X.xyz),dot(gx,Y))*P.w,b=vec2(dot(gy,X.xyz),dot(gy,Y))*P.w;f=smoothstep(.1,.3,f);
+  vec4 t=sticker(D.w,u,a,b)*f;c*=1.-.3*sticker(D.w,u+vec2(-.008,-.028),a,b).a*(1.-t.a)*f;c=c*(1.-t.a)+t.rgb*mix(.84,1.,key);glow=mix(glow,X.w,t.a);
+  if(i==uStickOn){vec2 q=u-.5;float l=length(q),w=length(a)+length(b);c=mix(c,mix(vec3(.05,.35,.52),vec3(1.),step(.5,own.g)<.5?1.:0.),smoothstep(w,0.,abs(l-.60)-.012)*smoothstep(-.1,.1,sin(atan(q.y,q.x)*12.+uT*2.))*f*.9);}}}
+ vec3 skin=c;
  // лицо лежит на поверхности
  float ink=0.;if(uFace>.5&&vB.z>.05&&vPart<.5){vec2 p=vB.xy;
   vec2 cq=(p-vec2(uCheek.x*sign(p.x)+uBox.x*.5,uCheek.y))/uCheek.z;cq.x/=uBlush.x;float cl=length(cq),ch=mix(exp(-cl*cl*1.2),smoothstep(1.12,.82,cl),uBlush.y);c=mix(c,uRouge*mix(.82,1.,max(own.g,1.-uBlush.y)),min(ch*clamp(uCheek.w,0.,1.3)*mix(.55,.92,uBlush.y),.92));
@@ -75,7 +83,9 @@ void main(){
  c+=(1.02-c)*clamp(panels(R,uGloss),0.,1.)*mix(.6,1.,uDay)*(1.-oc*.6)*(1.-ink*.9);
  // перламутр по самому краю
  vec3 film=.5+.5*cos(6.283*(vec3(0.,.33,.67)+fr*1.1+n.y*.35+uT*.03));c+=(film-.5)*fr*(.05+.05*tint);
+ c=mix(c,skin*1.12,glow*(1.-uDay)*(1.-ink)*.9);c=mix(c,uBase*1.06,uSpark);
  c+=(hash(gl_FragCoord.xy)-.5)/200.;
+ if(uGlass>.5){float q=clamp(.10+fr*.75+panels(R,1.)*.8,0.,1.);o=vec4(clamp(mix(c,film*.35+.65,.5),0.,1.)*q,q);return;}
  float a=uFlip<0.?mix(.42,.30,uDay)*exp(vW.y*1.6):1.;o=vec4(clamp(c,0.,1.)*a,a);}`;
 const QUAD_V = HEAD + `layout(location=0)in vec2 a;out vec2 v;void main(){v=a*.5+.5;gl_Position=vec4(a,.9999,1);}`;
 const SKY_F = COMMON + `in vec2 v;out vec4 o;uniform float uK,uAspect,uFloor,uLight,uPan;uniform vec3 uWall[2],uGround,uKey,uSky,uFx;

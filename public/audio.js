@@ -7,6 +7,13 @@ export function unlock() {
   if (ctx.state !== 'running') ctx.resume();
 }
 
+/** Короткие звуки игр: тихие и мягкие. До первого нажатия молчат. */
+export function sfx(kind) {
+  if (ctx?.state !== 'running') return;
+  const [from, to, len, vol, type] = { pop: [720, 1500, .07, .10, 'sine'], boing: [210, 420, .20, .12, 'triangle'], pat: [170, 90, .09, .10, 'sine'], throw: [320, 560, .14, .05, 'sine'], catch: [520, 780, .12, .09, 'triangle'] }[kind], t = ctx.currentTime, o = new OscillatorNode(ctx, { type, frequency: from }), g = new GainNode(ctx, { gain: 0 });
+  o.frequency.exponentialRampToValueAtTime(to, t + len); g.gain.linearRampToValueAtTime(vol, t + .008); g.gain.exponentialRampToValueAtTime(.0005, t + len); o.connect(g).connect(ctx.destination); o.start(t); o.stop(t + len + .02);
+}
+
 const loudness = (an, buf) => { an.getFloatTimeDomainData(buf); return Math.sqrt(buf.reduce((s, x) => s + x * x, 0) / buf.length); };
 
 function meter(node, onLevel) {

@@ -138,15 +138,20 @@ export const SHADERS = {
      float fres=pow(1.-clamp(dot(N,V),0.,1.),2.),sl=sqrt(max(0.,1.-pow(dot(T,RIML),2.))),sr=sqrt(max(0.,1.-pow(dot(T,RIMR),2.)));l+=ao*(cL*smoothstep(-.1,.6,dot(N,RIML))*sl+cR*smoothstep(-.1,.6,dot(N,RIMR))*sr)*(.06+1.05*fres)*mix(.3,1.,u)*(alb*.85+.05);
      k=vec4(agx(l),clamp(min(1.,wd/mn)*(1.-.45*u*u*u)+(fract(rnd*31.7)-.5)*.8,0.,1.));gl_Position=uVP*vec4(w,1.);}`, `in vec4 k;out vec4 o;void main(){o=k;}`],
   // вещь: сидит на костях; mt: 0 ткань, .25 кожа, .5 пластик и наклейка, .75 светится, 1 металл
-  item: [ITEMV, `uniform vec4 uSkin;uniform sampler2D uAtlas;uniform vec2 uStick;uniform float uAlpha;` + SKIN + `in vec3 w,n,q;in vec4 k;in float mt;out vec4 o;void main(){` + J + `
-    vec3 N=normalize(n),V=normalize(uEye-w),c=k.rgb*k.rgb;if(dot(N,V)<0.)N=-N;float ao=k.a,nv=max(dot(N,V),0.),al=1.;vec3 R=reflect(-V,N);
-    if(uStick.y>0.){vec4 t=texture(uAtlas,vec2((clamp(k.x,.004,.996)+uStick.x)/uStick.y,k.y));if(t.a<.35)discard;al=t.a;c=t.rgb/max(t.a,.01);c*=c*1.15;}
+  item: [ITEMV, `uniform vec4 uSkin;uniform float uAlpha;` + SKIN + `in vec3 w,n,q;in vec4 k;in float mt;out vec4 o;void main(){` + J + `
+    vec3 N=normalize(n),V=normalize(uEye-w),c=k.rgb*k.rgb;if(dot(N,V)<0.)N=-N;float ao=k.a,nv=max(dot(N,V),0.);vec3 R=reflect(-V,N);
     if(uAlpha>0.){vec3 g=c*(cKEY*.30*clamp(dot(N,uKey)*.8+.2,0.,1.)+sky(N))*1.1+env(R,.03)*(.05+.9*pow(1.-nv,4.));g+=vec3(1.,.98,.94)*window(R,.02)*1.3;o=vec4(agx(g),clamp(pow(uAlpha,1.7)+pow(1.-nv,4.)*.5+window(R,.02)*.5,0.,1.));return;}
     if(mt>.9){float sh=shadow(w,N,j,.010)*mix(.45,1.,leaves(w));vec3 e=env(R,.10)*1.5+cKEY*.30*clamp(dot(N,uKey),0.,1.)*sh+sky(N)*.5;e+=cKEY*.8*window(R,.05)*sh;o=vec4(agx(c*e*mix(.4,1.,ao)),1.);return;}
     if(mt>.65){o=vec4(agx(c*2.6+env(R,.1)*.08),1.);return;}
     vec3 l;if(mt>.4)l=lit(c,N,V,w,ao,.20,1.,.15,j);else if(mt>.15){N=relief(N,w,hN(q*300.),.0006);l=lit(c,N,V,w,ao,.42,.7,.1,j);}
     else{N=relief(N,w,sin(q.x*1500.)*sin(q.z*1500.+q.y*900.),.00016*(1.-smoothstep(.0006,.0018,length(fwidth(q)))));l=lit(c,N,V,w,ao,.75,.25,.25,j)+c*sky(N)*pow(1.-nv,2.5)*.6;}
-    o=vec4(agx(l),al);}`],
+    o=vec4(agx(l),1.);}`],
+  // наклейка: гнётся вместе с мимикой, как кожа под ней; на открытом рту её не видно
+  stick: [WARP + `layout(location=0)in vec4 a;layout(location=1)in vec4 b;layout(location=2)in vec4 c;layout(location=3)in uvec4 bi;layout(location=4)in vec4 bw;uniform mat4 uVP;uniform vec4 uGrow;out vec3 w,n,q;out vec2 u;
+    void main(){q=uGrow.xyz+(a.xyz*1.25-uGrow.xyz)*uGrow.w;mat4 M=bones(bi,bw);n=mat3(M)*b.xyz;w=(M*vec4(face(q),1.)).xyz;u=c.rg;gl_Position=uVP*vec4(w,1.);}`,
+  `uniform vec4 uSkin;uniform sampler2D uAtlas;uniform vec2 uStick;` + SKIN + MOUTH + `in vec3 w,n,q;in vec2 u;out vec4 o;void main(){` + J + `
+    if(q.y<-.02&&abs(q.x)<uMk.x*2.){vec2 p=vec2(q.x,q.z-uMk.y);if(p.y<uMk.x&&p.y>-uMk.x*1.6&&mouthD(p)<uMk.x*.07)discard;}
+    vec4 t=texture(uAtlas,vec2((clamp(u.x,.004,.996)+uStick.x)/uStick.y,u.y));if(t.a<.35)discard;vec3 N=normalize(n),V=normalize(uEye-w),c=t.rgb/max(t.a,.01);if(dot(N,V)<0.)N=-N;c*=c;c=max(vec3(0.),mix(vec3(dot(c,vec3(.2126,.7152,.0722))),c,1.45))*1.2;o=vec4(agx(lit(c,N,V,w,1.,.28,.7,.15,j)),t.a);}`],
   itemDepth: [ITEMV, `in vec4 k;out vec4 o;void main(){o=vec4(1.);}`],
   // сцена: пол плавно переходит в стену, на них настоящая тень, пятна листвы и отсвет от монстра
   bg: [`uniform mat4 uVP;out vec3 w,n;void main(){int i=gl_VertexID;int cx=i&1,row=i>>1;float t=float(row)/63.;w.x=(float(cx)*2.-1.)*7.;float R=1.1,y0=1.15;float s=t*(4.+R*1.5708+4.);if(s<4.){w.y=y0-4.+s;w.z=0.;n=vec3(0,0,1);}else if(s<4.+R*1.5708){float g=(s-4.)/R;w.y=y0+R*sin(g);w.z=R*(1.-cos(g));n=vec3(0.,-sin(g),cos(g));}else{w.y=y0+R;w.z=R+(s-4.-R*1.5708);n=vec3(0,-1,0);}gl_Position=uVP*vec4(w,1.);}`,
