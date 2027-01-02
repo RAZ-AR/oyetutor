@@ -39,7 +39,7 @@ const FOV = 28, TAN = Math.tan(FOV * Math.PI / 360), V = (...a) => new THREE.Vec
 
 /** canvas, папка моделей, hero — имя из CAST: у каждого зверя свой движок. lost — графика остановилась, после возврата start вызывают заново. onProgress — доля загрузки. */
 export async function start(canvas, base, hero, lost = () => {}, onProgress = () => {}) {
-  const cast = CAST[hero], OWN = cast.coats, HIGH = cast.high, HEAD_TOP = cast.top, { U, plush, fur, hide, ball: eyeball, lid } = createLook();
+  const cast = CAST[hero], OWN = cast.coats, HIGH = cast.high, HEAD_TOP = cast.top, { U, plush, fur, hide, membrane, ball: eyeball, lid } = createLook();
   let WIDE = cast.wide;
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches, off = new AbortController(), on = { signal: off.signal }; let dead = false;
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: 'high-performance', preserveDrawingBuffer: /shot/.test(location.hash) });
@@ -65,13 +65,14 @@ export async function start(canvas, base, hero, lost = () => {}, onProgress = ()
 
   // ---------- тело, мех, глаза
   U.uShM.value = key.shadow.matrix; U.uNose.value.set(...meta.nose); meta.cheeks.forEach((c, i) => U.uCheek.value[i].set(...c)); meta.eyes.forEach((e, i) => U.uEye.value[i].set(...e.c, e.r)); U.uWave.value = 9; U.uNoseOn.value = cast.beak ? 0 : 1; U.uSkin.value.setRGB(...(cast.skin ?? [1, 1, 1]));
-  const morph = []; let skin; gltf.scene.traverse((o) => { if (!o.isMesh) return; if (o.morphTargetDictionary) morph.push(o); const k = o.material.name.split('.')[0]; if (k === 'skin') skin = o;
+  const morph = []; let skin, wings = null; gltf.scene.traverse((o) => { if (!o.isMesh) return; if (o.morphTargetDictionary) morph.push(o); const k = o.material.name.split('.')[0]; if (k === 'skin') skin = o;
     else if (k === 'mouth') { const uv = o.geometry.attributes.uv, c = new Float32Array(uv.count * 3); for (let i = 0; i < uv.count; i++) { const v = uv.getY(i), e = Math.min(v, 1 - v), q = Math.exp(-Math.max(0, e - .02) * 9); c.set([.10 + .50 * q, .012 + .10 * q, .03 + .13 * q], i * 3); } o.geometry.setAttribute('color', new THREE.BufferAttribute(c, 3)); o.material = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }); }
+    else if (k === 'wing') wings = o;
     else if (k === 'dark') o.material = new THREE.MeshBasicMaterial({ color: 0x4a1420 });
     else if (k === 'beak') { o.material = new THREE.MeshPhysicalMaterial({ color: cast.beak, roughness: .38, clearcoat: .5, clearcoatRoughness: .3, envMapIntensity: .5 }); o.castShadow = true; }
     else o.material = new THREE.MeshPhysicalMaterial(k === 'tongue' ? { color: 0xf08a94, roughness: .45, clearcoat: .6, clearcoatRoughness: .3, envMapIntensity: .3 } : { color: 0xfffaf0, roughness: .3, clearcoat: .5, envMapIntensity: .4 }); });
   skin.castShadow = true; skin.material = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
-  const names = skin.skeleton.bones.map((b) => b.name.replace(/[._]/g, '')), order = meta.joints.map((j) => names.indexOf(j.replace('.', ''))), short = cast.fur ? plush(skin) : hide(skin), long = cast.fur ? fur(hair, meta.hair, skin, meta, order) : { userData: { quality() {} } }; skin.parent.add(short); if (cast.fur) skin.parent.add(long);
+  const names = skin.skeleton.bones.map((b) => b.name.replace(/[._]/g, '')), order = meta.joints.map((j) => names.indexOf(j.replace('.', ''))), short = cast.fur ? plush(skin) : hide(skin), long = cast.fur ? fur(hair, meta.hair, skin, meta, order) : { userData: { quality() {} } }; skin.parent.add(short); if (wings) { wings.visible = false; skin.parent.add(membrane(wings)); } if (cast.fur) skin.parent.add(long);
   // глаза, веки, усы и шляпы живут на кости головы, но заданы в позе покоя
   const H = new THREE.Group(); H.matrixAutoUpdate = false; H.matrix.copy(skin.skeleton.boneInverses[names.indexOf('head')]); bone.head.add(H);
   const Up = V(0, 1, 0), O0 = V(), eyes = meta.eyes.map((e) => { const at = new THREE.Group(), dir = V(...e.dir), m4 = new THREE.Matrix4(); at.position.set(...e.c); at.quaternion.setFromRotationMatrix(m4.lookAt(dir, O0, Up)); const aim = new THREE.Group(), fwd = dir.clone().multiplyScalar(.7).add(V(0, .02, .7)).normalize(); aim.quaternion.copy(at.quaternion).invert().multiply(new THREE.Quaternion().setFromRotationMatrix(m4.lookAt(fwd, O0, Up)));
@@ -81,15 +82,15 @@ export async function start(canvas, base, hero, lost = () => {}, onProgress = ()
 
   // ---------- наклейки пальцем: питомец стоит смирно и поворачивается за пальцем
   const UN = cast.units ?? [.5, .66, .62], view = new THREE.Matrix4(), UNIT = .58, hands = createStickers(canvas, { ids: Object.keys(STICKERS), skin: () => wear.flat, up: [0, 1, 0], front: [0, 0, 1], unit: UNIT, ring: true, view: () => -(held ?? S.face ?? S.yaw), to: ([x, y, z]) => [x * UN[0], y * UN[1], z * UN[2]], from: ([x, y, z]) => [x / UN[0], y / UN[1], z / UN[2]],
-    spots: () => cast.spots ?? [[0, .36], [-.12, .44], [.12, .44], [0, 1.06], [-.2, .74], [.2, .74], [-.34, 1.24], [.34, 1.24], [-.1, .28], [.1, .28]], mats: () => skin.skeleton.bones.map((b, i) => view.copy(camera.projectionMatrix).multiply(camera.matrixWorldInverse).multiply(b.matrixWorld).multiply(skin.skeleton.boneInverses[i]).multiply(skin.bindMatrix).toArray()),
+    spots: () => (cast.behind && Math.cos(held ?? S.face ?? S.yaw) < 0 ? cast.behind : cast.spots) ?? [[0, .36], [-.12, .44], [.12, .44], [0, 1.06], [-.2, .74], [.2, .74], [-.34, 1.24], [.34, 1.24], [-.1, .28], [.1, .28]], mats: () => skin.skeleton.bones.map((b, i) => view.copy(camera.projectionMatrix).multiply(camera.matrixWorldInverse).multiply(b.matrixWorld).multiply(skin.skeleton.boneInverses[i]).multiply(skin.bindMatrix).toArray()),
     turn(a) { M.S.yaw += a; held = null; }, feel() { stroke = .7; M.flick(2); }, gaze(x, y) { M.ptr.x = x / canvas.clientWidth * 2 - 1; M.ptr.y = 1 - y / canvas.clientHeight * 2; M.ptr.t = T; }, tell(l, one) { look.stickers = l; api.onStick(l, one); } }); let held = null;
   /** Стоит боком, как поставили. held — куда повернуться по кнопке. */
   function* still() { yield* M.go(0, .1, { tol: .2, max: 4 }); yield* M.face(toCam, 2); for (;;) { if (held !== null) { const a = held; held = null; S.face = a; for (let t = 0; t < 4 && held === null && Math.abs(wrap(a - S.yaw)) > .14; t += dt) yield; S.face = null; } yield; } }
 
   // ---------- окрас: новый цвет бежит волной от носа к хвосту
   const look = { coat: 'original', scene: 'sky', head: null, neck: null, face: null, stickers: [] }; let coat = '', waiting = null;
-  const mixed = (a, b, k) => new THREE.Color(a).lerp(new THREE.Color(b), k), dye = (id) => { if (OWN[id]) return OWN[id]; if (id.startsWith('scene ')) return cast.scene[id.slice(6)]; const own = /^#/.test(id), c = own ? [id, id] : DYES.find((x) => x.id === id).c, i = own ? 0 : DYES.findIndex((x) => x.id === id); return [mixed(c[0], '#ffffff', .12), mixed(c[0], c[1], .55), c[1], i % 3]; };
-  function paint(id, fast) { if (id === coat) { waiting = null; return; } if (!fast && U.uWave.value < 1.5) { waiting = id; return; } coat = id; waiting = null; const d = dye(id); ['uA', 'uB', 'uC'].forEach((k, j) => { U[k].value[0].copy(U[k].value[1]); U[k].value[1].set(d[j]); if (fast) U[k].value[0].copy(U[k].value[1]); }); U.uKind.value.set(fast ? d[3] : U.uKind.value.y, d[3]); U.uWave.value = fast ? 9 : -.85; }
+  const mixed = (a, b, k) => new THREE.Color(a).lerp(new THREE.Color(b), k), dye = (id) => { if (OWN[id]) return OWN[id]; if (id.startsWith('scene ')) return cast.scene[id.slice(6)]; const own = /^#/.test(id), c = own ? [id, id] : DYES.find((x) => x.id === id).c, i = own ? 0 : DYES.findIndex((x) => x.id === id); if (cast.wild) { const a = mixed(c[0], c[1], .45), h = {}; a.getHSL(h); const t = (dh, s, l) => new THREE.Color().setHSL((h.h + dh + 1) % 1, clamp(s, 0, 1), l); return [t(0, Math.max(h.s, .25) * 1.05, .48), t(.04, h.s * .8 + .15, .13), t(.02, .9, .80), 0, t(.45, .85, .60)]; } return [mixed(c[0], '#ffffff', .12), mixed(c[0], c[1], .55), c[1], i % 3]; }; // дикому зверю к выбранному цвету подбираем тёмный узор и контрастный второй
+  function paint(id, fast) { if (id === coat) { waiting = null; return; } if (!fast && U.uWave.value < 1.5) { waiting = id; return; } coat = id; waiting = null; const d = dye(id); ['uA', 'uB', 'uC', 'uD'].forEach((k, j) => { U[k].value[0].copy(U[k].value[1]); U[k].value[1].set(d[j > 2 ? 4 : j] ?? d[2]); if (fast) U[k].value[0].copy(U[k].value[1]); }); U.uKind.value.set(fast ? d[3] : U.uKind.value.y, d[3]); U.uWave.value = fast ? 9 : -.85; }
   const recolor = (fast) => paint(look.coat === 'original' ? FEEL[mood].coat ?? (cast.scene ? 'scene ' + look.scene : 'cream') : look.coat, fast);
 
   // ---------- состояние
@@ -97,7 +98,7 @@ export async function start(canvas, base, hero, lost = () => {}, onProgress = ()
   const F = {}, HZ = { open: 2.6, oo: 2.6, lid: 3, pupil: 1.4, blush: .9, sad: 1.6, brow: 2, smile: 1.8 }; for (const k in CALM) if (typeof CALM[k] === 'number') { F[k] = sp2(HZ[k] ?? 1.5, .85); F[k].x = CALM[k]; }
   const puff = sp2(1.7, .32), drag = [sp2(2, .35), sp2(2.4, .35), sp2(2, .35)], blinkS = sp2(8, .95), yawn = sp2(1.2, 1); let yawnT = 0, was = null, gaze = null, bounce = 0;
   /** Вдох, шерсть прижалась — и дыбом, потом мягко опала. */
-  const tone = new THREE.Color(), fluff = () => { fluffT = T; M.flick(3.5); if (!cast.fur && U.uWave.value > 1.5) { for (const k of ['uA', 'uB', 'uC']) U[k].value[0].copy(U[k].value[1]); U.uKind.value.x = U.uKind.value.y; U.uWave.value = -.85; } }; // без меха по чешуе пробегает радужная волна
+  const tone = new THREE.Color(), fluff = () => { fluffT = T; M.flick(3.5); if (!cast.fur && U.uWave.value > 1.5) { for (const k of ['uA', 'uB', 'uC', 'uD']) U[k].value[0].copy(U[k].value[1]); U.uKind.value.x = U.uKind.value.y; U.uWave.value = -.85; } }; // без меха по чешуе пробегает радужная волна
   const half = () => Math.max(.12, canvas.clientWidth / 2 / px - .85), { wait, go, face, pose, once, toCam } = M;
   const front = function* (side = 0) { if (Math.hypot(S.x, S.z - .1) > .4) yield* go(0, .1, { tol: .2 }); yield* face(() => toCam() + side); }, seat = function* () { if (S.pose !== 'sit') { yield* front(.12); yield* pose('sit'); } else if (Math.abs(wrap(toCam() + .12 - S.yaw)) > .6) { yield* front(.12); yield* pose('sit'); } };
   const nods = function* (n = 2, k = .14) { for (let i = 0; i < n; i++) { P.nod = k; yield* wait(.22); P.nod = 0; yield* wait(.26); } };

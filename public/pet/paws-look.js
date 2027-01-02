@@ -18,7 +18,7 @@ function lips(skin) {
 const small = innerWidth < 700, LAYERS = small ? 9 : 13;
 const col = () => ({ value: [new THREE.Color(), new THREE.Color()] });
 /** Общие для кожи и меха. */
-const shared = () => ({ uA: col(), uB: col(), uC: col(), uKind: { value: new THREE.Vector2() }, uWave: { value: 9 }, uTime: { value: 0 }, uPuff: { value: 0 }, uDrag: { value: new THREE.Vector3() }, uTouch: { value: new THREE.Vector4() }, uKey: { value: new THREE.Vector3(2.7, 4.3, 2.6).normalize() }, uShMap: { value: null }, uShM: { value: null }, uShOn: { value: 0 }, uPx: { value: .001 }, uBlush: { value: .25 }, uNose: { value: new THREE.Vector3() }, uCheek: { value: [new THREE.Vector3(), new THREE.Vector3()] }, uEye: { value: [new THREE.Vector4(), new THREE.Vector4()] }, uKeep: { value: Array.from({ length: 18 }, () => new THREE.Vector4()) }, uKeeps: { value: 0 }, uKeyT: { value: new THREE.Vector3(1, 1, 1) }, uAmbT: { value: new THREE.Vector3(1, 1, 1) }, uLamp: { value: 0 }, uSkin: { value: new THREE.Color(.93, .875, .84) }, uDay: { value: 1 }, uNoseOn: { value: 1 }, uVoice: { value: 0 } });
+const shared = () => ({ uA: col(), uB: col(), uC: col(), uD: col(), uKind: { value: new THREE.Vector2() }, uWave: { value: 9 }, uTime: { value: 0 }, uPuff: { value: 0 }, uDrag: { value: new THREE.Vector3() }, uTouch: { value: new THREE.Vector4() }, uKey: { value: new THREE.Vector3(2.7, 4.3, 2.6).normalize() }, uShMap: { value: null }, uShM: { value: null }, uShOn: { value: 0 }, uPx: { value: .001 }, uBlush: { value: .25 }, uNose: { value: new THREE.Vector3() }, uCheek: { value: [new THREE.Vector3(), new THREE.Vector3()] }, uEye: { value: [new THREE.Vector4(), new THREE.Vector4()] }, uKeep: { value: Array.from({ length: 18 }, () => new THREE.Vector4()) }, uKeeps: { value: 0 }, uKeyT: { value: new THREE.Vector3(1, 1, 1) }, uAmbT: { value: new THREE.Vector3(1, 1, 1) }, uLamp: { value: 0 }, uSkin: { value: new THREE.Color(.93, .875, .84) }, uDay: { value: 1 }, uNoseOn: { value: 1 }, uVoice: { value: 0 } });
 /** Каждому холсту свой набор: скрытый питомец не меняет цвет видимого. */
 export function createLook() {
 const U = shared();
@@ -115,7 +115,11 @@ function lid(r, lash, furry = true) {
       vec3 c=uSkin*mix(.94,1.05,r);c=mix(c,vec3(.10,.045,.05),1.-smoothstep(uLash*.55,uLash,y));float fu=mix(1.,vH,uFur);c*=mix(.80,1.03,smoothstep(0.,.55,fu));vec3 V=normalize(cameraPosition-vW);gl_FragColor=vec4(shade(c,N,N,V,mix(.72,1.,fu),1.,max(fu*uFur,.15),r),vH>0.?a:1.);${OUT}}` })); m.frustumCulled = false; return m;
 }
 
-/** Гладкая кожа ночного леса: тёмные полосы, перепонки с прожилками и живые огоньки. Огоньки дышат, бегут волной от носа к хвосту и разгораются от голоса. */
+/** Цвета хамелеона в этой точке: спина A, тёмный узор B, огоньки C, второй цвет D. Волна меняет их от носа к хвосту. */
+const TONES = `uniform vec3 uD[2];uniform float uDay,uVoice;vec3 A,B,C,D;float edge;
+void tones(vec3 p){float w=-p.z+(n3(p*5.)-.5)*.30,s=smoothstep(uWave-.10,uWave+.10,w);A=mix(uA[1],uA[0],s);B=mix(uB[1],uB[0],s);C=mix(uC[1],uC[0],s);D=mix(uD[1],uD[0],s);edge=exp(-pow((w-uWave)/.10,2.));}
+float shadowed(vec3 N){vec3 sp=shAt(vW+N*.02);float sh=1.,r=fract(sin(dot(gl_FragCoord.xy,vec2(12.9,78.2)))*43758.5);if(shIn(sp)>0.){sh=0.;for(int i=0;i<6;i++){float an=float(i)*2.4+r*6.28;sh+=shTap(vec3(sp.xy+vec2(cos(an),sin(an))*.0042*sqrt(float(i)+.5),sp.z-.0016));}sh/=6.;}return sh;}`;
+/** Кожа лесного зверя: мраморный тёмный узор по спине, светлый живот в складочках, влажный блеск. Огоньки днём едва видны, ночью разгораются и отвечают голосу. */
 function hide(src) {
   src.geometry.setAttribute('_lip', lips(src));
   const m = new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { ...U }, vertexShader: `#include <common>
@@ -131,28 +135,49 @@ function hide(src) {
       #include <morphtarget_vertex>
       #include <skinning_vertex>
       vP=position;vM=color.rgb;vLip=_lip;vN=mat3(modelMatrix)*objectNormal;vec4 w=modelMatrix*vec4(transformed,1.);w.y=max(w.y,.003);vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`,
-    fragmentShader: `uniform vec3 uNose,uCheek[2];uniform vec4 uEye[2];uniform float uBlush,uDay,uVoice;varying vec3 vP,vN,vW,vM;varying float vLip;${SHADE}${GLOSS}${COAT}${LIGHT}
-    // огоньки: круглые точки разного размера, одинаковые слева и справа. x — ядро, y — ореол, z — своё мерцание
-    vec3 lamps(vec3 p,float k){p.x=abs(p.x);p*=k;vec3 i=floor(p),f=fract(p),o=vec3(0.);for(int x=-1;x<2;x++)for(int y=-1;y<2;y++)for(int z=-1;z<2;z++){vec3 g=vec3(x,y,z),c=i+g;float h=h3(c+5.3);if(h<.38)continue;vec3 r=g+vec3(h3(c),h3(c+3.7),h3(c+9.1))*.6+.2-f;float d=length(r),s=mix(.16,.42,pow(fract(h*17.3),1.6));float a=smoothstep(s,s*.55,d);if(a>o.x)o=vec3(a,o.y,fract(h*31.7));o.y=max(o.y,smoothstep(s*2.7,s*.6,d));}return o;}
+    fragmentShader: `uniform vec3 uNose,uCheek[2];uniform vec4 uEye[2];uniform float uBlush;varying vec3 vP,vN,vW,vM;varying float vLip;${SHADE}${GLOSS}${COAT}${LIGHT}${TONES}
+    vec3 lamps(vec3 p,float k){p.x=abs(p.x);p*=k;vec3 i=floor(p),f=fract(p),o=vec3(0.);for(int x=-1;x<2;x++)for(int y=-1;y<2;y++)for(int z=-1;z<2;z++){vec3 g=vec3(x,y,z),c=i+g;float h=h3(c+5.3);if(h<.50)continue;vec3 r=g+vec3(h3(c),h3(c+3.7),h3(c+9.1))*.6+.2-f;float d=length(r),s=mix(.13,.36,pow(fract(h*17.3),1.6));float a=smoothstep(s,s*.55,d);if(a>o.x)o=vec3(a,o.y,fract(h*31.7));o.y=max(o.y,smoothstep(s*2.7,s*.6,d));}return o;}
     vec3 bump(vec3 N,float h,float k){vec3 x=dFdx(vW),y=dFdy(vW),a=cross(y,N),b=cross(N,x);float d=dot(x,a);vec3 g=sign(d)*(dFdx(h)*a+dFdy(h)*b);return normalize(abs(d)*N-k*g);}
-    float veins(vec3 p){float a=abs(n3(p*17.)-.5),b=abs(n3(p*31.+7.)-.5);return smoothstep(.07,.0,a)*.8+smoothstep(.06,.0,b)*.4;}
-    void main(){vec3 N=normalize(vN);if(!gl_FrontFacing)N=-N;vec3 V=normalize(cameraPosition-vW),p=vP,s=vec3(abs(p.x),p.yz);float face=smoothstep(.64,.70,p.y)*smoothstep(.12,.30,p.z),thin=vM.g,crest=vM.b,back=vM.r,px=length(fwidth(vP));
-      float w=-p.z+(n3(p*5.)-.5)*.30,sw=smoothstep(uWave-.10,uWave+.10,w);vec3 A=mix(uA[1],uA[0],sw),B=mix(uB[1],uB[0],sw),C=mix(uC[1],uC[0],sw);float edge=exp(-pow((w-uWave)/.10,2.));
-      // цвет: спина глубокая, живот и мордочка светлее, поперёк спины — мягкие тигровые полосы
-      vec3 deep=mix(A,B,smoothstep(-.15,.75,-p.z)),pale=mix(mix(A,C,.35),vec3(.90,.95,.94),.52),c=mix(pale,deep,back);float n=n3(s*vec3(5.,4.,7.)),band=sin(p.z*23.+n*5.+s.x*7.-p.y*6.),str=smoothstep(.25,.75,band)*back*(1.-thin)*(1.-crest)*mix(1.,.55,face)*smoothstep(.0,.08,s.x+.08*(1.-face));c=mix(c,deep*.34,str*.85);
-      c*=mix(.93,1.06,n3(p*60.));float vn=veins(s)*thin;c=mix(c,mix(B,C,.42+.35*smoothstep(.2,.9,thin)),thin*.85);c=mix(c,C,vn*.55);c=mix(c,mix(A,C,.72),crest*.85);
-      N=bump(N,(n3(p*95.)*.0011+n3(p*42.)*.0016)*(1.-thin*.6)*(1.-.5*face)*(1.-smoothstep(.006,.02,px)),1.);
-      // где живут огоньки: вдоль полос, по бровям и щекам, на хвосте, лапах и кончиках перепонок
-      float line=exp(-pow((band-.05)/.38,2.)),brow=exp(-pow((length((s.xy-vec2(.165,.895))*vec2(1.,1.05))-.150)/.022,2.))*face,tail=smoothstep(.55,.75,-p.z);float live=clamp(back*(line*.9+tail*.5)*(1.-face)+face*(brow*1.1+.28*line*back)+thin*.55*smoothstep(.35,.9,thin)+crest*.3,0.,1.);
-      vec3 L=lamps(p,mix(27.,40.,face));float run=.5+.5*sin(uTime*1.5+p.z*7.+L.z*5.),on=(.55+.45*run)*(1.+1.3*uVoice),core=L.x*smoothstep(.22,.55,live),halo=L.y*smoothstep(.12,.6,live);c=mix(c,mix(C,vec3(1.),.45),core*.9);
-      for(int i=0;i<2;i++){vec3 x=p-uCheek[i];c=mix(c,vec3(1.,.50,.58),exp(-dot(x,x)/.0042)*uBlush*.65);vec3 d=p-uEye[i].xyz;c=mix(c,A*.62,smoothstep(1.34,1.06,length(d)/uEye[i].w));}
-      vec3 n0=p-uNose;vec2 nh=vec2(abs(n0.x)-.030,n0.y-.012)*vec2(70.,95.);c*=1.-.75*exp(-dot(nh,nh))*step(.4,p.z);c=mix(c,B*.30,smoothstep(.0085,.002,vLip)*.8);
-      vec3 sp=shAt(vW+N*.02);float sh=1.,r=fract(sin(dot(gl_FragCoord.xy,vec2(12.9,78.2)))*43758.5);if(shIn(sp)>0.){sh=0.;for(int i=0;i<6;i++){float an=float(i)*2.4+r*6.28;sh+=shTap(vec3(sp.xy+vec2(cos(an),sin(an))*.0042*sqrt(float(i)+.5),sp.z-.0016));}sh/=6.;}
-      float ao=mix(.74,1.,smoothstep(0.,.35,p.y)),nv=clamp(dot(N,V),0.,1.);vec3 l=shade(c,N,N,V,ao,sh,.55,r);l+=c*thin*uKeyT*pow(clamp(dot(-V,uKey)*.5+.5,0.,1.),2.)*.9;
-      vec3 H=normalize(uKey+V);float g=pow(max(0.,dot(N,H)),70.)*.55+pow(max(0.,dot(N,H)),14.)*.13;l+=g*sh*uKeyT*vec3(.92,1.,1.)*(1.-thin*.4);float fr=pow(1.-nv,2.6);l+=mix(C,vec3(.7,.9,1.),.4)*fr*uAmbT*.34;
-      float dark=1.-uDay;l+=C*(core*on*mix(.60,2.1,dark)+halo*on*mix(.12,.75,dark)+vn*mix(.06,.85,dark)*on+crest*mix(.12,.75,dark)*on+thin*.20*dark+line*back*(1.-thin)*(1.-face*.6)*.16*dark*on)+C*edge*.55;
+    // сетка тёмных дорожек между живыми ячейками: вытянута вдоль тела, толщина гуляет. x — дорожка, y — глубина внутри ячейки, z — номер
+    vec3 net(vec3 p,float k){p.x=abs(p.x);vec3 q=p*vec3(k,k,k*.56);q+=.95*vec3(n3(q*.7+3.),n3(q*.7+11.),n3(q*.7+23.))-.47;vec3 i=floor(q),f=fract(q);float a=9.,b=9.,id=0.;for(int x=-1;x<2;x++)for(int y=-1;y<2;y++)for(int z=-1;z<2;z++){vec3 g=vec3(x,y,z),r=g+vec3(h3(i+g),h3(i+g+3.7),h3(i+g+9.1))*.8+.1-f;float d=length(r);if(d<a){b=a;a=d;id=h3(i+g+5.3);}else b=min(b,d);}float e=b-a,w=mix(.10,.34,n3(p*7.+1.));return vec3(1.-smoothstep(w*.45,w,e),clamp(e*1.6,0.,1.),id);}
+    void main(){vec3 N=normalize(vN);if(!gl_FrontFacing)N=-N;vec3 V=normalize(cameraPosition-vW),p=vP,s=vec3(abs(p.x),p.yz);tones(p);float face=smoothstep(.64,.70,p.y)*smoothstep(.12,.30,p.z),crest=vM.b,back=vM.r,px=length(fwidth(vP));
+      float n=n3(s*6.);back=clamp(back+(n3(s*16.)-.5)*.55*back*(1.-back)*4.,0.,1.);float top=smoothstep(.30,.62,p.y-.35*smoothstep(.5,.8,p.y))*back,belly=1.-back;
+      vec3 cell=net(p,mix(8.5,13.,face)),base=mix(A*.72,mix(A,C,.20),cell.y*.75+.35*cell.z),pale=mix(mix(D,vec3(1.),.62),mix(C,vec3(.95,.95,.92),.72),.55),c=mix(pale,base,smoothstep(.10,.85,back));
+      float rim=smoothstep(.12,.45,back)*smoothstep(.92,.55,back);c=mix(c,mix(D,A,.15),rim*.62); // на границе живота и спины проступает второй цвет
+      float mb=cell.x*smoothstep(.25,.75,back)*(1.-crest)*mix(.62,1.,top)*mix(1.,.42,face);c=mix(c,B,mb*.88);float legs=smoothstep(.27,.12,p.y)*step(abs(p.z+.05),.62);c=mix(c,B,legs*back*smoothstep(.1,.6,sin(p.y*95.+n*5.))*.55);
+      c=mix(c,mix(C,D,.35),crest*.80);c*=mix(.94,1.05,n3(p*70.));
+      for(int i=0;i<2;i++){vec3 x=p-uCheek[i];c=mix(c,vec3(1.,.48,.52),exp(-dot(x,x)/.0042)*uBlush*.6);vec3 d=p-uEye[i].xyz;float e=length(d)/uEye[i].w;c=mix(c,mix(A,B,.35),smoothstep(1.36,1.08,e));c=mix(c,D,smoothstep(.10,.0,abs(e-1.34))*.75*smoothstep(-.3,.4,d.y/uEye[i].w));} // цветная стрелка над глазом
+      vec3 n0=p-uNose;vec2 nh=vec2(abs(n0.x)-.030,n0.y-.012)*vec2(70.,95.);c*=1.-.75*exp(-dot(nh,nh))*step(.4,p.z);c=mix(c,B*.8,smoothstep(.0085,.002,vLip)*.8);
+      float fold=(.5+.5*sin(p.y*mix(120.,88.,belly)+n*6.))*belly*(1.-face)*.0009+(n3(p*95.)*.0008+n3(p*44.)*.0011)*(1.-.55*face)*(1.-.8*belly);N=bump(N,(fold+cell.y*.0018*back*(1.-face*.7))*(1.-smoothstep(.005,.018,px)),1.);
+      float sh=shadowed(N),ao=mix(.74,1.,smoothstep(0.,.35,p.y))*(1.-.18*(.5+.5*sin(p.y*120.+n*6.))*belly*(1.-face)),nv=clamp(dot(N,V),0.,1.);vec3 l=shade(c,N,N,V,ao,sh,.5,.5);
+      vec3 H=normalize(uKey+V);float wet=mix(.75,1.25,n3(p*26.)),g=pow(max(0.,dot(N,H)),90.)*.70*wet+pow(max(0.,dot(N,H)),16.)*.16;l+=g*sh*uKeyT*vec3(.95,1.,1.);float fr=pow(1.-nv,2.8);l+=mix(D,mix(C,vec3(.7,.9,1.),.5),.5)*fr*uAmbT*.42; // влажный блеск и отлив второго цвета по краю
+      float brow=exp(-pow((length((s.xy-vec2(.165,.895))*vec2(1.,1.05))-.158)/.018,2.))*face*step(.89,p.y),line=cell.x*back*(1.-face),live=clamp(line*.75+brow*1.2+back*smoothstep(.6,.8,-p.z)*.6+face*.22*back,0.,1.);
+      vec3 L=lamps(p,mix(27.,42.,face));float dark=1.-uDay,on=(.55+.45*(.5+.5*sin(uTime*1.5+p.z*7.+L.z*5.)))*(1.+1.5*uVoice),core=L.x*smoothstep(.28,.6,live),halo=L.y*smoothstep(.15,.6,live),day=mix(.34,1.,dark);l=mix(l,mix(C,vec3(1.),.35),core*.55*day);l+=C*on*(core*mix(.22,2.2,dark)+halo*mix(.03,.80,dark)+crest*mix(.05,.60,dark))+C*edge*.5+C*uVoice*core*.6;
       gl_FragColor=vec4(l,1.);${OUT}}` });
   const q = new THREE.SkinnedMesh(src.geometry, m); q.bind(src.skeleton, src.bindMatrix); q.morphTargetDictionary = src.morphTargetDictionary; q.morphTargetInfluences = src.morphTargetInfluences; q.frustumCulled = false; q.userData.quality = () => {}; return q;
 }
-return { U, plush, fur, hide, ball, lid };
+/** Крылья и плавники: витраж. Яркие пятна просвечивают, между ними тёмные ветвистые жилки, концы прозрачные, как у стрекозы. uv — вдоль луча и номер луча. */
+function membrane(src) {
+  const m = new THREE.ShaderMaterial({ side: THREE.DoubleSide, alphaToCoverage: true, uniforms: { ...U }, vertexShader: `#include <common>
+    #include <skinning_pars_vertex>
+    uniform float uTime;uniform vec3 uDrag;varying vec3 vP,vN,vW;varying vec2 vU;
+    void main(){vec3 objectNormal=normal,transformed=position;vU=vec2(uv.x,uv.y*8.);float k=pow(clamp(vU.x,0.,1.),2.2);transformed+=normal*k*(.016*sin(uTime*1.7-vU.x*3.5+vU.y*.9)+.007*sin(uTime*3.1+vU.y*2.3));
+      #include <skinbase_vertex>
+      #include <skinnormal_vertex>
+      #include <skinning_vertex>
+      vP=position;vN=mat3(modelMatrix)*objectNormal;vec4 w=modelMatrix*vec4(transformed,1.);w.xyz+=uDrag*k*.10;w.y=max(w.y,.004);vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`,
+    fragmentShader: `varying vec3 vP,vN,vW;varying vec2 vU;${SHADE}${GLOSS}${COAT}${LIGHT}${TONES}
+    void main(){vec3 N=normalize(vN),V=normalize(cameraPosition-vW);if(dot(N,V)<0.)N=-N;tones(vP);float u=vU.x,i=floor(vU.y),f=vU.y-i,r=min(f,1.-f)*2.,sd=f<.5?1.:-1.,id=i+step(.5,f);vec2 q=vec2(u,r);float w1=n3(vP*13.),w2=n3(vP*30.+4.),px=length(fwidth(vP))*9.;
+      // жилки: от каждого луча отходят ветки, толстые у корня и тонкие к середине пера, и делятся ещё раз
+      float a=u*8.5-r*1.9+(w1-.5)*1.7+id*.37,b=abs(fract(a)-.5)*2.,wa=mix(.62,.05,smoothstep(0.,.95,r))*mix(1.,.45,smoothstep(.45,.9,u));float br=smoothstep(wa,wa*.55-px,b);
+      float a2=u*19.-r*5.2*sd+(w2-.5)*2.2+id*.71,b2=abs(fract(a2)-.5)*2.,wb=mix(.34,.03,smoothstep(.1,1.,r));float br2=smoothstep(wb,wb*.4-px,b2)*.75*smoothstep(.10,.28,u);
+      float rib=smoothstep(mix(.17,.05,u),mix(.07,.0,u),r),root=smoothstep(.34,.02,u+(w1-.5)*.30),hem=0.;float ink=clamp(max(max(br*(1.-smoothstep(.62,.86,u)),br2*(1.-smoothstep(.70,.95,u))),max(rib,root*.92)),0.,1.);
+      // пятна: у корня тёплый второй цвет, дальше основной, на концах прозрачное стекло
+      float tip=smoothstep(.56,.86,u+(w1-.5)*.14);vec3 glass=mix(mix(C,vec3(1.),.35),mix(D,vec3(1.),.45),.5+.5*sin(u*16.+id*1.9)),c=mix(mix(D,vec3(1.),.06),mix(A,C,.18),smoothstep(.26,.66,u+(w2-.5)*.22));c=mix(c,c*c*1.15,smoothstep(.55,.15,r)*.55);c=mix(c,glass,tip*.85);float fine=smoothstep(.30,.0,abs(fract(r*5.)-.5)*2.-.10*px)*tip;c=mix(c,mix(B,A,.4),fine*.55);c=mix(c,B*.85,ink);
+      float sh=shadowed(N),thru=pow(clamp(dot(-V,uKey)*.5+.5,0.,1.),1.4),wrap=.55+.45*abs(dot(N,uKey));vec3 l=shade(c,N,N,V,1.,mix(sh,1.,.35),.35,.5)*.62+c*uKeyT*(thru*1.15+.34)*wrap*(1.-ink*.55);vec3 H=normalize(uKey+V);l+=pow(max(0.,abs(dot(N,H))),42.)*.34*uKeyT*(1.-.4*ink);float nv=abs(dot(N,V));vec3 film=.5+.5*cos(6.283*(vec3(0.,.33,.67)+nv*1.3+u*1.1+w1*.4));l+=film*(.10+.26*tip)*pow(1.-nv,1.3)*uAmbT;
+      float dark=1.-uDay,run=.55+.45*sin(uTime*1.5-u*6.+id),spot=smoothstep(.55,.9,n3(vP*48.))*smoothstep(.2,.5,u);l+=C*run*(1.+1.5*uVoice)*((br2*.55+rib*.45)*mix(.0,.95,dark)*(1.-root)+spot*mix(.05,.8,dark)+smoothstep(.90,1.,u)*mix(.10,1.1,dark))+D*dark*(1.-ink)*.16+C*edge*.5;
+      float al=mix(1.,.60,tip*(1.-max(rib,fine)));gl_FragColor=vec4(l,al);${OUT}}` });
+  const q = new THREE.SkinnedMesh(src.geometry, m); q.bind(src.skeleton, src.bindMatrix); q.frustumCulled = false; q.castShadow = true; return q;
+}
+return { U, plush, fur, hide, membrane, ball, lid };
 }
