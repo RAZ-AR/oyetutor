@@ -56,7 +56,7 @@ export async function check(user, c, text, lang) {
     on conflict (user_id, lesson) do update set checks = lessons.checks || jsonb_build_object(${c.stage}::text, coalesce(lessons.checks -> ${c.stage}::text, '{}') || ${add}::jsonb)`;
   const lessons = await lessonsOf(user), answered = lessons[c.lesson].checks[c.stage];
   const over = asked.every((q) => answered[q + 1]), counted = over && (c.stage === 'd3' || c.stage === 'd14') && (!old || next) ? await done(user, c.stage) : {};
-  if (c.stage === 'd14' && !old && over) await notify(user, 'd14', words.title);
+  if (c.stage === 'd14' && !old && over) await notify(user, 'd14', lesson[user.lang ?? lang].title);
   const reply = before ? phrases[c.skip ? 'unknown' : 'before'] : replying(lang, words, c.question, say);
   return { heard: text, lang, text: reply, mood: before ? 'surprised' : ok ? 'joy' : 'confused', next: before || next, lessons, ...counted, voice: await voiced(user, reply, lang) };
 }

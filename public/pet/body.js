@@ -50,7 +50,7 @@ const FOV = 24 * PI / 180;
 export async function start(canvas, base, hero, lost = () => {}, onProgress = () => {}) {
   const gl = canvas.getContext('webgl2', { antialias: true, alpha: false, powerPreference: 'high-performance', preserveDrawingBuffer: /shot/.test(location.hash) }); if (!gl) throw Error('WebGL 2 недоступен');
   { const c = getComputedStyle(canvas).backgroundColor.match(/[\d.]+/g).map((v) => v / 255); gl.clearColor(c[0], c[1], c[2], 1); gl.clear(gl.COLOR_BUFFER_BIT); } // пока модель грузится, холст не чёрный, а цвета своего фона
-  const off = new AbortController(), on = { signal: off.signal }; let dead = false;
+  const off = new AbortController(), on = { signal: off.signal }; let dead = false, raf = 0; // raf здесь: графику могут забрать ещё во время загрузки
   canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); dead = true; off.abort(); cancelAnimationFrame(raf); lost(Error('Графика остановилась')); }, on);
   const P = programs(gl), quad = gl.createVertexArray(); gl.bindVertexArray(quad); gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
   const meshes = {}, props = {}, items = {}, loading = {}, art = Object.keys(STICKERS), GRID = [5, Math.ceil(art.length / 5)];
@@ -80,7 +80,7 @@ export async function start(canvas, base, hero, lost = () => {}, onProgress = ()
     const S = 384, c = document.createElement('canvas'); c.width = S * GRID[0]; c.height = S * GRID[1]; const x = c.getContext('2d'); art.forEach((id, i) => { x.setTransform(S / 116, 0, 0, S / 116, i % GRID[0] * S + S * 8 / 116, floor(i / GRID[0]) * S + S * 8 / 116); x.lineJoin = 'round'; const o = new Path2D(STICKERS[id][0][0]); x.strokeStyle = x.fillStyle = '#fff'; x.lineWidth = 12; x.stroke(o); x.fill(o); for (const [d, f] of STICKERS[id]) { x.fillStyle = f; x.fill(new Path2D(d)); } });
     gl.bindTexture(gl.TEXTURE_2D, gl.createTexture()); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c); gl.generateMipmap(gl.TEXTURE_2D); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v); }
 
-  let sharp = 2, id, R, H, M = null, raf = 0, last = 0, T = 0, inset = [0, 0], insetTo = [0, 0]; const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let sharp = 2, id, R, H, M = null, last = 0, T = 0, inset = [0, 0], insetTo = [0, 0]; const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
   let mood = 'calm', old = 'calm', front = 9, phase = 0, phaseOld = 0, light = 0, ring = 9, touch = [0, 0, 0];
   let pose = POSES.stand, poseName = 'stand', now = { p: POSES.stand, t: 0, via: null }, was = now, since = 0, turnN = 0, hopT = -1, hopY = 0, hopV = 0, air = 0;
   const spring = (x) => ({ x, v: 0, p: x, q: 0, to: x, tv: 0, o: 0, ov: 0 }), pull = (s, to, hz, z, h) => { const w = hz * 2 * PI; s.v = (s.v + h * w * w * (to - s.x)) / (1 + 2 * h * z * w + h * h * w * w); s.x += h * s.v; };

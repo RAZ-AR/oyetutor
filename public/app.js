@@ -16,7 +16,8 @@ const SCENE_TOP = { sky: '#69c6ec', studio: '#284e5f', snow: '#6d91b0', meadow: 
 const DARK = ['studio', 'sunset', 'night'];
 
 let token, me, pets, tg;
-let lang, T; // язык приложения и его тексты из lang/*.js
+let lang, T; // язык ребёнка и его тексты из lang/*.js
+let adult, A; // то же для взрослого: вход, согласие, настройки, итог и раздел в тетради
 let spoken; // язык, на котором ребёнок говорит с питомцем: может отличаться от языка приложения
 let history = []; // последние реплики, живут только до закрытия приложения
 
@@ -30,11 +31,11 @@ async function api(path, opts = {}) {
       body: opts.body && JSON.stringify(opts.body),
     });
   } catch {
-    throw new Error(T.errors.offline);
+    throw new Error(words().errors.offline);
   }
   if (opts.raw && res.ok) return res.arrayBuffer();
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw Object.assign(new Error(T.errors[data.error] ?? T.errors.broken), { status: res.status });
+  if (!res.ok) throw Object.assign(new Error(words().errors[data.error] ?? words().errors.broken), { status: res.status });
   return data;
 }
 
@@ -42,33 +43,51 @@ async function api(path, opts = {}) {
 const seen = (name, lesson, ms) => api('event', { body: { name, lesson, ms } }).catch(() => {});
 
 // ---------- язык ----------
-async function setLang(id) {
-  T = (await import(`./lang/${id}.js`)).default;
+const GROWN = '#login, #consent, #report, #notebook details';
+/** Чьи слова сейчас нужны: ошибка на экране взрослого — на его языке. */
+const words = () => (['login', 'consent', 'report'].some((s) => !$('#' + s).hidden) || $('#notebook').open ? A : T);
+const textsOf = async (id) => (await import(`./lang/${id}.js`)).default;
+/** id — язык ребёнка, mine — язык взрослого. */
+async function setLang(id, mine = id) {
+  [T, A] = await Promise.all([textsOf(id), textsOf(mine)]);
+  if (id !== lang) history = []; // продолжать прежний разговор на другом языке странно
   lang = spoken = document.documentElement.lang = id;
+  adult = mine;
+  for (const e of document.querySelectorAll(GROWN)) e.lang = adult;
   for (const [attr, set] of [['t', (e, v) => { e.textContent = v; }], ['label', (e, v) => e.setAttribute('aria-label', v)], ['hint', (e, v) => { e.placeholder = v; }]]) {
-    for (const e of document.querySelectorAll(`[data-${attr}]`)) set(e, T.ui[e.dataset[attr]]);
+    for (const e of document.querySelectorAll(`[data-${attr}]`)) set(e, (e.closest(GROWN) ? A : T).ui[e.dataset[attr]]);
   }
-  for (const s of document.querySelectorAll('.lang select')) s.value = id;
-  const day = new Intl.DateTimeFormat(id, { weekday: 'short', timeZone: 'UTC' }), full = new Intl.DateTimeFormat(id, { weekday: 'long', timeZone: 'UTC' });
+  for (const s of document.querySelectorAll('.lang select')) s.value = adult;
+  consentTexts();
+  const day = new Intl.DateTimeFormat(adult, { weekday: 'short', timeZone: 'UTC' }), full = new Intl.DateTimeFormat(adult, { weekday: 'long', timeZone: 'UTC' });
   $('#plan .days').replaceChildren(...[1, 2, 3, 4, 5, 6, 7].map((n) => { // 1 января 2024 — понедельник
     const date = Date.UTC(2024, 0, n), box = document.createElement('label'), input = Object.assign(document.createElement('input'), { type: 'checkbox', name: 'plan', value: n, checked: planned().includes(n), ariaLabel: full.format(date) });
     box.append(input, el('span', day.format(date)));
     return box;
   }));
 }
-for (const s of document.querySelectorAll('.lang select')) {
+const childLang = (id) => { for (const b of document.querySelectorAll('[name=lang]')) b.checked = b.value === id; };
+for (const s of document.querySelectorAll('.lang select')) { // взрослый меняет свой язык: экран сразу на нём
   s.append(...Object.entries(LANGS).map(([id, name]) => new Option(name, id)));
   s.onchange = async () => {
     try {
-      await setLang(s.value);
-      localStorage.lang = lang;
-      history = []; // продолжать прежний разговор на другом языке странно
+      await setLang(me?.consent ? lang : s.value, s.value);
+      if (!me?.consent) { // до согласия второй язык идёт за первым, пока его не выбрали сами
+        localStorage.lang = adult;
+        if (!childPicked) childLang(adult);
+      }
     } catch (e) {
       console.warn(e); // нет интернета: остаёмся на прежнем языке
-      s.value = lang;
+      s.value = adult;
     }
   };
 }
+let childPicked = false;
+$('#tongue .langs').append(...Object.entries(LANGS).map(([id, name]) => {
+  const box = document.createElement('label'), input = Object.assign(document.createElement('input'), { type: 'radio', name: 'lang', value: id, onchange: () => { childPicked = true; } }), text = Object.assign(document.createElement('span'), { textContent: name, lang: id });
+  box.append(input, text);
+  return box;
+}));
 /** Дни занятий: отмеченные на экране, а до него сохранённые. */
 const planned = () => {
   const boxes = [...document.querySelectorAll('[name=plan]')];
@@ -107,7 +126,7 @@ function next() {
     prepare({ pet: CATALOG.pets[0].id, outfit: me.look });
     pets.preload();
   }
-  if (!me.consent) return show('consent');
+  if (!me.consent) return openConsent();
   if (!me.pet) return openChoose();
   seen('open');
   if (new URLSearchParams(location.search).has('report')) return openReport();
@@ -199,6 +218,9 @@ async function signIn(body) {
   if (!tg) localStorage.token = token; // в Telegram вход при каждом открытии, хранить нечего
 }
 
+/** Языки из профиля. У тех, кто пришёл раньше, он один на двоих. */
+const familyLang = async () => { if (me.lang && (me.lang !== adult || (me.childLang ?? me.lang) !== lang)) await setLang(me.childLang ?? me.lang, me.lang); };
+
 async function start() {
   try {
     await loadTelegram();
@@ -215,6 +237,7 @@ async function start() {
       if (!token) return show('login');
       me = await api('me');
     }
+    await familyLang(); // языки семьи важнее языка телефона
     next();
   } catch (e) {
     if (e.status === 401 && !tg) {
@@ -241,7 +264,7 @@ function onSubmit(form, send, then) {
     try {
       await saving; // иначе профиль вернётся с прежним нарядом
       me = await api('me', { method: 'PATCH', body: send(new FormData(form)) });
-      then();
+      await then();
     } catch (err) {
       btn.before(Object.assign(document.createElement('p'), { className: 'form-error', role: 'alert', textContent: err.message }));
     }
@@ -249,11 +272,39 @@ function onSubmit(form, send, then) {
   };
 }
 
+/** Один экран на два случая: знакомство с взрослым и настройки. В настройках согласие уже дано, и можно уйти, ничего не меняя. */
+let settings = false;
+function consentTexts() {
+  $('#consent h1').textContent = A.ui[settings ? 'settingsTitle' : 'consentTitle'];
+  $('#consent .main').textContent = A.ui[settings ? 'save' : 'handOver'];
+}
+function openConsent(on = false) {
+  settings = on;
+  consentTexts();
+  $('#consent header button').hidden = !on;
+  $('#agree').hidden = on;
+  $('[name=agree]').checked = on;
+  childPicked = on;
+  childLang(lang);
+  $('#consent .form-error')?.remove();
+  show('consent');
+  $('#consent').scrollTop = 0;
+}
+$('#consent header button').onclick = async () => {
+  await familyLang().catch(console.warn);
+  openHome();
+};
+
 onSubmit($('#consent form'), (f) => {
   // Без этого разрешения бот не может написать первым.
   if (f.has('remind') && tg?.isVersionAtLeast('6.9')) tg.requestWriteAccess();
-  return { consent: true, age: f.get('age'), mic: f.has('mic'), remind: f.has('remind'), plan: planned(), lang, tz: Intl.DateTimeFormat().resolvedOptions().timeZone };
-}, openChoose);
+  return { consent: true, age: f.get('age'), mic: f.has('mic'), remind: f.has('remind'), plan: planned(), lang: adult, childLang: f.get('lang'), tz: Intl.DateTimeFormat().resolvedOptions().timeZone };
+}, async () => {
+  localStorage.lang = adult; // чтобы и до входа экран был на нём
+  await familyLang();
+  if (settings) openHome();
+  else openChoose();
+});
 
 /** Дорожка следов. Закрашенных столько, сколько уже пройдено (0…1). */
 const PAWS = 6;
@@ -793,10 +844,10 @@ const el = (tag, text, className = '') => Object.assign(document.createElement(t
 
 function openReport() {
   seen('report');
-  const R = T.report, confidence = (e) => ({ true: R.sure, false: R.guess })[e.sure], quote = (e) => (e?.text ? el('q', e.text) : R.noWords); // кавычки по языку ставит браузер
+  const R = A.report, confidence = (e) => ({ true: R.sure, false: R.guess })[e.sure], quote = (e) => (e?.text ? Object.assign(el('q', e.text), { lang: e.lang ?? lang }) : R.noWords); // кавычки по языку ставит браузер
   $('#report .ai').textContent = R.intro;
   const cards = Object.entries(LESSONS).filter(([id]) => me.lessons[id]).map(([id, lesson]) => {
-    const { title, questions, talk } = lesson[lang], r = me.lessons[id], card = document.createElement('section');
+    const { title, questions, talk } = lesson[adult], r = me.lessons[id], card = document.createElement('section');
     card.append(el('h2', title));
     const list = (name, rows) => {
       const dl = document.createElement('dl');
@@ -819,7 +870,7 @@ function openReport() {
       } else {
         const on = new Date(r.passed_at);
         on.setDate(on.getDate() + days);
-        if (on > new Date()) card.append(el('h3', R[stage]), el('p', R.on(on.toLocaleDateString(lang, { day: 'numeric', month: 'long' }))));
+        if (on > new Date()) card.append(el('h3', R[stage]), el('p', R.on(on.toLocaleDateString(adult, { day: 'numeric', month: 'long' }))));
       }
     }
     if (!r.passed_at) card.append(el('p', R.exam));
@@ -968,8 +1019,32 @@ $('#open-notebook').onclick = () => {
   const lesson = row() && !row().passed_at ? story().questions.map((q, i) => [row().notes[i + 1]?.text ?? q, !row().notes[i + 1]]) : [];
   const items = [...lesson, ...me.facts.map((f) => [f.text])];
   $('ul', notebook).replaceChildren(...(items.length ? items : [[T.empty]]).map(([t, open]) => Object.assign(document.createElement('li'), { textContent: t, className: open ? 'gap' : '' })));
-  $('#delete').textContent = T.delete;
+  $('#delete').textContent = A.delete;
+  $('#notebook details').open = false;
+  askGate();
   notebook.showModal();
+};
+/** Раздел взрослого открывается примером, который ребёнок в уме не решит. Каждый раз новый. */
+let sum;
+function askGate(again = false) {
+  const a = 13 + Math.floor(Math.random() * 7), b = 6 + Math.floor(Math.random() * 4);
+  sum = a * b;
+  $('#gate span').textContent = A.gate(a, b);
+  $('#gate input').value = '';
+  $('#gate p').textContent = A.gateNo;
+  $('#gate p').hidden = !again;
+  $('#gate').hidden = false;
+  $('#grown').hidden = true;
+}
+$('#gate').onsubmit = (e) => {
+  e.preventDefault();
+  if (+$('#gate input').value !== sum) {
+    askGate(true);
+    return $('#gate input').focus();
+  }
+  $('#gate').hidden = true;
+  $('#grown').hidden = false;
+  $('#open-report').focus();
 };
 $('header button', notebook).onclick = () => notebook.close();
 $('#settings').onclick = () => {
@@ -981,11 +1056,11 @@ $('#settings').onclick = () => {
   f.remind.checked = me.remind;
   $('#plan').hidden = !me.remind;
   for (const b of document.querySelectorAll('[name=plan]')) b.checked = me.plan.includes(+b.value);
-  show('consent');
+  openConsent(true);
 };
 $('#delete').onclick = async (e) => {
-  if (e.target.textContent === T.delete) {
-    e.target.textContent = T.deleteSure;
+  if (e.target.textContent === A.delete) {
+    e.target.textContent = A.deleteSure;
     return;
   }
   try {
